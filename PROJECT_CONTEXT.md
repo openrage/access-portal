@@ -47,19 +47,24 @@ access-portal/
 - Before committing: run `composer dump-autoload`
 
 
-## Key Patterns
-- Use `Session::csrfToken()` and `Session::requireCsrfToken()`
-- Validation uses `$errors` and `$old` arrays passed to templates
-- Flash messages for general success/error
-- Always follow existing style in `HrController.php` and templates
+## Current Architecture
+- **BaseController** in `src/Controllers/BaseController.php` (common logic)
+- Controllers extend `BaseController` (`HrController`, `AuthController`, etc.)
+- Templates in `templates/` with layout system
+- Validation uses `$errors` and `$old` arrays
+- CSRF protection active on all forms
+
+## Key Patterns to Follow
+- Extend `BaseController` for new controllers
+- Use `$this->render('template-name', $data)`
+- Use `$this->checkCsrfToken('/redirect/url')`
+- Use validation helpers: `validateRequiredString()`, `validateRequiredDigits()`, etc.
+- Pass `'errors' => $errors, 'old' => $old` to templates on validation failure
 
 ## Current Phase
-**Phase 2: Security & Reliability** → Mostly complete (CSRF + Validation done)
-Next priorities: Audit logging, BaseController, Rehire workflow, etc.
+**Phase 2: Security & Reliability** — Mostly Complete
+- [x] CSRF Protection
+- [x] Field-level validation + form repopulation
+- [x] BaseController refactor
 
-When asking for help, mention:
-- Current file
-- Describe the task clearly
-- Always say "follow existing patterns in the project"
-
-Current main branch is up to date.
+Next priorities: Audit logging, Rehire workflow, reporting, etc.
