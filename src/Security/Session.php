@@ -63,7 +63,7 @@ final class Session
     public static function csrfToken(): string
     {
         if (!isset($_SESSION["csrf_token"]) || !is_string($_SESSION["csrf_token"]) || strlen($_SESSION["csrf_token"]) !== 64) {
-            $_SESSION["csrf_token"] = bin2hex(random_bytes(32));
+            $_SESSION["csrf_token"] = bin2hex(\random_bytes(32));
         }
         return $_SESSION["csrf_token"];
     }
@@ -76,7 +76,7 @@ final class Session
         }
         if (hash_equals($stored, $token)) {
             // Regenerate token after successful validation
-            $_SESSION["csrf_token"] = bin2hex(random_bytes(32));
+            $_SESSION["csrf_token"] = bin2hex(\random_bytes(32));
             return true;
         }
         return false;
