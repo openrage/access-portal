@@ -22,7 +22,7 @@ class HrController
         return Connection::pdo($db);
     }
 
-    private static function validateCsrfToken(string $redirectUrl): void
+    protected static function checkCsrfToken(string $redirectUrl): void
     {
         try {
             Session::requireCsrfToken($_POST["csrf_token"] ?? null);
@@ -372,7 +372,7 @@ class HrController
         $u = $requireHrOrAdmin();
 
         $badge = trim($_POST["badge_number"] ?? "");
-        self::validateCsrfToken("/hr/termination?badge=" . urlencode($badge));
+        self::checkCsrfToken("/hr/termination?badge=" . urlencode($badge));
 
         try {
             $badge = self::reqDigits("badge_number", "Badge Number", 7);
