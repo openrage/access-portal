@@ -290,6 +290,15 @@ td, th {
 .btn-terminate:hover {
     background-color: #c23a3a;
 }
+
+.btn-rehire {
+    background-color: #1a3c6e;
+    color: white;
+}
+
+.btn-rehire:hover {
+    background-color: #2a5a9e;
+}
 /* Tighten Actions column */
 .actions {
     white-space: nowrap;

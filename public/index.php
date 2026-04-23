@@ -70,6 +70,11 @@ $router->post("/hr/transfer", [HrController::class, 'transferSubmit']);
 $router->get("/hr/termination", [HrController::class, 'terminationForm']);
 $router->post("/hr/termination", [HrController::class, 'terminationSubmit']);
 
+$router->get("/hr/terminated-people", [HrController::class, 'terminatedPeople']);
+
+$router->get("/hr/rehire", [HrController::class, 'rehireForm']);
+$router->post("/hr/rehire", [HrController::class, 'rehireSubmit']);
+
 $router->get("/hr/audit-log", [HrController::class, 'auditLog']);
 
 // Health checks

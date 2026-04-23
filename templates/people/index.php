@@ -16,7 +16,7 @@
             </tr>
         </thead>
         <tbody>
-            <?php foreach ($rows as $r): 
+            <?php foreach ($rows as $r):
                 $badge = htmlspecialchars((string)$r["badge_number"]);
                 $name = htmlspecialchars($r["first_name"] . " " . $r["last_name"]);
                 $prox = htmlspecialchars((string)($r["prox_card_number"] ?? ""));
@@ -27,10 +27,10 @@
                     <td><?= $name ?></td>
                     <td><?= $prox ?></td>
                     <td><?= $pos ?></td>
-	 	    <td class="actions-col">
- 		        <a href="/hr/transfer?badge=<?= $badge ?>" class="btn btn-transfer">Transfer</a>
-		        <a href="/hr/termination?badge=<?= $badge ?>" class="btn btn-terminate">Terminate</a>
-		    </td>
+                    <td class="actions-col">
+                        <a href="/hr/transfer?badge=<?= $badge ?>" class="btn btn-transfer">Transfer</a>
+                        <a href="/hr/termination?badge=<?= $badge ?>" class="btn btn-terminate">Terminate</a>
+                    </td>
                 </tr>
             <?php endforeach; ?>
         </tbody>
@@ -41,6 +41,7 @@
 
 <div class="quick-actions">
     <a href="/" class="action-btn">← Back to Dashboard</a>
+    <a href="/hr/terminated-people" class="action-btn">View Terminated Employees</a>
 </div>
 
 <?php include __DIR__ . '/../layout/footer.php'; ?>

@@ -14,15 +14,20 @@ A secure, database-backed HR workflow portal for **New Hire**, **Transfer**, **T
 The application has been successfully refactored into a clean, maintainable structure:
 - MVC-style architecture with `BaseController`
 - Modern, consistent UI with shared layout and professional styling
-- Full support for New Hire, Transfer, and Termination workflows
+- Full support for New Hire, Transfer, Termination, and Rehire workflows
 - CSRF protection, field-level validation, and audit logging
 
 ## Key Features
 
 - Active Directory authentication
 - Dashboard with summary statistics
+- **New Hire**: Onboard new employees with badge, prox card, and job codes
+- **Transfer**: Update employee positions and prox card details
+- **Termination**: Safely terminate employees and archive their positions
+- **Rehire**: Reactivate terminated employees with original badge numbers and updated details
 - Comprehensive audit logging (`/hr/audit-log`)
 - Clean form validation with error display and form repopulation
+- Terminated employees list with rehire actions
 
 ## Development Roadmap
 
@@ -38,8 +43,8 @@ The application has been successfully refactored into a clean, maintainable stru
 - [x] BaseController refactor (reduced duplication)
 - [x] Audit logging for all HR actions + viewer page (`/hr/audit-log`)
 
-### Phase 3: Core Features (Next)
-- [ ] Implement **Rehire** workflow
+### Phase 3: Core Features (Complete)
+- [x] Implement **Rehire** workflow
 - [ ] Pagination and search/filter on lists
 - [ ] Export functionality (CSV/PDF)
 - [ ] Basic reporting dashboard
@@ -58,6 +63,34 @@ The application has been successfully refactored into a clean, maintainable stru
 - **Data Access**: Repository pattern in `src/Repositories/`
 - **Database**: PostgreSQL via PDO
 - **Security**: CSRF protection, role checks, audit logging
+
+## HR Workflows
+
+### New Hire (`/hr/new-hire`)
+- Create a new employee record with badge number, prox card, name, and initial job codes
+- Sets employee status to **active**
+- Creates HR request of type `new_hire`
+
+### Transfer (`/hr/transfer`)
+- Update an active employee's job codes, prox card, or other details
+- Tracks which positions are being added/removed
+- Maintains full audit trail of position changes
+- Creates HR request of type `transfer`
+
+### Termination (`/hr/termination`)
+- Terminate an active employee
+- Automatically ends all active job code assignments with effective date
+- Sets employee status to **terminated**
+- Creates HR request of type `termination`
+
+### Rehire (`/hr/rehire`)
+- Reactivate a previously terminated employee
+- Reuses original badge number (prevents duplicate badge numbers)
+- Updates prox card and job codes as needed
+- Shows employee's previous positions for reference
+- Sets employee status back to **active**
+- Creates HR request of type `rehire`
+- Access terminated employees list via `/hr/terminated-people`
 
 **Directory Structure**
 public/                 # Web root (only index.php exposed)

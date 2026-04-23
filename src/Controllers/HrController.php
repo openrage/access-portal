@@ -511,6 +511,237 @@ class HrController extends BaseController
         exit;
     }
 
+    // ========================
+    // Terminated People List
+    // ========================
+    public function terminatedPeople(): Response
+    {
+        $requireHrOrAdmin = function () {
+            $u = Session::user();
+            $roles = $u["roles"] ?? [];
+            if (!$u || !is_array($roles) || (!in_array("hr", $roles, true) && !in_array("admin", $roles, true))) {
+                http_response_code(403);
+                echo "403 Forbidden\n";
+                exit;
+            }
+            return $u;
+        };
+        $requireHrOrAdmin();
+
+        $pdo = $this->getPdo();
+        $repo = new PersonRepository($pdo);
+        $rows = $repo->listByStatusWithPositions('terminated', 300);
+
+        return $this->render('hr/terminated-people', [
+            'rows' => $rows
+        ]);
+    }
+
+    // ========================
+    // Rehire
+    // ========================
+    public function rehireForm(): Response
+    {
+        $requireHrOrAdmin = function () {
+            $u = Session::user();
+            $roles = $u["roles"] ?? [];
+            if (!$u || !is_array($roles) || (!in_array("hr", $roles, true) && !in_array("admin", $roles, true))) {
+                http_response_code(403);
+                echo "403 Forbidden\n";
+                exit;
+            }
+            return $u;
+        };
+        $requireHrOrAdmin();
+
+        $badge = trim($_GET["badge"] ?? "");
+        if ($badge === "") {
+            return new Response(400, ["Content-Type" => "text/plain; charset=utf-8"], "Badge is required\n");
+        }
+
+        $pdo = $this->getPdo();
+        $personRepo = new PersonRepository($pdo);
+        $pjRepo = new PersonJobCodeRepository($pdo);
+        $jcRepo = new JobCodeRepository($pdo);
+
+        $person = $personRepo->findByBadge($badge);
+        if (!$person) {
+            return new Response(404, ["Content-Type" => "text/plain; charset=utf-8"], "Person not found\n");
+        }
+
+        // Verify person is terminated
+        if ($person['status'] !== 'terminated') {
+            return new Response(400, ["Content-Type" => "text/plain; charset=utf-8"], "Only terminated employees can be rehired\n");
+        }
+
+        $personId = (int)$person["person_id"];
+        $currentIds = $pjRepo->listActiveJobCodeIds($personId);
+
+        $jobCodes = $jcRepo->listActive();
+        $descMap = [];
+        foreach ($jobCodes as $jc) {
+            $descMap[(int)$jc["job_code_id"]] = $jc["description"] ?: "(No description)";
+        }
+
+        $curDesc = [];
+        foreach ($currentIds as $jid) {
+            if (isset($descMap[$jid])) {
+                $curDesc[] = $descMap[$jid];
+            }
+        }
+
+        $proxPrefill = htmlspecialchars((string)($person["prox_card_number"] ?? ""));
+        $badgeEsc = htmlspecialchars((string)$person["badge_number"]);
+
+        return $this->render('hr/rehire', [
+            'person' => $person,
+            'curDesc' => $curDesc,
+            'jobCodes' => $jobCodes,
+            'old' => [
+                'prox_card_number' => $proxPrefill,
+                'badge_number' => $badgeEsc,
+                'effective_date' => '',
+                'notes' => '',
+                'job_codes' => $currentIds
+            ],
+            'errors' => [],
+            'badgeEsc' => $badgeEsc
+        ]);
+    }
+
+    public function rehireSubmit(): Response
+    {
+        $requireHrOrAdmin = function () {
+            $u = Session::user();
+            $roles = $u["roles"] ?? [];
+            if (!$u || !is_array($roles) || (!in_array("hr", $roles, true) && !in_array("admin", $roles, true))) {
+                http_response_code(403);
+                echo "403 Forbidden\n";
+                exit;
+            }
+            return $u;
+        };
+        $u = $requireHrOrAdmin();
+
+        $badge = trim($_POST["badge_number"] ?? "");
+        $this->checkCsrfToken('/hr/rehire?badge=' . urlencode($badge));
+
+        $errors = [];
+        $old = [
+            'badge_number' => $badge,
+            'first_name' => $this->getPost('first_name'),
+            'last_name' => $this->getPost('last_name'),
+            'effective_date' => $this->getPost('effective_date'),
+            'prox_card_number' => $this->getPost('prox_card_number'),
+            'notes' => trim($_POST['notes'] ?? ''),
+            'job_codes' => $this->getPostArray('job_codes'),
+        ];
+
+        $badgeNumber = $this->validateRequiredDigits($errors, 'badge_number', 'Badge Number', 7);
+        $firstName = $this->validateRequiredString($errors, 'first_name', 'First Name');
+        $lastName = $this->validateRequiredString($errors, 'last_name', 'Last Name');
+        $effectiveDate = $this->validateRequiredDate($errors, 'effective_date', 'Effective Date');
+        $proxCardNumber = $this->validateRequiredDigits($errors, 'prox_card_number', 'Prox Card Number', 8);
+        $newIds = $this->validateJobCodes($errors);
+
+        $pdo = $this->getPdo();
+        $personRepo = new PersonRepository($pdo);
+        $pjRepo = new PersonJobCodeRepository($pdo);
+        $jcRepo = new JobCodeRepository($pdo);
+
+        $person = $personRepo->findByBadge($badge);
+        if (!$person) {
+            \App\Http\Flash::set('error', 'Person not found. Please start again.');
+            header("Location: /hr/terminated-people");
+            exit;
+        }
+
+        // Verify person is still terminated
+        if ($person['status'] !== 'terminated') {
+            \App\Http\Flash::set('error', 'This employee is not terminated. Cannot rehire.');
+            header("Location: /hr/terminated-people");
+            exit;
+        }
+
+        if (!empty($errors)) {
+            \App\Http\Flash::set('error', 'Please fix the errors below.');
+
+            $jobCodes = $jcRepo->listActive();
+            $currentIds = $pjRepo->listActiveJobCodeIds((int)$person['person_id']);
+            $descMap = [];
+            foreach ($jobCodes as $jc) {
+                $descMap[(int)$jc['job_code_id']] = $jc['description'] ?: '(No description)';
+            }
+
+            $curDesc = [];
+            foreach ($currentIds as $jid) {
+                if (isset($descMap[$jid])) {
+                    $curDesc[] = $descMap[$jid];
+                }
+            }
+
+            $badgeEsc = htmlspecialchars((string)$person['badge_number']);
+
+            return $this->render('hr/rehire', [
+                'person' => $person,
+                'curDesc' => $curDesc,
+                'jobCodes' => $jobCodes,
+                'old' => $old,
+                'errors' => $errors,
+                'badgeEsc' => $badgeEsc
+            ], 422);
+        }
+
+        $personId = (int)$person['person_id'];
+
+        $reqRepo = new HrRequestRepository($pdo);
+        $posRepo = new HrRequestPositionRepository($pdo);
+
+        $pdo->beginTransaction();
+        try {
+            // Reactivate person with same badge number, update prox card
+            $personRepo->upsertActive($badgeNumber, $firstName, $lastName, $proxCardNumber);
+
+            // Set active job codes
+            $pjRepo->setActiveJobCodes($personId, $newIds, $effectiveDate);
+
+            // Create rehire HR request
+            $reqId = $reqRepo->create([
+                "request_type" => "rehire",
+                "first_name" => $firstName,
+                "last_name" => $lastName,
+                "badge_number" => $badgeNumber,
+                "prox_card_number" => $proxCardNumber,
+                "effective_date" => $effectiveDate,
+                "notes" => $old['notes'],
+                "submitted_by" => ($u["username"] ?? "unknown"),
+            ], []);
+
+            // Log positions
+            $posRepo->insertPositions($reqId, $newIds, "requested");
+
+            $pdo->commit();
+        } catch (\Throwable $e) {
+            if ($pdo->inTransaction()) {
+                $pdo->rollBack();
+            }
+            throw $e;
+        }
+
+        $this->logAction('rehire', [
+            'badge_number' => $badgeNumber,
+            'first_name' => $firstName,
+            'last_name' => $lastName,
+            'prox_card_number' => $proxCardNumber,
+            'effective_date' => $effectiveDate,
+            'notes' => $old['notes'],
+        ]);
+
+        \App\Http\Flash::set('success', 'Rehire request submitted successfully.');
+        header("Location: /hr/requests");
+        exit;
+    }
+
     public function auditLog(): Response
     {
         $requireHrOrAdmin = function () {
