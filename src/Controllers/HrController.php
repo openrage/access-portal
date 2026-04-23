@@ -22,6 +22,17 @@ class HrController
         return Connection::pdo($db);
     }
 
+    private static function validateCsrfToken(string $redirectUrl): void
+    {
+        try {
+            Session::requireCsrfToken($_POST["csrf_token"] ?? null);
+        } catch (\RuntimeException $e) {
+            \App\Http\Flash::set('error', 'Invalid session token. Please try again.');
+            header("Location: $redirectUrl");
+            exit;
+        }
+    }
+
     private static function optDigits(string $key, string $label, int $len): ?string
     {
         $v = trim($_POST[$key] ?? "");
@@ -75,6 +86,14 @@ class HrController
         Session::requireRole("hr");
 
         try {
+            Session::requireCsrfToken($_POST["csrf_token"] ?? null);
+        } catch (\RuntimeException $e) {
+            \App\Http\Flash::set('error', 'Invalid session token. Please try again.');
+            header("Location: /hr/new-hire");
+            exit;
+        }
+
+        try {
             $jobCodeIds = self::jobCodesFromPost();
 
             $data = [
@@ -120,7 +139,9 @@ class HrController
             header("Location: /hr/requests");
             exit;
         } catch (\RuntimeException $e) {
-            return new Response(400, ["Content-Type" => "text/plain; charset=utf-8"], $e->getMessage() . "\n");
+            \App\Http\Flash::set('error', $e->getMessage());
+            header("Location: /hr/new-hire");
+            exit;
         }
     }
 
@@ -203,6 +224,15 @@ class HrController
         };
         $u = $requireHrOrAdmin();
 
+        $badge = trim($_POST["badge_number"] ?? "");
+        try {
+            Session::requireCsrfToken($_POST["csrf_token"] ?? null);
+        } catch (\RuntimeException $e) {
+            \App\Http\Flash::set('error', 'Invalid session token. Please try again.');
+            header("Location: /hr/transfer?badge=" . urlencode($badge));
+            exit;
+        }
+
         try {
             $badge = self::reqDigits("badge_number", "Badge Number", 7);
             $effective = self::reqDate("effective_date", "Effective Date");
@@ -260,7 +290,9 @@ class HrController
             header("Location: /hr/requests");
             exit;
         } catch (\RuntimeException $e) {
-            return new Response(400, ["Content-Type" => "text/plain; charset=utf-8"], $e->getMessage() . "\n");
+            \App\Http\Flash::set('error', $e->getMessage());
+            header("Location: /hr/transfer?badge=" . urlencode($badge));
+            exit;
         }
     }
 
@@ -339,6 +371,9 @@ class HrController
         };
         $u = $requireHrOrAdmin();
 
+        $badge = trim($_POST["badge_number"] ?? "");
+        self::validateCsrfToken("/hr/termination?badge=" . urlencode($badge));
+
         try {
             $badge = self::reqDigits("badge_number", "Badge Number", 7);
             $effective = self::reqDate("effective_date", "Termination Date");
@@ -390,7 +425,9 @@ class HrController
 	    header("Location: /hr/requests");
             exit;
         } catch (\RuntimeException $e) {
-            return new Response(400, ["Content-Type" => "text/plain; charset=utf-8"], $e->getMessage() . "\n");
+            \App\Http\Flash::set('error', $e->getMessage());
+            header("Location: /hr/termination?badge=" . urlencode($badge));
+            exit;
         }
     }
 

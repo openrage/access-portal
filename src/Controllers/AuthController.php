@@ -27,6 +27,13 @@ class AuthController
     {
         $adCfg = require __DIR__ . '/../../config/ad.php';
 
+        try {
+            Session::requireCsrfToken($_POST["csrf_token"] ?? null);
+        } catch (\RuntimeException $e) {
+            header("Location: /login?error=Invalid session token");
+            exit;
+        }
+
         $username = trim($_POST["username"] ?? "");
         $password = $_POST["password"] ?? "";
 

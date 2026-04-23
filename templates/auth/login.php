@@ -7,6 +7,7 @@
 <?php endif; ?>
 
 <form method="POST" action="/login">
+    <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(\App\Security\Session::csrfToken(), ENT_QUOTES, 'UTF-8') ?>">
     <label>Username: <input name="username" autofocus required></label><br/><br/>
     <label>Password: <input name="password" type="password" required></label><br/><br/>
     <button type="submit">Login</button>

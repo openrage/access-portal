@@ -8,6 +8,7 @@
 <p><strong>Current positions:</strong> <?= htmlspecialchars(implode(", ", $curDesc)) ?></p>
 
 <form method="POST" action="/hr/transfer" class="form-container">
+    <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(\App\Security\Session::csrfToken(), ENT_QUOTES, 'UTF-8') ?>">
     <input type="hidden" name="badge_number" value="<?= $badgeEsc ?>"/>
 
     <div class="form-group">

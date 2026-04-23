@@ -59,6 +59,35 @@ final class Session
         return $_SESSION["user"] ?? null;
     }
 
+    public static function csrfToken(): string
+    {
+        if (!isset($_SESSION["csrf_token"]) || !is_string($_SESSION["csrf_token"]) || strlen($_SESSION["csrf_token"]) !== 64) {
+            $_SESSION["csrf_token"] = bin2hex(random_bytes(32));
+        }
+        return $_SESSION["csrf_token"];
+    }
+
+    public static function validateCsrfToken(?string $token): bool
+    {
+        $stored = $_SESSION["csrf_token"] ?? "";
+        if (!is_string($stored) || $stored === "" || !is_string($token)) {
+            return false;
+        }
+        if (hash_equals($stored, $token)) {
+            // Regenerate token after successful validation
+            $_SESSION["csrf_token"] = bin2hex(random_bytes(32));
+            return true;
+        }
+        return false;
+    }
+
+    public static function requireCsrfToken(?string $token): void
+    {
+        if (!self::validateCsrfToken($token)) {
+            throw new \RuntimeException("Invalid CSRF token");
+        }
+    }
+
     /**
      * Returns true if the current user has the given role.
      * Admin override: if user has role "admin", this always returns true.
