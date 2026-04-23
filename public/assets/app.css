@@ -368,6 +368,15 @@ table td:nth-child(5) {
     margin-top: 5px;
 }
 
+.field-error {
+    color: #721c24;
+    background-color: #f8d7da;
+    padding: 8px 10px;
+    border-radius: 6px;
+    margin-top: 8px;
+    font-size: 0.92rem;
+}
+
 .submit-btn {
     background-color: #1a3c6e;
     color: white;
