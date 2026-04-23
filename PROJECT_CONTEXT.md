@@ -7,6 +7,11 @@
 - **Authentication**: Active Directory (AD groups map to portal roles: hr, admin, etc.)
 - **Architecture**: MVC-style — Controllers handle logic, Templates render views
 
+## Current Status (Updated)
+- CSRF protection implemented on all forms
+- Field-level validation with error messages and form repopulation implemented
+- Clean MVC-style architecture (Controllers + Templates)
+
 ## Folder Structure (Important)
 access-portal/
 ├── public/                 # Web root
@@ -41,14 +46,19 @@ access-portal/
   - `feat:`, `fix:`, `refactor:`, `docs:`, `chore:`, `security:`
 - Before committing: run `composer dump-autoload`
 
-## Current Development Phase
-**Phase 2: Security & Reliability**
-- Priority: Add CSRF protection on all forms
-- Next: Field-level validation, proper error handling, audit logging
 
-## How to Ask for Help
-When asking for code changes:
-- Specify the current file: `[filename]`
+## Key Patterns
+- Use `Session::csrfToken()` and `Session::requireCsrfToken()`
+- Validation uses `$errors` and `$old` arrays passed to templates
+- Flash messages for general success/error
+- Always follow existing style in `HrController.php` and templates
+
+## Current Phase
+**Phase 2: Security & Reliability** → Mostly complete (CSRF + Validation done)
+Next priorities: Audit logging, BaseController, Rehire workflow, etc.
+
+When asking for help, mention:
+- Current file
 - Describe the task clearly
 - Always say "follow existing patterns in the project"
 
