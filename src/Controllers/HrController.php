@@ -13,6 +13,7 @@ use App\Repositories\HrRequestRepository;
 use App\Repositories\HrRequestPositionRepository;
 use App\Repositories\PersonRepository;
 use App\Repositories\PersonJobCodeRepository;
+use App\Repositories\AuditLogRepository;
 
 class HrController extends BaseController
 {
@@ -508,5 +509,28 @@ class HrController extends BaseController
         \App\Http\Flash::set('success', 'Termination request submitted successfully.');
         header("Location: /hr/requests");
         exit;
+    }
+
+    public function auditLog(): Response
+    {
+        $requireHrOrAdmin = function () {
+            $u = Session::user();
+            $roles = $u["roles"] ?? [];
+            if (!$u || !is_array($roles) || (!in_array("hr", $roles, true) && !in_array("admin", $roles, true))) {
+                http_response_code(403);
+                echo "403 Forbidden\n";
+                exit;
+            }
+            return $u;
+        };
+        $requireHrOrAdmin();
+
+        $pdo = $this->getPdo();
+        $auditRepo = new AuditLogRepository($pdo);
+        $logs = $auditRepo->getRecent(100);
+
+        return $this->render('hr/audit-log', [
+            'logs' => $logs
+        ]);
     }
 }

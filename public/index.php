@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 require __DIR__ . '/../vendor/autoload.php';
@@ -69,6 +70,8 @@ $router->post("/hr/transfer", [HrController::class, 'transferSubmit']);
 $router->get("/hr/termination", [HrController::class, 'terminationForm']);
 $router->post("/hr/termination", [HrController::class, 'terminationSubmit']);
 
+$router->get("/hr/audit-log", [HrController::class, 'auditLog']);
+
 // Health checks
 $router->get("/health", fn() => new Response(200, ["Content-Type" => "text/plain; charset=utf-8"], "OK\n"));
 $router->get("/dbcheck", function () use ($getPdo) {
@@ -79,7 +82,7 @@ $router->get("/dbcheck", function () use ($getPdo) {
 
 // Dispatch the request
 $response = $router->dispatch(
-    $_SERVER["REQUEST_METHOD"] ?? "GET", 
+    $_SERVER["REQUEST_METHOD"] ?? "GET",
     $_SERVER["REQUEST_URI"] ?? "/"
 );
 
