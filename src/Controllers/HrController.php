@@ -129,6 +129,15 @@ class HrController extends BaseController
             throw $e;
         }
 
+        $this->logAction('new_hire', [
+            'badge_number' => $badgeNumber,
+            'first_name' => $firstName,
+            'last_name' => $lastName,
+            'prox_card_number' => $proxCardNumber,
+            'effective_date' => $effectiveDate,
+            'notes' => $old['notes'],
+        ]);
+
         \App\Http\Flash::set('success', 'New Hire request submitted successfully.');
         header("Location: /hr/requests");
         exit;
@@ -306,6 +315,15 @@ class HrController extends BaseController
             throw $e;
         }
 
+        $this->logAction('transfer', [
+            'badge_number' => $badgeNumber,
+            'first_name' => $person["first_name"],
+            'last_name' => $person["last_name"],
+            'prox_card_number' => $proxCardNumber,
+            'effective_date' => $effectiveDate,
+            'notes' => $old['notes'],
+        ]);
+
         \App\Http\Flash::set('success', 'Transfer request submitted successfully.');
         header("Location: /hr/requests");
         exit;
@@ -477,6 +495,15 @@ class HrController extends BaseController
             }
             throw $e;
         }
+
+        $this->logAction('termination', [
+            'badge_number' => $badgeNumber,
+            'first_name' => $person["first_name"],
+            'last_name' => $person["last_name"],
+            'prox_card_number' => $proxCardNumber,
+            'effective_date' => $effectiveDate,
+            'notes' => $old['notes'],
+        ]);
 
         \App\Http\Flash::set('success', 'Termination request submitted successfully.');
         header("Location: /hr/requests");

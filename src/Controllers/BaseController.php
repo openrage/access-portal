@@ -130,4 +130,23 @@ class BaseController
         }
         return $v;
     }
+
+    protected function logAction(string $action, array $details): void
+    {
+        try {
+            $user = Session::user();
+            if (!$user) {
+                return; // no user, skip logging
+            }
+            $username = $user['username'] ?? 'unknown';
+            $ipAddress = $_SERVER['REMOTE_ADDR'] ?? 'unknown';
+
+            $pdo = $this->getPdo();
+            $auditRepo = new \App\Repositories\AuditLogRepository($pdo);
+            $auditRepo->logAction($username, $action, $details['badge_number'] ?? null, $details, $ipAddress);
+        } catch (\Throwable $e) {
+            // Logging failure should not break main flow
+            error_log('Audit log failed: ' . $e->getMessage());
+        }
+    }
 }
