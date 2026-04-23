@@ -38,7 +38,9 @@ class HomeController extends BaseController
     public function me(): Response
     {
         $u = $this->requireLogin();
-        return new Response(200, ["Content-Type" => "application/json; charset=utf-8"], 
+        return new Response(
+            200,
+            ["Content-Type" => "application/json; charset=utf-8"],
             json_encode($u, JSON_PRETTY_PRINT) . "\n"
         );
     }

@@ -2,14 +2,14 @@
 
 <h2>Transfer Request</h2>
 
-<p><strong><?= htmlspecialchars($person["first_name"] . " " . $person["last_name"]) ?></strong> 
-   (Badge <?= $badgeEsc ?>)</p>
+<p><strong><?= htmlspecialchars($person["first_name"] . " " . $person["last_name"]) ?></strong>
+    (Badge <?= $badgeEsc ?>)</p>
 
 <p><strong>Current positions:</strong> <?= htmlspecialchars(implode(", ", $curDesc)) ?></p>
 
 <form method="POST" action="/hr/transfer" class="form-container">
     <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(\App\Security\Session::csrfToken(), ENT_QUOTES, 'UTF-8') ?>">
-    <input type="hidden" name="badge_number" value="<?= htmlspecialchars($old['badge_number'] ?? $badgeEsc) ?>"/>
+    <input type="hidden" name="badge_number" value="<?= htmlspecialchars($old['badge_number'] ?? $badgeEsc) ?>" />
 
     <div class="form-group">
         <label>Effective Date:</label>
@@ -35,7 +35,7 @@
                 $selected = in_array($id, array_map('intval', $old['job_codes'] ?? []), true) ? ' selected' : '';
                 $label = htmlspecialchars($jc['job_code'] . ' ' . $jc['description']);
             ?>
-                <option value="<?= $id ?>"<?= $selected ?>><?= $label ?></option>
+                <option value="<?= $id ?>" <?= $selected ?>><?= $label ?></option>
             <?php endforeach; ?>
         </select>
         <?php if (!empty($errors['job_codes'])): ?>

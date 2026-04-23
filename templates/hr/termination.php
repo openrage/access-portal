@@ -2,14 +2,14 @@
 
 <h2>Termination Request</h2>
 
-<p><strong><?= htmlspecialchars($person["first_name"] . " " . $person["last_name"]) ?></strong> 
-   (Badge <?= $badgeEsc ?>)</p>
+<p><strong><?= htmlspecialchars($person["first_name"] . " " . $person["last_name"]) ?></strong>
+    (Badge <?= $badgeEsc ?>)</p>
 
 <p><strong>Current positions (will be removed):</strong> <?= htmlspecialchars(implode(", ", $curDesc)) ?></p>
 
 <form method="POST" action="/hr/termination" class="form-container">
     <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(\App\Security\Session::csrfToken(), ENT_QUOTES, 'UTF-8') ?>">
-    <input type="hidden" name="badge_number" value="<?= htmlspecialchars($old['badge_number'] ?? $badgeEsc) ?>"/>
+    <input type="hidden" name="badge_number" value="<?= htmlspecialchars($old['badge_number'] ?? $badgeEsc) ?>" />
 
     <div class="form-group">
         <label>Termination Date:</label>

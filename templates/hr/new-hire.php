@@ -47,12 +47,12 @@
     <div class="form-group">
         <label>Position(s) (select up to 3):</label>
         <select name="job_codes[]" multiple size="10" required>
-            <?php foreach ($jobCodes as $jc): 
+            <?php foreach ($jobCodes as $jc):
                 $id = (int)$jc['job_code_id'];
                 $selected = in_array($id, array_map('intval', $old['job_codes'] ?? []), true) ? ' selected' : '';
                 $label = htmlspecialchars($jc['job_code'] . ' ' . $jc['description']);
             ?>
-                <option value="<?= $id ?>"<?= $selected ?>><?= $label ?></option>
+                <option value="<?= $id ?>" <?= $selected ?>><?= $label ?></option>
             <?php endforeach; ?>
         </select>
         <?php if (!empty($errors['job_codes'])): ?>
