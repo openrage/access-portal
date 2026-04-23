@@ -18,10 +18,18 @@ yarn-error.log*
 Thumbs.db
 
 # IDE / Editor
-.vscode/
+!.vscode/
 *.log
 
 # Optional: add these if they apply to your project
 .env.*
 coverage/
 *.env
+
+# VS Code - Track recommended extensions and settings, but ignore personal files
+!.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json
+!.vscode/launch.json   # we'll add this later if needed
+!.vscode/*.code-snippets
+
