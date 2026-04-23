@@ -1,0 +1,15 @@
+{
+  "recommendations": [
+    "bmewburn.vscode-intelephense-client",
+    "xdebug.php-debug",
+    "neil-sbrx.php-cs-fixer",
+    "esbenp.prettier-vscode",
+    "dbaeumer.vscode-eslint",
+    "mikestead.dotenv",
+    "usernamehw.errorlens",
+    "GitHub.copilot",
+    "eamodio.gitlens",
+    "ms-vscode-remote.remote-ssh"
+  ],
+  "unwantedRecommendations": []
+}
