@@ -14,119 +14,79 @@ use App\Repositories\HrRequestPositionRepository;
 use App\Repositories\PersonRepository;
 use App\Repositories\PersonJobCodeRepository;
 
-class HrController
+class HrController extends BaseController
 {
-    private static function getPdo()
-    {
-        $db = require __DIR__ . '/../../config/database.php';
-        return Connection::pdo($db);
-    }
-
-    protected static function checkCsrfToken(string $redirectUrl): void
-    {
-        try {
-            Session::requireCsrfToken($_POST["csrf_token"] ?? null);
-        } catch (\RuntimeException $e) {
-            \App\Http\Flash::set('error', 'Invalid session token. Please try again.');
-            header("Location: $redirectUrl");
-            exit;
-        }
-    }
-
-    private static function optDigits(string $key, string $label, int $len): ?string
-    {
-        $v = trim($_POST[$key] ?? "");
-        if ($v === "") {
-            return null;
-        }
-        if (!preg_match('/^\d{' . $len . '}$/', $v)) {
-            throw new \RuntimeException($label . " must be exactly {$len} digits if provided");
-        }
-        return $v;
-    }
 
     // ========================
     // HR Requests List
     // ========================
-    public static function requests(): Response
+    public function requests(): Response
     {
         Session::requireRole("hr");
 
-        $pdo = self::getPdo();
+        $pdo = $this->getPdo();
         $repo = new HrRequestRepository($pdo);
         $rows = $repo->listRecent(50);
 
-        $html = View::render('hr/requests', [
+        return $this->render('hr/requests', [
             'rows' => $rows
         ]);
-
-        return new Response(200, ["Content-Type" => "text/html; charset=utf-8"], $html);
     }
 
     // ========================
     // New Hire
     // ========================
-    public static function newHireForm(): Response
+    public function newHireForm(): Response
     {
         Session::requireRole("hr");
 
-        $pdo = self::getPdo();
+        $pdo = $this->getPdo();
         $jcRepo = new JobCodeRepository($pdo);
         $jobCodes = $jcRepo->listActive();
 
-        $html = View::render('hr/new-hire', [
+        return $this->render('hr/new-hire', [
             'jobCodes' => $jobCodes,
             'old' => [],
             'errors' => []
         ]);
-
-        return new Response(200, ["Content-Type" => "text/html; charset=utf-8"], $html);
     }
 
-    public static function newHireSubmit(): Response
+    public function newHireSubmit(): Response
     {
         Session::requireRole("hr");
 
-        try {
-            Session::requireCsrfToken($_POST["csrf_token"] ?? null);
-        } catch (\RuntimeException $e) {
-            \App\Http\Flash::set('error', 'Invalid session token. Please try again.');
-            header("Location: /hr/new-hire");
-            exit;
-        }
+        $this->checkCsrfToken('/hr/new-hire');
 
         $errors = [];
         $old = [
-            'first_name' => self::getPost('first_name'),
-            'last_name' => self::getPost('last_name'),
-            'badge_number' => self::getPost('badge_number'),
-            'prox_card_number' => self::getPost('prox_card_number'),
-            'effective_date' => self::getPost('effective_date'),
+            'first_name' => $this->getPost('first_name'),
+            'last_name' => $this->getPost('last_name'),
+            'badge_number' => $this->getPost('badge_number'),
+            'prox_card_number' => $this->getPost('prox_card_number'),
+            'effective_date' => $this->getPost('effective_date'),
             'notes' => trim($_POST['notes'] ?? ''),
-            'job_codes' => self::getPostArray('job_codes'),
+            'job_codes' => $this->getPostArray('job_codes'),
         ];
 
-        $jobCodeIds = self::validateJobCodes($errors);
-        $firstName = self::validateRequiredString($errors, 'first_name', 'First Name');
-        $lastName = self::validateRequiredString($errors, 'last_name', 'Last Name');
-        $badgeNumber = self::validateRequiredDigits($errors, 'badge_number', 'Badge Number', 7);
-        $proxCardNumber = self::validateRequiredDigits($errors, 'prox_card_number', 'Prox Card Number', 8);
-        $effectiveDate = self::validateRequiredDate($errors, 'effective_date', 'Start Date');
+        $jobCodeIds = $this->validateJobCodes($errors);
+        $firstName = $this->validateRequiredString($errors, 'first_name', 'First Name');
+        $lastName = $this->validateRequiredString($errors, 'last_name', 'Last Name');
+        $badgeNumber = $this->validateRequiredDigits($errors, 'badge_number', 'Badge Number', 7);
+        $proxCardNumber = $this->validateRequiredDigits($errors, 'prox_card_number', 'Prox Card Number', 8);
+        $effectiveDate = $this->validateRequiredDate($errors, 'effective_date', 'Start Date');
 
         if (!empty($errors)) {
             \App\Http\Flash::set('error', 'Please fix the errors below.');
 
-            $pdo = self::getPdo();
+            $pdo = $this->getPdo();
             $jcRepo = new JobCodeRepository($pdo);
             $jobCodes = $jcRepo->listActive();
 
-            $html = View::render('hr/new-hire', [
+            return $this->render('hr/new-hire', [
                 'jobCodes' => $jobCodes,
                 'old' => $old,
                 'errors' => $errors
             ]);
-
-            return new Response(422, ["Content-Type" => "text/html; charset=utf-8"], $html);
         }
 
         $data = [
@@ -140,7 +100,7 @@ class HrController
             "submitted_by" => (Session::user()["username"] ?? "unknown"),
         ];
 
-        $pdo = self::getPdo();
+        $pdo = $this->getPdo();
 
         $personRepo = new PersonRepository($pdo);
         $pjRepo = new PersonJobCodeRepository($pdo);
@@ -174,7 +134,7 @@ class HrController
         exit;
     }
 
-    public static function transferForm(): Response
+    public function transferForm(): Response
     {
         $requireHrOrAdmin = function () {
             $u = Session::user();
@@ -193,7 +153,7 @@ class HrController
             return new Response(400, ["Content-Type" => "text/plain; charset=utf-8"], "Badge is required\n");
         }
 
-        $pdo = self::getPdo();
+        $pdo = $this->getPdo();
         $personRepo = new PersonRepository($pdo);
         $pjRepo = new PersonJobCodeRepository($pdo);
         $jcRepo = new JobCodeRepository($pdo);
@@ -222,7 +182,7 @@ class HrController
         $proxPrefill = htmlspecialchars((string)($person["prox_card_number"] ?? ""));
         $badgeEsc = htmlspecialchars((string)$person["badge_number"]);
 
-        $html = View::render('hr/transfer', [
+        return $this->render('hr/transfer', [
             'person' => $person,
             'curDesc' => $curDesc,
             'jobCodes' => $jobCodes,
@@ -236,11 +196,9 @@ class HrController
             'errors' => [],
             'badgeEsc' => $badgeEsc
         ]);
-
-        return new Response(200, ["Content-Type" => "text/html; charset=utf-8"], $html);
     }
 
-    public static function transferSubmit(): Response
+    public function transferSubmit(): Response
     {
         $requireHrOrAdmin = function () {
             $u = Session::user();
@@ -255,29 +213,23 @@ class HrController
         $u = $requireHrOrAdmin();
 
         $badge = trim($_POST["badge_number"] ?? "");
-        try {
-            Session::requireCsrfToken($_POST["csrf_token"] ?? null);
-        } catch (\RuntimeException $e) {
-            \App\Http\Flash::set('error', 'Invalid session token. Please try again.');
-            header("Location: /hr/transfer?badge=" . urlencode($badge));
-            exit;
-        }
+        $this->checkCsrfToken('/hr/transfer?badge=' . urlencode($badge));
 
         $errors = [];
         $old = [
             'badge_number' => $badge,
-            'effective_date' => self::getPost('effective_date'),
-            'prox_card_number' => self::getPost('prox_card_number'),
+            'effective_date' => $this->getPost('effective_date'),
+            'prox_card_number' => $this->getPost('prox_card_number'),
             'notes' => trim($_POST['notes'] ?? ''),
-            'job_codes' => self::getPostArray('job_codes'),
+            'job_codes' => $this->getPostArray('job_codes'),
         ];
 
-        $badgeNumber = self::validateRequiredDigits($errors, 'badge_number', 'Badge Number', 7);
-        $effectiveDate = self::validateRequiredDate($errors, 'effective_date', 'Effective Date');
-        $proxCardNumber = self::validateRequiredDigits($errors, 'prox_card_number', 'Prox Card Number', 8);
-        $newIds = self::validateJobCodes($errors);
+        $badgeNumber = $this->validateRequiredDigits($errors, 'badge_number', 'Badge Number', 7);
+        $effectiveDate = $this->validateRequiredDate($errors, 'effective_date', 'Effective Date');
+        $proxCardNumber = $this->validateRequiredDigits($errors, 'prox_card_number', 'Prox Card Number', 8);
+        $newIds = $this->validateJobCodes($errors);
 
-        $pdo = self::getPdo();
+        $pdo = $this->getPdo();
         $personRepo = new PersonRepository($pdo);
         $pjRepo = new PersonJobCodeRepository($pdo);
         $jcRepo = new JobCodeRepository($pdo);
@@ -307,16 +259,14 @@ class HrController
 
             $badgeEsc = htmlspecialchars((string)$person['badge_number']);
 
-            $html = View::render('hr/transfer', [
+            return $this->render('hr/transfer', [
                 'person' => $person,
                 'curDesc' => $curDesc,
                 'jobCodes' => $jobCodes,
                 'old' => $old,
                 'errors' => $errors,
                 'badgeEsc' => $badgeEsc
-            ]);
-
-            return new Response(422, ["Content-Type" => "text/html; charset=utf-8"], $html);
+            ], 422);
         }
 
         $personId = (int)$person['person_id'];
@@ -361,7 +311,7 @@ class HrController
         exit;
     }
 
-    public static function terminationForm(): Response
+    public function terminationForm(): Response
     {
         $requireHrOrAdmin = function () {
             $u = Session::user();
@@ -380,7 +330,7 @@ class HrController
             return new Response(400, ["Content-Type" => "text/plain; charset=utf-8"], "Badge is required\n");
         }
 
-        $pdo = self::getPdo();
+        $pdo = $this->getPdo();
         $personRepo = new PersonRepository($pdo);
         $pjRepo = new PersonJobCodeRepository($pdo);
         $jcRepo = new JobCodeRepository($pdo);
@@ -409,7 +359,7 @@ class HrController
         $proxPrefill = htmlspecialchars((string)($person["prox_card_number"] ?? ""));
         $badgeEsc = htmlspecialchars((string)$person["badge_number"]);
 
-        $html = View::render('hr/termination', [
+        return $this->render('hr/termination', [
             'person' => $person,
             'curDesc' => $curDesc,
             'proxPrefill' => $proxPrefill,
@@ -421,11 +371,9 @@ class HrController
             ],
             'errors' => []
         ]);
-
-        return new Response(200, ["Content-Type" => "text/html; charset=utf-8"], $html);
     }
 
-    public static function terminationSubmit(): Response
+    public function terminationSubmit(): Response
     {
         $requireHrOrAdmin = function () {
             $u = Session::user();
@@ -441,21 +389,21 @@ class HrController
         $u = $requireHrOrAdmin();
 
         $badge = trim($_POST["badge_number"] ?? "");
-        self::checkCsrfToken("/hr/termination?badge=" . urlencode($badge));
+        $this->checkCsrfToken('/hr/termination?badge=' . urlencode($badge));
 
         $errors = [];
         $old = [
             'badge_number' => $badge,
-            'effective_date' => self::getPost('effective_date'),
-            'prox_card_number' => self::getPost('prox_card_number'),
+            'effective_date' => $this->getPost('effective_date'),
+            'prox_card_number' => $this->getPost('prox_card_number'),
             'notes' => trim($_POST['notes'] ?? ''),
         ];
 
-        $badgeNumber = self::validateRequiredDigits($errors, 'badge_number', 'Badge Number', 7);
-        $effectiveDate = self::validateRequiredDate($errors, 'effective_date', 'Termination Date');
-        $proxCardNumber = self::validateOptionalDigits($errors, 'prox_card_number', 'Prox Card Number', 8);
+        $badgeNumber = $this->validateRequiredDigits($errors, 'badge_number', 'Badge Number', 7);
+        $effectiveDate = $this->validateRequiredDate($errors, 'effective_date', 'Termination Date');
+        $proxCardNumber = $this->validateOptionalDigits($errors, 'prox_card_number', 'Prox Card Number', 8);
 
-        $pdo = self::getPdo();
+        $pdo = $this->getPdo();
         $personRepo = new PersonRepository($pdo);
         $pjRepo = new PersonJobCodeRepository($pdo);
         $jcRepo = new JobCodeRepository($pdo);
@@ -487,16 +435,14 @@ class HrController
             $proxPrefill = htmlspecialchars((string)($person['prox_card_number'] ?? ''));
             $badgeEsc = htmlspecialchars((string)$person['badge_number']);
 
-            $html = View::render('hr/termination', [
+            return $this->render('hr/termination', [
                 'person' => $person,
                 'curDesc' => $curDesc,
                 'proxPrefill' => $proxPrefill,
                 'badgeEsc' => $badgeEsc,
                 'old' => $old,
                 'errors' => $errors
-            ]);
-
-            return new Response(422, ["Content-Type" => "text/html; charset=utf-8"], $html);
+            ], 422);
         }
 
         $personId = (int)$person['person_id'];
@@ -535,123 +481,5 @@ class HrController
         \App\Http\Flash::set('success', 'Termination request submitted successfully.');
         header("Location: /hr/requests");
         exit;
-    }
-
-    // ========================
-    // Validation Helpers
-    // ========================
-    // Validation Helpers
-    // ========================
-    private static function getPost(string $key): string
-    {
-        return trim($_POST[$key] ?? "");
-    }
-
-    private static function getPostArray(string $key): array
-    {
-        $value = $_POST[$key] ?? [];
-        if (!is_array($value)) {
-            $value = [$value];
-        }
-        return array_values(array_map('trim', $value));
-    }
-
-    private static function addValidationError(array &$errors, string $field, string $message): void
-    {
-        $errors[$field][] = $message;
-    }
-
-    private static function validateRequiredString(array &$errors, string $key, string $label): string
-    {
-        $v = self::getPost($key);
-        if ($v === "") {
-            self::addValidationError($errors, $key, $label . ' is required.');
-        }
-        return $v;
-    }
-
-    private static function validateRequiredDate(array &$errors, string $key, string $label): string
-    {
-        $v = self::validateRequiredString($errors, $key, $label);
-        if ($v !== "" && !preg_match('/^\d{4}-\d{2}-\d{2}$/', $v)) {
-            self::addValidationError($errors, $key, $label . ' must be a valid date.');
-        }
-        return $v;
-    }
-
-    private static function validateRequiredDigits(array &$errors, string $key, string $label, int $len): string
-    {
-        $v = self::validateRequiredString($errors, $key, $label);
-        if ($v !== "" && !preg_match('/^\d{' . $len . '}$/', $v)) {
-            self::addValidationError($errors, $key, $label . ' must be exactly ' . $len . ' digits.');
-        }
-        return $v;
-    }
-
-    private static function validateOptionalDigits(array &$errors, string $key, string $label, int $len): ?string
-    {
-        $v = self::getPost($key);
-        if ($v === "") {
-            return null;
-        }
-        if (!preg_match('/^\d{' . $len . '}$/', $v)) {
-            self::addValidationError($errors, $key, $label . ' must be exactly ' . $len . ' digits if provided.');
-            return null;
-        }
-        return $v;
-    }
-
-    private static function validateJobCodes(array &$errors): array
-    {
-        $jobCodes = self::getPostArray('job_codes');
-        $ids = array_values(array_filter(array_unique(array_map('intval', $jobCodes))));
-        if (count($ids) < 1) {
-            self::addValidationError($errors, 'job_codes', 'Select at least one job code.');
-        }
-        if (count($ids) > 3) {
-            self::addValidationError($errors, 'job_codes', 'Select no more than 3 job codes.');
-        }
-        return $ids;
-    }
-
-    private static function reqStr(string $key, string $label): string
-    {
-        $v = trim($_POST[$key] ?? "");
-        if ($v === "") {
-            throw new \RuntimeException($label . " is required");
-        }
-        return $v;
-    }
-
-    private static function reqDate(string $key, string $label): string
-    {
-        $v = self::reqStr($key, $label);
-        if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $v)) {
-            throw new \RuntimeException($label . " must be a valid date (YYYY-MM-DD)");
-        }
-        return $v;
-    }
-
-    private static function reqDigits(string $key, string $label, int $len): string
-    {
-        $v = self::reqStr($key, $label);
-        if (!preg_match('/^\d{' . $len . '}$/', $v)) {
-            throw new \RuntimeException($label . " must be exactly {$len} digits");
-        }
-        return $v;
-    }
-
-    private static function jobCodesFromPost(): array
-    {
-        $jobCodes = $_POST["job_codes"] ?? [];
-        $ids = array_values(array_filter(array_map("intval", is_array($jobCodes) ? $jobCodes : [])));
-        $ids = array_values(array_unique($ids));
-        if (count($ids) < 1) {
-            throw new \RuntimeException("Select at least 1 job code");
-        }
-        if (count($ids) > 3) {
-            throw new \RuntimeException("Select no more than 3 job codes");
-        }
-        return $ids;
     }
 }

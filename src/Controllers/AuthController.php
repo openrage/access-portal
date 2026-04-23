@@ -9,30 +9,23 @@ use App\Security\Session;
 use App\Security\AdAuth;
 use App\Views\View;
 
-class AuthController
+class AuthController extends BaseController
 {
-    public static function showLogin(): Response
+    public function showLogin(): Response
     {
         // Optional: Show error message if redirected back
         $error = $_GET['error'] ?? '';
 
-        $html = View::render('auth/login', [
+        return $this->render('auth/login', [
             'error' => $error
         ]);
-
-        return new Response(200, ["Content-Type" => "text/html; charset=utf-8"], $html);
     }
 
-    public static function login(): Response
+    public function login(): Response
     {
         $adCfg = require __DIR__ . '/../../config/ad.php';
 
-        try {
-            Session::requireCsrfToken($_POST["csrf_token"] ?? null);
-        } catch (\RuntimeException $e) {
-            header("Location: /login?error=Invalid session token");
-            exit;
-        }
+        $this->checkCsrfToken('/login?error=Invalid session token');
 
         $username = trim($_POST["username"] ?? "");
         $password = $_POST["password"] ?? "";
@@ -59,7 +52,7 @@ class AuthController
         exit;
     }
 
-    public static function logout(): Response
+    public function logout(): Response
     {
         Session::logout();
         header("Location: /login");

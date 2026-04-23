@@ -48,7 +48,8 @@ class Router
             [$class, $method] = $handler;
 
             if (class_exists($class) && method_exists($class, $method)) {
-                return $class::$method();   // static call
+                $instance = new $class();
+                return $instance->$method();
             }
 
             throw new \RuntimeException("Controller method not found: {$class}::{$method}");

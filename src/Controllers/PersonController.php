@@ -9,20 +9,18 @@ use App\Security\Session;
 use App\Views\View;
 use App\Database\Connection;
 
-class PersonController
+class PersonController extends BaseController
 {
-    public static function index(): Response
+    public function index(): Response
     {
         Session::requireRole("admin");
 
-        $pdo = Connection::pdo(require __DIR__ . '/../../config/database.php');
+        $pdo = $this->getPdo();
         $repo = new \App\Repositories\PersonRepository($pdo);
         $rows = $repo->listActiveWithPositions(300);
 
-        $html = View::render('people/index', [
+        return $this->render('people/index', [
             'rows' => $rows
         ]);
-
-        return new Response(200, ["Content-Type" => "text/html; charset=utf-8"], $html);
     }
 }

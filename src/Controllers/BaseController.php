@@ -1,0 +1,133 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Controllers;
+
+use App\Http\Response;
+use App\Security\Session;
+use App\Views\View;
+use App\Database\Connection;
+
+class BaseController
+{
+    protected function getPdo()
+    {
+        $db = require __DIR__ . '/../../config/database.php';
+        return Connection::pdo($db);
+    }
+
+    protected function checkCsrfToken(string $redirectUrl): void
+    {
+        try {
+            Session::requireCsrfToken($_POST["csrf_token"] ?? null);
+        } catch (\RuntimeException $e) {
+            \App\Http\Flash::set('error', 'Invalid session token. Please try again.');
+            header("Location: $redirectUrl");
+            exit;
+        }
+    }
+
+    protected function render(string $template, array $data = [], int $status = 200): Response
+    {
+        $html = View::render($template, $data);
+        return new Response($status, ["Content-Type" => "text/html; charset=utf-8"], $html);
+    }
+
+    protected function requireLogin(): array
+    {
+        $u = Session::user();
+        if (!$u) {
+            header("Location: /login");
+            exit;
+        }
+        return $u;
+    }
+
+    // ========================
+    // Validation Helpers
+    // ========================
+    protected function getPost(string $key): string
+    {
+        return trim($_POST[$key] ?? "");
+    }
+
+    protected function getPostArray(string $key): array
+    {
+        $value = $_POST[$key] ?? [];
+        if (!is_array($value)) {
+            $value = [$value];
+        }
+        return array_values(array_map('trim', $value));
+    }
+
+    protected function addValidationError(array &$errors, string $field, string $message): void
+    {
+        $errors[$field][] = $message;
+    }
+
+    protected function validateRequiredString(array &$errors, string $key, string $label): string
+    {
+        $v = $this->getPost($key);
+        if ($v === "") {
+            $this->addValidationError($errors, $key, $label . ' is required.');
+        }
+        return $v;
+    }
+
+    protected function validateRequiredDate(array &$errors, string $key, string $label): string
+    {
+        $v = $this->validateRequiredString($errors, $key, $label);
+        if ($v !== "" && !preg_match('/^\d{4}-\d{2}-\d{2}$/', $v)) {
+            $this->addValidationError($errors, $key, $label . ' must be a valid date.');
+        }
+        return $v;
+    }
+
+    protected function validateRequiredDigits(array &$errors, string $key, string $label, int $len): string
+    {
+        $v = $this->validateRequiredString($errors, $key, $label);
+        if ($v !== "" && !preg_match('/^\d{' . $len . '}$/', $v)) {
+            $this->addValidationError($errors, $key, $label . ' must be exactly ' . $len . ' digits.');
+        }
+        return $v;
+    }
+
+    protected function validateOptionalDigits(array &$errors, string $key, string $label, int $len): ?string
+    {
+        $v = $this->getPost($key);
+        if ($v === "") {
+            return null;
+        }
+        if (!preg_match('/^\d{' . $len . '}$/', $v)) {
+            $this->addValidationError($errors, $key, $label . ' must be exactly ' . $len . ' digits if provided.');
+            return null;
+        }
+        return $v;
+    }
+
+    protected function validateJobCodes(array &$errors): array
+    {
+        $jobCodes = $this->getPostArray('job_codes');
+        $ids = array_values(array_filter(array_unique(array_map('intval', $jobCodes))));
+        if (count($ids) < 1) {
+            $this->addValidationError($errors, 'job_codes', 'Select at least one job code.');
+        }
+        if (count($ids) > 3) {
+            $this->addValidationError($errors, 'job_codes', 'Select no more than 3 job codes.');
+        }
+        return $ids;
+    }
+
+    protected function optDigits(string $key, string $label, int $len): ?string
+    {
+        $v = trim($_POST[$key] ?? "");
+        if ($v === "") {
+            return null;
+        }
+        if (!preg_match('/^\d{' . $len . '}$/', $v)) {
+            throw new \RuntimeException($label . " must be exactly {$len} digits if provided");
+        }
+        return $v;
+    }
+}

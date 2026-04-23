@@ -8,20 +8,14 @@ use App\Http\Response;
 use App\Security\Session;
 use App\Views\View;
 
-class HomeController
+class HomeController extends BaseController
 {
-    private static function getPdo()
+    public function index(): Response
     {
-        $db = require __DIR__ . '/../../config/database.php';
-        return \App\Database\Connection::pdo($db);
-    }
-
-    public static function index(): Response
-    {
-        $u = self::requireLogin();
+        $u = $this->requireLogin();
         $roles = $u["roles"] ?? [];
 
-        $pdo = self::getPdo();
+        $pdo = $this->getPdo();
 
         $personRepo = new \App\Repositories\PersonRepository($pdo);
         $requestRepo = new \App\Repositories\HrRequestRepository($pdo);
@@ -41,27 +35,17 @@ class HomeController
         return new Response(200, ["Content-Type" => "text/html; charset=utf-8"], $html);
     }
 
-    public static function me(): Response
+    public function me(): Response
     {
-        $u = self::requireLogin();
+        $u = $this->requireLogin();
         return new Response(200, ["Content-Type" => "application/json; charset=utf-8"], 
             json_encode($u, JSON_PRETTY_PRINT) . "\n"
         );
     }
 
-    public static function admin(): Response
+    public function admin(): Response
     {
         Session::requireRole("admin");
         return new Response(200, ["Content-Type" => "text/plain; charset=utf-8"], "Admin OK\n");
-    }
-
-    private static function requireLogin(): array
-    {
-        $u = Session::user();
-        if (!$u) {
-            header("Location: /login");
-            exit;
-        }
-        return $u;
     }
 }
