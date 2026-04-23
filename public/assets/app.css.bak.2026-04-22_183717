@@ -1,0 +1,56 @@
+body {
+  font-family: system-ui, Segoe UI, Roboto, Arial, sans-serif;
+  background: #0e1628;
+  color: #e7eefc;
+  margin: 0;
+}
+
+a { color: #5c8dff; text-decoration: none; }
+a:hover { text-decoration: underline; }
+
+.container {
+  max-width: 1100px;
+  margin: 24px auto;
+  padding: 0 16px;
+}
+
+.card {
+  background: #121c33;
+  border-radius: 10px;
+  padding: 16px;
+}
+
+h2 { margin-top: 0; }
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  margin-top: 12px;
+}
+th, td {
+  padding: 8px;
+  border-bottom: 1px solid #2a3b63;
+  vertical-align: top;
+}
+
+input, select, textarea {
+  width: 100%;
+  padding: 8px;
+  border-radius: 6px;
+  border: 1px solid #2a3b63;
+  background: #0f1730;
+  color: #e7eefc;
+}
+
+select[multiple] { height: 220px; }
+
+button {
+  margin-top: 12px;
+  padding: 10px 14px;
+  border-radius: 6px;
+  border: none;
+  background: #5c8dff;
+  color: white;
+  cursor: pointer;
+}
+``

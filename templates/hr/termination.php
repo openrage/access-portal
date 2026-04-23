@@ -1,0 +1,35 @@
+<?php include __DIR__ . '/../layout/header.php'; ?>
+
+<h2>Termination Request</h2>
+
+<p><strong><?= htmlspecialchars($person["first_name"] . " " . $person["last_name"]) ?></strong> 
+   (Badge <?= $badgeEsc ?>)</p>
+
+<p><strong>Current positions (will be removed):</strong> <?= htmlspecialchars(implode(", ", $curDesc)) ?></p>
+
+<form method="POST" action="/hr/termination" class="form-container">
+    <input type="hidden" name="badge_number" value="<?= $badgeEsc ?>"/>
+
+    <div class="form-group">
+        <label>Termination Date:</label>
+        <input name="effective_date" type="date" required>
+    </div>
+
+    <div class="form-group">
+        <label>Prox Card Number (optional):</label>
+        <input name="prox_card_number" pattern="\d{8}" maxlength="8" value="<?= $proxPrefill ?>">
+    </div>
+
+    <div class="form-group">
+        <label>Notes:</label>
+        <textarea name="notes" rows="5"></textarea>
+    </div>
+
+    <button type="submit" class="submit-btn">Submit Termination Request</button>
+</form>
+
+<div class="quick-actions">
+    <a href="/people" class="action-btn">← Back to People</a>
+</div>
+
+<?php include __DIR__ . '/../layout/footer.php'; ?>

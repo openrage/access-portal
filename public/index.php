@@ -1,0 +1,86 @@
+<?php
+declare(strict_types=1);
+
+require __DIR__ . '/../vendor/autoload.php';
+
+use App\Http\Router;
+use App\Http\Response;
+use App\Controllers\AuthController;
+use App\Controllers\HomeController;
+use App\Controllers\HrController;
+use App\Controllers\PersonController;
+
+// Start Session
+$sessionCfg = require __DIR__ . '/../config/session.php';
+\App\Security\Session::start($sessionCfg);
+
+// Global exception handler - show detailed errors during development
+set_exception_handler(function (Throwable $e): void {
+    http_response_code(500);
+    header("Content-Type: text/plain; charset=utf-8");
+    echo "500 Server Error\n\n";
+    echo "Error: " . $e->getMessage() . "\n";
+    echo "File: " . $e->getFile() . " on line " . $e->getLine() . "\n\n";
+    echo "Stack trace:\n" . $e->getTraceAsString();
+});
+
+// Simple fail helper
+$fail = function (int $code, string $msg): Response {
+    return new Response($code, ["Content-Type" => "text/plain; charset=utf-8"], $msg . "\n");
+};
+
+$getPdo = function () {
+    $db = require __DIR__ . '/../config/database.php';
+    return \App\Database\Connection::pdo($db);
+};
+
+// Router
+$router = new Router();
+
+// ========================
+// Auth Routes
+// ========================
+$router->get("/login", [AuthController::class, 'showLogin']);
+$router->post("/login", [AuthController::class, 'login']);
+$router->get("/logout", [AuthController::class, 'logout']);
+
+// ========================
+// Home Routes
+// ========================
+$router->get("/", [HomeController::class, 'index']);
+$router->get("/me", [HomeController::class, 'me']);
+$router->get("/admin", [HomeController::class, 'admin']);
+
+// ========================
+// People Routes
+// ========================
+$router->get("/people", [PersonController::class, 'index']);
+
+// ========================
+// HR Routes
+// ========================
+$router->get("/hr/requests", [HrController::class, 'requests']);
+$router->get("/hr/new-hire", [HrController::class, 'newHireForm']);
+$router->post("/hr/new-hire", [HrController::class, 'newHireSubmit']);
+
+$router->get("/hr/transfer", [HrController::class, 'transferForm']);
+$router->post("/hr/transfer", [HrController::class, 'transferSubmit']);
+
+$router->get("/hr/termination", [HrController::class, 'terminationForm']);
+$router->post("/hr/termination", [HrController::class, 'terminationSubmit']);
+
+// Health checks
+$router->get("/health", fn() => new Response(200, ["Content-Type" => "text/plain; charset=utf-8"], "OK\n"));
+$router->get("/dbcheck", function () use ($getPdo) {
+    $pdo = $getPdo();
+    $now = $pdo->query("select now()")->fetchColumn();
+    return new Response(200, ["Content-Type" => "text/plain; charset=utf-8"], "DB OK: {$now}\n");
+});
+
+// Dispatch the request
+$response = $router->dispatch(
+    $_SERVER["REQUEST_METHOD"] ?? "GET", 
+    $_SERVER["REQUEST_URI"] ?? "/"
+);
+
+$response->send();

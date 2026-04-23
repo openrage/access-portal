@@ -1,0 +1,147 @@
+<?php
+declare(strict_types=1);
+
+namespace App\Repositories;
+
+use PDO;
+
+final class HrRequestRepository
+{
+    public function __construct(private PDO $pdo) {}
+
+    /**
+     * Count HR requests in the last X days
+     */
+    public function countRecent(int $days = 30): int
+    {
+        $stmt = $this->pdo->prepare("
+            SELECT COUNT(*) 
+            FROM hr_requests 
+            WHERE submitted_at >= NOW() - (INTERVAL '1 day' * ?)
+        ");
+        $stmt->execute([$days]);
+        return (int)$stmt->fetchColumn();
+    }
+
+    public function listRecent(int $limit = 50): array
+    {
+        $stmt = $this->pdo->prepare(            
+           "SELECT
+	  r.request_id,
+	  r.request_type,
+	  r.status,
+	  r.first_name,
+	  r.last_name,
+	  r.badge_number,
+	  r.prox_card_number,
+	  r.start_or_effective_date,
+	  r.submitted_by,
+	  r.submitted_at,
+	  COALESCE(
+	    string_agg(
+	      COALESCE(NULLIF(TRIM(jc.description), ''), '(No description)'),
+	      ', '
+	      ORDER BY rp.sort_order
+	    ),
+	    ''
+	  ) AS positions_display
+	FROM hr_requests r
+	LEFT JOIN hr_request_positions rp
+	  ON rp.request_id = r.request_id 
+	AND rp.kind = CASE
+	  WHEN r.request_type = 'termination'::hr_request_type THEN 'remove'::hr_position_kind
+	  ELSE 'requested'::hr_position_kind
+	END
+	LEFT JOIN job_codes jc
+	  ON jc.job_code_id = rp.job_code_id
+	GROUP BY
+	  r.request_id,
+	  r.request_type,
+	  r.status,
+	  r.first_name,
+	  r.last_name,
+	  r.badge_number,
+	  r.prox_card_number,
+	  r.start_or_effective_date,
+	  r.submitted_by,
+	  r.submitted_at
+	ORDER BY r.submitted_at DESC
+	LIMIT :lim"
+        );
+        $stmt->bindValue(":lim", $limit, PDO::PARAM_INT);
+        $stmt->execute();
+        return $stmt->fetchAll();
+    }
+
+    /**
+     * @param array $data keys:
+     *   request_type (new_hire|transfer|termination),
+     *   first_name, last_name,
+     *   badge_number,
+     *   prox_card_number (optional),
+     *   effective_date (date string, required by your form validation),
+     *   department (optional), title (optional),
+     *   notes (optional),
+     *   submitted_by (AD username)
+     * @param array<int> $jobCodeIds up to 3 IDs (enforced in controller)
+     */
+public function create(array $data, array $jobCodeIds): int
+{
+    $manageTx = !$this->pdo->inTransaction();
+    if ($manageTx) {
+        $this->pdo->beginTransaction();
+    }
+
+    try {
+        $stmt = $this->pdo->prepare(
+            "INSERT INTO hr_requests
+             (request_type, status, first_name, last_name, badge_number, prox_card_number, start_or_effective_date,
+              department, title, submitted_by, notes)
+             VALUES
+             (:type, 'submitted', :first, :last, :badge, :prox, :eff, :dept, :title, :submitted_by, :notes)
+             RETURNING request_id"
+        );
+
+        $prox = $data["prox_card_number"] ?? "";
+        $prox = is_string($prox) ? trim($prox) : "";
+
+        $dept = $data["department"] ?? null;
+        $dept = is_string($dept) ? trim($dept) : null;
+        $dept = ($dept === "") ? null : $dept;
+
+        $title = $data["title"] ?? null;
+        $title = is_string($title) ? trim($title) : null;
+        $title = ($title === "") ? null : $title;
+
+        $notes = $data["notes"] ?? null;
+        $notes = is_string($notes) ? trim($notes) : null;
+        $notes = ($notes === "") ? null : $notes;
+
+        $stmt->execute([
+            ":type" => $data["request_type"],
+            ":first" => $data["first_name"],
+            ":last" => $data["last_name"],
+            ":badge" => $data["badge_number"],
+            ":prox" => ($prox !== "") ? $prox : null,
+            ":eff" => $data["effective_date"],
+            ":dept" => $dept,
+            ":title" => $title,
+            ":submitted_by" => $data["submitted_by"],
+            ":notes" => $notes,
+        ]);
+
+        $requestId = (int)$stmt->fetchColumn();
+
+        if ($manageTx) {
+            $this->pdo->commit();
+        }
+        return $requestId;
+
+    } catch (Throwable $e) {
+        if ($manageTx && $this->pdo->inTransaction()) {
+            $this->pdo->rollBack();
+        }
+        throw $e;
+    }
+}
+}
