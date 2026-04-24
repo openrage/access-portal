@@ -49,11 +49,59 @@ class BaseController
         $u = Session::user();
         $roles = $u["roles"] ?? [];
         if (!$u || !is_array($roles) || (!in_array("hr", $roles, true) && !in_array("admin", $roles, true))) {
-            http_response_code(403);
-            echo "403 Forbidden\n";
-            exit;
+            $this->accessDenied();
         }
         return $u;
+    }
+
+    // ========================
+    // Permission Helpers
+    // ========================
+
+    protected function requireHr(): array
+    {
+        $u = Session::user();
+        if (!Session::hasRole("hr")) {
+            $this->accessDenied();
+        }
+        return $u;
+    }
+
+    protected function requireAdmin(): array
+    {
+        $u = Session::user();
+        if (!Session::hasRole("admin")) {
+            $this->accessDenied();
+        }
+        return $u;
+    }
+
+    protected function canManageRequests(): bool
+    {
+        return Session::hasRole("hr");
+    }
+
+    protected function canDeleteRequests(): bool
+    {
+        return Session::hasRole("admin");
+    }
+
+    protected function canManagePeople(): bool
+    {
+        return Session::hasRole("hr");
+    }
+
+    protected function canViewAuditLog(): bool
+    {
+        return Session::hasRole("hr");
+    }
+
+    protected function accessDenied(): void
+    {
+        http_response_code(403);
+        header("Content-Type: text/html; charset=utf-8");
+        echo "<!DOCTYPE html><html><head><title>Access Denied</title></head><body><h1>403 Forbidden</h1><p>You do not have permission to access this resource.</p></body></html>";
+        exit;
     }
 
     protected function buildJobCodeDescriptions(array $jobCodes, array $jobCodeIds): array

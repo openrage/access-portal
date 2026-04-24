@@ -23,7 +23,7 @@ class HrController extends BaseController
     // ========================
     public function requests(): Response
     {
-        Session::requireRole("hr");
+        $this->requireHr();
 
         $pdo = $this->getPdo();
         $repo = new HrRequestRepository($pdo);
@@ -50,7 +50,7 @@ class HrController extends BaseController
 
     public function exportRequests(): void
     {
-        Session::requireRole("hr");
+        $this->requireHr();
 
         $pdo = $this->getPdo();
         $repo = new HrRequestRepository($pdo);
@@ -89,7 +89,7 @@ class HrController extends BaseController
     // ========================
     public function newHireForm(): Response
     {
-        Session::requireRole("hr");
+        $this->requireHr();
 
         $pdo = $this->getPdo();
         $jcRepo = new JobCodeRepository($pdo);
@@ -104,7 +104,7 @@ class HrController extends BaseController
 
     public function newHireSubmit(): Response
     {
-        Session::requireRole("hr");
+        $this->requireHr();
 
         $this->checkCsrfToken('/hr/new-hire');
 
@@ -196,7 +196,7 @@ class HrController extends BaseController
 
     public function transferForm(): Response
     {
-        $this->requireHrOrAdmin();
+        $u = $this->requireHr();
 
         $badge = trim($_GET["badge"] ?? "");
         if ($badge === "") {
@@ -240,7 +240,7 @@ class HrController extends BaseController
 
     public function transferSubmit(): Response
     {
-        $u = $this->requireHrOrAdmin();
+        $u = $this->requireHr();
 
         $badge = trim($_POST["badge_number"] ?? "");
         $this->checkCsrfToken('/hr/transfer?badge=' . urlencode($badge));
@@ -343,7 +343,7 @@ class HrController extends BaseController
 
     public function terminationForm(): Response
     {
-        $this->requireHrOrAdmin();
+        $this->requireHr();
 
         $badge = trim($_GET["badge"] ?? "");
         if ($badge === "") {
@@ -385,18 +385,7 @@ class HrController extends BaseController
 
     public function terminationSubmit(): Response
     {
-        $requireHrOrAdmin = function () {
-            $u = Session::user();
-            $roles = $u["roles"] ?? [];
-            if (!$u || !is_array($roles) || (!in_array("hr", $roles, true) && !in_array("admin", $roles, true))) {
-                http_response_code(403);
-                echo "403 Forbidden
-";
-                exit;
-            }
-            return $u;
-        };
-        $u = $requireHrOrAdmin();
+        $u = $this->requireHr();
 
         $badge = trim($_POST["badge_number"] ?? "");
         $this->checkCsrfToken('/hr/termination?badge=' . urlencode($badge));
@@ -497,7 +486,7 @@ class HrController extends BaseController
     // ========================
     public function terminatedPeople(): Response
     {
-        $this->requireHrOrAdmin();
+        $this->requireHr();
 
         $pdo = $this->getPdo();
         $repo = new PersonRepository($pdo);
@@ -527,7 +516,7 @@ class HrController extends BaseController
     // ========================
     public function rehireForm(): Response
     {
-        $this->requireHrOrAdmin();
+        $this->requireHr();
 
         $badge = trim($_GET["badge"] ?? "");
         if ($badge === "") {
@@ -576,7 +565,7 @@ class HrController extends BaseController
 
     public function rehireSubmit(): Response
     {
-        $u = $this->requireHrOrAdmin();
+        $u = $this->requireHr();
 
         $badge = trim($_POST["badge_number"] ?? "");
         $this->checkCsrfToken('/hr/rehire?badge=' . urlencode($badge));
@@ -689,7 +678,7 @@ class HrController extends BaseController
 
     public function auditLog(): Response
     {
-        $this->requireHrOrAdmin();
+        $this->requireHr();
 
         $pdo = $this->getPdo();
         $auditRepo = new AuditLogRepository($pdo);
@@ -702,7 +691,7 @@ class HrController extends BaseController
 
     public function exportAuditLog(): void
     {
-        $this->requireHrOrAdmin();
+        $this->requireHr();
 
         $pdo = $this->getPdo();
         $auditRepo = new AuditLogRepository($pdo);

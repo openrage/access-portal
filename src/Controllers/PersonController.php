@@ -13,7 +13,7 @@ class PersonController extends BaseController
 {
     public function index(): Response
     {
-        Session::requireRole("admin");
+        $this->requireHr();
 
         $pdo = $this->getPdo();
         $repo = new \App\Repositories\PersonRepository($pdo);
@@ -40,7 +40,7 @@ class PersonController extends BaseController
 
     public function export(): void
     {
-        Session::requireRole("admin");
+        $this->requireHr();
 
         $pdo = $this->getPdo();
         $repo = new \App\Repositories\PersonRepository($pdo);
