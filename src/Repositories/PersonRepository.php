@@ -317,10 +317,11 @@ final class PersonRepository
     $stmt->execute();
     return (int)$stmt->fetchColumn();
   }
-  public function setTerminated(int $personId): void
+  public function setTerminated(int $personId): int
   {
     $stmt = $this->pdo->prepare("UPDATE people SET status='terminated', updated_at=now() WHERE person_id=:pid");
     $stmt->execute([":pid" => $personId]);
+    return $stmt->rowCount();
   }
   /**
    * Count total active people

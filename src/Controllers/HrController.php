@@ -196,17 +196,7 @@ class HrController extends BaseController
 
     public function transferForm(): Response
     {
-        $requireHrOrAdmin = function () {
-            $u = Session::user();
-            $roles = $u["roles"] ?? [];
-            if (!$u || !is_array($roles) || (!in_array("hr", $roles, true) && !in_array("admin", $roles, true))) {
-                http_response_code(403);
-                echo "403 Forbidden\n";
-                exit;
-            }
-            return $u;
-        };
-        $requireHrOrAdmin();
+        $this->requireHrOrAdmin();
 
         $badge = trim($_GET["badge"] ?? "");
         if ($badge === "") {
@@ -227,17 +217,7 @@ class HrController extends BaseController
         $currentIds = $pjRepo->listActiveJobCodeIds($personId);
 
         $jobCodes = $jcRepo->listActive();
-        $descMap = [];
-        foreach ($jobCodes as $jc) {
-            $descMap[(int)$jc["job_code_id"]] = $jc["description"] ?: "(No description)";
-        }
-
-        $curDesc = [];
-        foreach ($currentIds as $jid) {
-            if (isset($descMap[$jid])) {
-                $curDesc[] = $descMap[$jid];
-            }
-        }
+        $curDesc = $this->buildJobCodeDescriptions($jobCodes, $currentIds);
 
         $proxPrefill = htmlspecialchars((string)($person["prox_card_number"] ?? ""));
         $badgeEsc = htmlspecialchars((string)$person["badge_number"]);
@@ -260,17 +240,7 @@ class HrController extends BaseController
 
     public function transferSubmit(): Response
     {
-        $requireHrOrAdmin = function () {
-            $u = Session::user();
-            $roles = $u["roles"] ?? [];
-            if (!$u || !is_array($roles) || (!in_array("hr", $roles, true) && !in_array("admin", $roles, true))) {
-                http_response_code(403);
-                echo "403 Forbidden\n";
-                exit;
-            }
-            return $u;
-        };
-        $u = $requireHrOrAdmin();
+        $u = $this->requireHrOrAdmin();
 
         $badge = trim($_POST["badge_number"] ?? "");
         $this->checkCsrfToken('/hr/transfer?badge=' . urlencode($badge));
@@ -306,16 +276,7 @@ class HrController extends BaseController
 
             $jobCodes = $jcRepo->listActive();
             $currentIds = $pjRepo->listActiveJobCodeIds((int)$person['person_id']);
-            $descMap = [];
-            foreach ($jobCodes as $jc) {
-                $descMap[(int)$jc['job_code_id']] = $jc['description'] ?: '(No description)';
-            }
-            $curDesc = [];
-            foreach ($currentIds as $jid) {
-                if (isset($descMap[$jid])) {
-                    $curDesc[] = $descMap[$jid];
-                }
-            }
+            $curDesc = $this->buildJobCodeDescriptions($jobCodes, $currentIds);
 
             $badgeEsc = htmlspecialchars((string)$person['badge_number']);
 
@@ -382,17 +343,7 @@ class HrController extends BaseController
 
     public function terminationForm(): Response
     {
-        $requireHrOrAdmin = function () {
-            $u = Session::user();
-            $roles = $u["roles"] ?? [];
-            if (!$u || !is_array($roles) || (!in_array("hr", $roles, true) && !in_array("admin", $roles, true))) {
-                http_response_code(403);
-                echo "403 Forbidden\n";
-                exit;
-            }
-            return $u;
-        };
-        $requireHrOrAdmin();
+        $this->requireHrOrAdmin();
 
         $badge = trim($_GET["badge"] ?? "");
         if ($badge === "") {
@@ -413,17 +364,7 @@ class HrController extends BaseController
         $currentIds = $pjRepo->listActiveJobCodeIds($personId);
 
         $jobCodes = $jcRepo->listActive();
-        $descMap = [];
-        foreach ($jobCodes as $jc) {
-            $descMap[(int)$jc["job_code_id"]] = $jc["description"] ?: "(No description)";
-        }
-
-        $curDesc = [];
-        foreach ($currentIds as $jid) {
-            if (isset($descMap[$jid])) {
-                $curDesc[] = $descMap[$jid];
-            }
-        }
+        $curDesc = $this->buildJobCodeDescriptions($jobCodes, $currentIds);
 
         $proxPrefill = htmlspecialchars((string)($person["prox_card_number"] ?? ""));
         $badgeEsc = htmlspecialchars((string)$person["badge_number"]);
@@ -489,17 +430,7 @@ class HrController extends BaseController
 
             $jobCodes = $jcRepo->listActive();
             $currentIds = $pjRepo->listActiveJobCodeIds((int)$person['person_id']);
-            $descMap = [];
-            foreach ($jobCodes as $jc) {
-                $descMap[(int)$jc['job_code_id']] = $jc['description'] ?: '(No description)';
-            }
-
-            $curDesc = [];
-            foreach ($currentIds as $jid) {
-                if (isset($descMap[$jid])) {
-                    $curDesc[] = $descMap[$jid];
-                }
-            }
+            $curDesc = $this->buildJobCodeDescriptions($jobCodes, $currentIds);
 
             $proxPrefill = htmlspecialchars((string)($person['prox_card_number'] ?? ''));
             $badgeEsc = htmlspecialchars((string)$person['badge_number']);
@@ -566,17 +497,7 @@ class HrController extends BaseController
     // ========================
     public function terminatedPeople(): Response
     {
-        $requireHrOrAdmin = function () {
-            $u = Session::user();
-            $roles = $u["roles"] ?? [];
-            if (!$u || !is_array($roles) || (!in_array("hr", $roles, true) && !in_array("admin", $roles, true))) {
-                http_response_code(403);
-                echo "403 Forbidden\n";
-                exit;
-            }
-            return $u;
-        };
-        $requireHrOrAdmin();
+        $this->requireHrOrAdmin();
 
         $pdo = $this->getPdo();
         $repo = new PersonRepository($pdo);
@@ -606,17 +527,7 @@ class HrController extends BaseController
     // ========================
     public function rehireForm(): Response
     {
-        $requireHrOrAdmin = function () {
-            $u = Session::user();
-            $roles = $u["roles"] ?? [];
-            if (!$u || !is_array($roles) || (!in_array("hr", $roles, true) && !in_array("admin", $roles, true))) {
-                http_response_code(403);
-                echo "403 Forbidden\n";
-                exit;
-            }
-            return $u;
-        };
-        $requireHrOrAdmin();
+        $this->requireHrOrAdmin();
 
         $badge = trim($_GET["badge"] ?? "");
         if ($badge === "") {
@@ -642,17 +553,7 @@ class HrController extends BaseController
         $currentIds = $pjRepo->listActiveJobCodeIds($personId);
 
         $jobCodes = $jcRepo->listActive();
-        $descMap = [];
-        foreach ($jobCodes as $jc) {
-            $descMap[(int)$jc["job_code_id"]] = $jc["description"] ?: "(No description)";
-        }
-
-        $curDesc = [];
-        foreach ($currentIds as $jid) {
-            if (isset($descMap[$jid])) {
-                $curDesc[] = $descMap[$jid];
-            }
-        }
+        $curDesc = $this->buildJobCodeDescriptions($jobCodes, $currentIds);
 
         $proxPrefill = htmlspecialchars((string)($person["prox_card_number"] ?? ""));
         $badgeEsc = htmlspecialchars((string)$person["badge_number"]);
@@ -675,17 +576,7 @@ class HrController extends BaseController
 
     public function rehireSubmit(): Response
     {
-        $requireHrOrAdmin = function () {
-            $u = Session::user();
-            $roles = $u["roles"] ?? [];
-            if (!$u || !is_array($roles) || (!in_array("hr", $roles, true) && !in_array("admin", $roles, true))) {
-                http_response_code(403);
-                echo "403 Forbidden\n";
-                exit;
-            }
-            return $u;
-        };
-        $u = $requireHrOrAdmin();
+        $u = $this->requireHrOrAdmin();
 
         $badge = trim($_POST["badge_number"] ?? "");
         $this->checkCsrfToken('/hr/rehire?badge=' . urlencode($badge));
@@ -732,17 +623,7 @@ class HrController extends BaseController
 
             $jobCodes = $jcRepo->listActive();
             $currentIds = $pjRepo->listActiveJobCodeIds((int)$person['person_id']);
-            $descMap = [];
-            foreach ($jobCodes as $jc) {
-                $descMap[(int)$jc['job_code_id']] = $jc['description'] ?: '(No description)';
-            }
-
-            $curDesc = [];
-            foreach ($currentIds as $jid) {
-                if (isset($descMap[$jid])) {
-                    $curDesc[] = $descMap[$jid];
-                }
-            }
+            $curDesc = $this->buildJobCodeDescriptions($jobCodes, $currentIds);
 
             $badgeEsc = htmlspecialchars((string)$person['badge_number']);
 
@@ -808,17 +689,7 @@ class HrController extends BaseController
 
     public function auditLog(): Response
     {
-        $requireHrOrAdmin = function () {
-            $u = Session::user();
-            $roles = $u["roles"] ?? [];
-            if (!$u || !is_array($roles) || (!in_array("hr", $roles, true) && !in_array("admin", $roles, true))) {
-                http_response_code(403);
-                echo "403 Forbidden\n";
-                exit;
-            }
-            return $u;
-        };
-        $requireHrOrAdmin();
+        $this->requireHrOrAdmin();
 
         $pdo = $this->getPdo();
         $auditRepo = new AuditLogRepository($pdo);
@@ -831,17 +702,7 @@ class HrController extends BaseController
 
     public function exportAuditLog(): void
     {
-        $requireHrOrAdmin = function () {
-            $u = Session::user();
-            $roles = $u["roles"] ?? [];
-            if (!$u || !is_array($roles) || (!in_array("hr", $roles, true) && !in_array("admin", $roles, true))) {
-                http_response_code(403);
-                echo "403 Forbidden\n";
-                exit;
-            }
-            return $u;
-        };
-        $requireHrOrAdmin();
+        $this->requireHrOrAdmin();
 
         $pdo = $this->getPdo();
         $auditRepo = new AuditLogRepository($pdo);

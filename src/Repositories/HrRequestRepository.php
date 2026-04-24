@@ -24,6 +24,9 @@ final class HrRequestRepository
         return (int)$stmt->fetchColumn();
     }
 
+    /**
+     * List recent HR requests with position descriptions
+     */
     public function listRecent(int $limit = 50): array
     {
         $stmt = $this->pdo->prepare(

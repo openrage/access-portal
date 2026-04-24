@@ -44,6 +44,34 @@ class BaseController
         return $u;
     }
 
+    protected function requireHrOrAdmin(): array
+    {
+        $u = Session::user();
+        $roles = $u["roles"] ?? [];
+        if (!$u || !is_array($roles) || (!in_array("hr", $roles, true) && !in_array("admin", $roles, true))) {
+            http_response_code(403);
+            echo "403 Forbidden\n";
+            exit;
+        }
+        return $u;
+    }
+
+    protected function buildJobCodeDescriptions(array $jobCodes, array $jobCodeIds): array
+    {
+        $descMap = [];
+        foreach ($jobCodes as $jc) {
+            $descMap[(int)$jc["job_code_id"]] = $jc["description"] ?: "(No description)";
+        }
+
+        $curDesc = [];
+        foreach ($jobCodeIds as $jid) {
+            if (isset($descMap[$jid])) {
+                $curDesc[] = $descMap[$jid];
+            }
+        }
+        return $curDesc;
+    }
+
     // ========================
     // Validation Helpers
     // ========================
@@ -122,18 +150,6 @@ class BaseController
             $this->addValidationError($errors, 'job_codes', 'Select no more than 3 job codes.');
         }
         return $ids;
-    }
-
-    protected function optDigits(string $key, string $label, int $len): ?string
-    {
-        $v = trim($_POST[$key] ?? "");
-        if ($v === "") {
-            return null;
-        }
-        if (!preg_match('/^\d{' . $len . '}$/', $v)) {
-            throw new \RuntimeException($label . " must be exactly {$len} digits if provided");
-        }
-        return $v;
     }
 
     protected function logAction(string $action, array $details): void
