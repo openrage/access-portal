@@ -19,8 +19,10 @@ The application has been successfully refactored into a clean, maintainable stru
 
 ## Key Features
 
-- Active Directory authentication
+- Active Directory authentication with role-based access
 - Dashboard with summary statistics
+- Full HR workflows with validation and CSRF protection
+- Access Control Matrix (Systems linked to Job Codes)
 - **New Hire**: Onboard new employees with badge, prox card, and job codes
 - **Transfer**: Update employee positions and prox card details
 - **Termination**: Safely terminate employees and archive their positions
@@ -28,6 +30,8 @@ The application has been successfully refactored into a clean, maintainable stru
 - Comprehensive audit logging (`/hr/audit-log`)
 - Clean form validation with error display and form repopulation
 - Terminated employees list with rehire actions
+- Search, pagination, and CSV export on major lists
+- Email notifications to helpdesk after every HR action
 
 ## Development Roadmap
 
@@ -47,12 +51,13 @@ The application has been successfully refactored into a clean, maintainable stru
 - [x] Implement **Rehire** workflow
 - [x] Pagination and search/filter on lists
 - [x] Export functionality (CSV/PDF)
+- [x] Access Control Matrix
+- [x] Email notifications to helpdesk
+- [x] Role-based access control improvements
 - [ ] Basic reporting dashboard
 
 ### Phase 4: Advanced / Nice-to-have
-- [ ] Role-based access control improvements
 - [ ] Mobile responsiveness enhancements
-- [ ] Email notifications
 - [ ] Advanced reporting and reconciliation tools
 
 ## Technical Architecture Overview
@@ -115,8 +120,11 @@ PostgreSQL database
 Custom lightweight Router + Response + Flash system
 Controllers extend BaseController in src/Controllers/
 Templates in templates/ using layout/header.php and layout/footer.php
+Full audit logging and email notifications
+Access Matrix for Systems  Job Codes
 Use $this->render(), $this->checkCsrfToken(), and validation helpers from BaseController
 Audit logging via $this->logAction()
 
 Current file: [filename]
 Task: [your task]Follow existing patterns strictly. Keep code clean, secure, and maintainable.
+After major features, update documentation.
