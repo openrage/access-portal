@@ -48,6 +48,7 @@ class HomeController extends BaseController
     public function admin(): Response
     {
         $this->requireAdmin();
-        return new Response(200, ["Content-Type" => "text/plain; charset=utf-8"], "Admin OK\n");
+        header("Location: /admin/access-matrix");
+        exit;
     }
 }

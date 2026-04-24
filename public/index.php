@@ -6,6 +6,7 @@ require __DIR__ . '/../vendor/autoload.php';
 
 use App\Http\Router;
 use App\Http\Response;
+use App\Controllers\AdminController;
 use App\Controllers\AuthController;
 use App\Controllers\HomeController;
 use App\Controllers\HrController;
@@ -51,6 +52,29 @@ $router->get("/logout", [AuthController::class, 'logout']);
 $router->get("/", [HomeController::class, 'index']);
 $router->get("/me", [HomeController::class, 'me']);
 $router->get("/admin", [HomeController::class, 'admin']);
+
+// ========================
+// Admin Routes
+// ========================
+$router->get("/admin/access-matrix", [AdminController::class, 'accessMatrix']);
+$router->get("/admin/edit-access-matrix", [AdminController::class, 'editAccessMatrix']);
+$router->post("/admin/update-access-matrix", [AdminController::class, 'updateAccessMatrix']);
+
+// Systems
+$router->get("/admin/systems", [AdminController::class, 'systems']);
+$router->get("/admin/new-system", [AdminController::class, 'newSystemForm']);
+$router->post("/admin/create-system", [AdminController::class, 'createSystem']);
+$router->get("/admin/edit-system", [AdminController::class, 'editSystemForm']);
+$router->post("/admin/update-system", [AdminController::class, 'updateSystem']);
+$router->post("/admin/delete-system", [AdminController::class, 'deleteSystem']);
+
+// Job Codes
+$router->get("/admin/job-codes", [AdminController::class, 'jobCodes']);
+$router->get("/admin/new-job-code", [AdminController::class, 'newJobCodeForm']);
+$router->post("/admin/create-job-code", [AdminController::class, 'createJobCode']);
+$router->get("/admin/edit-job-code", [AdminController::class, 'editJobCodeForm']);
+$router->post("/admin/update-job-code", [AdminController::class, 'updateJobCode']);
+$router->post("/admin/delete-job-code", [AdminController::class, 'deleteJobCode']);
 
 // ========================
 // People Routes

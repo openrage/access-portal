@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace App\Repositories;
@@ -18,5 +19,109 @@ final class JobCodeRepository
              ORDER BY job_code"
         );
         return $stmt->fetchAll();
+    }
+
+    public function listAll(): array
+    {
+        $stmt = $this->pdo->query(
+            "SELECT job_code_id, job_code, description, active, created_at
+             FROM job_codes
+             ORDER BY job_code"
+        );
+        return $stmt->fetchAll();
+    }
+
+    public function findById(int $jobCodeId): ?array
+    {
+        $stmt = $this->pdo->prepare(
+            "SELECT job_code_id, job_code, description, active, created_at
+             FROM job_codes
+             WHERE job_code_id = :job_code_id"
+        );
+        $stmt->execute([':job_code_id' => $jobCodeId]);
+        $result = $stmt->fetch();
+        return $result ?: null;
+    }
+
+    public function create(string $jobCode, string $description = ''): int
+    {
+        $stmt = $this->pdo->prepare(
+            "INSERT INTO job_codes (job_code, description)
+             VALUES (:job_code, :description)
+             RETURNING job_code_id"
+        );
+        $stmt->execute([
+            ':job_code' => $jobCode,
+            ':description' => $description,
+        ]);
+        return (int) $stmt->fetchColumn();
+    }
+
+    public function update(int $jobCodeId, string $jobCode, string $description, bool $active): void
+    {
+        $stmt = $this->pdo->prepare(
+            "UPDATE job_codes
+             SET job_code = :job_code, description = :description, active = :active
+             WHERE job_code_id = :job_code_id"
+        );
+        $stmt->bindValue(':job_code_id', $jobCodeId, PDO::PARAM_INT);
+        $stmt->bindValue(':job_code', $jobCode, PDO::PARAM_STR);
+        $stmt->bindValue(':description', $description, PDO::PARAM_STR);
+        $stmt->bindValue(':active', $active, PDO::PARAM_BOOL);
+        $stmt->execute();
+    }
+
+    public function delete(int $jobCodeId): void
+    {
+        $stmt = $this->pdo->prepare("DELETE FROM job_codes WHERE job_code_id = :job_code_id");
+        $stmt->execute([':job_code_id' => $jobCodeId]);
+    }
+
+    public function getSystemsForJobCode(int $jobCodeId): array
+    {
+        $stmt = $this->pdo->prepare(
+            "SELECT s.system_id, s.system_name, s.description
+             FROM systems s
+             JOIN job_code_system jcs ON s.system_id = jcs.system_id
+             WHERE jcs.job_code_id = :job_code_id AND s.active = TRUE
+             ORDER BY s.system_name"
+        );
+        $stmt->execute([':job_code_id' => $jobCodeId]);
+        return $stmt->fetchAll();
+    }
+
+    public function getAllJobCodeSystemMappings(): array
+    {
+        $stmt = $this->pdo->query(
+            "SELECT jc.job_code_id, jc.job_code, jc.description AS job_description,
+                    s.system_id, s.system_name, s.description AS system_description
+             FROM job_codes jc
+             JOIN job_code_system jcs ON jc.job_code_id = jcs.job_code_id
+             JOIN systems s ON jcs.system_id = s.system_id
+             WHERE jc.active = TRUE AND s.active = TRUE
+             ORDER BY jc.job_code, s.system_name"
+        );
+        return $stmt->fetchAll();
+    }
+
+    public function setSystemsForJobCode(int $jobCodeId, array $systemIds): void
+    {
+        // Remove existing mappings
+        $stmt = $this->pdo->prepare("DELETE FROM job_code_system WHERE job_code_id = :job_code_id");
+        $stmt->execute([':job_code_id' => $jobCodeId]);
+
+        // Add new mappings
+        if (!empty($systemIds)) {
+            $placeholders = [];
+            $params = [':job_code_id' => $jobCodeId];
+            foreach ($systemIds as $i => $systemId) {
+                $placeholders[] = "(:job_code_id, :system_id_$i)";
+                $params[":system_id_$i"] = $systemId;
+            }
+            $stmt = $this->pdo->prepare(
+                "INSERT INTO job_code_system (job_code_id, system_id) VALUES " . implode(', ', $placeholders)
+            );
+            $stmt->execute($params);
+        }
     }
 }

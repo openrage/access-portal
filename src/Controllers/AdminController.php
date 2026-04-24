@@ -1,0 +1,516 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Controllers;
+
+use App\Http\Response;
+use App\Repositories\JobCodeRepository;
+use App\Repositories\SystemRepository;
+use App\Repositories\AuditLogRepository;
+use App\Security\Session;
+
+class AdminController extends BaseController
+{
+    public function accessMatrix(): Response
+    {
+        $this->requireAdmin();
+
+        $pdo = $this->getPdo();
+        $jobCodeRepo = new JobCodeRepository($pdo);
+        $systemRepo = new SystemRepository($pdo);
+
+        $jobCodes = $jobCodeRepo->listActive();
+        $systems = $systemRepo->listActive();
+        $mappings = $jobCodeRepo->getAllJobCodeSystemMappings();
+
+        // Build a matrix: job_code_id => [system_id => true]
+        $matrix = [];
+        foreach ($mappings as $mapping) {
+            $matrix[$mapping['job_code_id']][$mapping['system_id']] = true;
+        }
+
+        return $this->render('admin/access-matrix', [
+            'jobCodes' => $jobCodes,
+            'systems' => $systems,
+            'matrix' => $matrix,
+        ]);
+    }
+
+    public function editAccessMatrix(): Response
+    {
+        $this->requireAdmin();
+
+        $pdo = $this->getPdo();
+        $jobCodeRepo = new JobCodeRepository($pdo);
+        $systemRepo = new SystemRepository($pdo);
+
+        $jobCodes = $jobCodeRepo->listActive();
+        $systems = $systemRepo->listActive();
+        $mappings = $jobCodeRepo->getAllJobCodeSystemMappings();
+
+        // Build a matrix: job_code_id => [system_id => true]
+        $matrix = [];
+        foreach ($mappings as $mapping) {
+            $matrix[$mapping['job_code_id']][$mapping['system_id']] = true;
+        }
+
+        return $this->render('admin/edit-access-matrix', [
+            'jobCodes' => $jobCodes,
+            'systems' => $systems,
+            'matrix' => $matrix,
+        ]);
+    }
+
+    public function updateAccessMatrix(): Response
+    {
+        $this->requireAdmin();
+        $this->checkCsrfToken('/admin/access-matrix');
+
+        $pdo = $this->getPdo();
+        $jobCodeRepo = new JobCodeRepository($pdo);
+        $auditRepo = new AuditLogRepository($pdo);
+
+        $user = Session::user();
+        $username = $user['username'] ?? 'unknown';
+
+        $updates = [];
+        foreach ($_POST as $key => $value) {
+            if (str_starts_with($key, 'job_') && is_array($value)) {
+                $jobCodeId = (int) substr($key, 4);
+                $systemIds = array_map('intval', $value);
+                $updates[$jobCodeId] = $systemIds;
+            }
+        }
+
+        try {
+            foreach ($updates as $jobCodeId => $systemIds) {
+                $jobCodeRepo->setSystemsForJobCode($jobCodeId, $systemIds);
+
+                // Audit log
+                $auditRepo->logAction(
+                    $username,
+                    'update_access_matrix',
+                    null,
+                    ['job_code_id' => $jobCodeId, 'system_ids' => $systemIds],
+                    $_SERVER['REMOTE_ADDR'] ?? 'unknown'
+                );
+            }
+
+            \App\Http\Flash::set('success', 'Access matrix updated successfully.');
+        } catch (\Exception $e) {
+            \App\Http\Flash::set('error', 'Failed to update access matrix: ' . $e->getMessage());
+        }
+
+        header("Location: /admin/access-matrix");
+        exit;
+    }
+
+    // ====================
+    // Systems Management
+    // ====================
+
+    public function systems(): Response
+    {
+        $this->requireAdmin();
+
+        $pdo = $this->getPdo();
+        $systemRepo = new SystemRepository($pdo);
+
+        $systems = $systemRepo->listAllWithLinkCount();
+
+        return $this->render('admin/systems', ['systems' => $systems]);
+    }
+
+    public function newSystemForm(): Response
+    {
+        $this->requireAdmin();
+        return $this->render('admin/new-system', ['old' => [], 'errors' => []]);
+    }
+
+    public function createSystem(): Response
+    {
+        $this->requireAdmin();
+        $this->checkCsrfToken('/admin/systems');
+
+        $systemName = trim($_POST['system_name'] ?? '');
+        $description = trim($_POST['description'] ?? '');
+
+        $errors = [];
+        if (empty($systemName)) {
+            $errors['system_name'] = ['System name is required'];
+        }
+
+        if (!empty($errors)) {
+            return $this->render('admin/new-system', [
+                'old' => $_POST,
+                'errors' => $errors
+            ]);
+        }
+
+        $pdo = $this->getPdo();
+        $systemRepo = new SystemRepository($pdo);
+        $auditRepo = new AuditLogRepository($pdo);
+
+        try {
+            $systemId = $systemRepo->create($systemName, $description);
+
+            $user = Session::user();
+            $auditRepo->logAction(
+                $user['username'] ?? 'unknown',
+                'create_system',
+                null,
+                ['system_id' => $systemId, 'system_name' => $systemName],
+                $_SERVER['REMOTE_ADDR'] ?? 'unknown'
+            );
+
+            \App\Http\Flash::set('success', 'System created successfully.');
+            header("Location: /admin/systems");
+            exit;
+        } catch (\Exception $e) {
+            \App\Http\Flash::set('error', 'Failed to create system: ' . $e->getMessage());
+            return $this->render('admin/new-system', [
+                'old' => $_POST,
+                'errors' => []
+            ]);
+        }
+    }
+
+    public function editSystemForm(): Response
+    {
+        $this->requireAdmin();
+
+        $systemId = (int)($_GET['system_id'] ?? 0);
+        if ($systemId <= 0) {
+            \App\Http\Flash::set('error', 'Invalid system ID.');
+            header("Location: /admin/systems");
+            exit;
+        }
+
+        $pdo = $this->getPdo();
+        $systemRepo = new SystemRepository($pdo);
+
+        $system = $systemRepo->findById($systemId);
+        if (!$system) {
+            \App\Http\Flash::set('error', 'System not found.');
+            header("Location: /admin/systems");
+            exit;
+        }
+
+        return $this->render('admin/edit-system', [
+            'system' => $system,
+            'old' => [],
+            'errors' => []
+        ]);
+    }
+
+    public function updateSystem(): Response
+    {
+        $this->requireAdmin();
+        $this->checkCsrfToken('/admin/systems');
+
+        $systemId = (int)($_POST['system_id'] ?? 0);
+        if ($systemId <= 0) {
+            \App\Http\Flash::set('error', 'Invalid system ID.');
+            header("Location: /admin/systems");
+            exit;
+        }
+
+        $systemName = trim($_POST['system_name'] ?? '');
+        $description = trim($_POST['description'] ?? '');
+        $active = ($_POST['active'] ?? '0') === '1';
+
+        $errors = [];
+        if (empty($systemName)) {
+            $errors['system_name'] = ['System name is required'];
+        }
+
+        if (!empty($errors)) {
+            $pdo = $this->getPdo();
+            $systemRepo = new SystemRepository($pdo);
+            $system = $systemRepo->findById($systemId);
+            return $this->render('admin/edit-system', [
+                'system' => $system,
+                'old' => $_POST,
+                'errors' => $errors
+            ]);
+        }
+
+        $pdo = $this->getPdo();
+        $systemRepo = new SystemRepository($pdo);
+        $auditRepo = new AuditLogRepository($pdo);
+
+        try {
+            $systemRepo->update($systemId, $systemName, $description, $active);
+
+            $user = Session::user();
+            $auditRepo->logAction(
+                $user['username'] ?? 'unknown',
+                'update_system',
+                null,
+                ['system_id' => $systemId, 'system_name' => $systemName, 'active' => $active],
+                $_SERVER['REMOTE_ADDR'] ?? 'unknown'
+            );
+
+            \App\Http\Flash::set('success', 'System updated successfully.');
+            header("Location: /admin/systems");
+            exit;
+        } catch (\Exception $e) {
+            \App\Http\Flash::set('error', 'Failed to update system: ' . $e->getMessage());
+            $system = $systemRepo->findById($systemId);
+            return $this->render('admin/edit-system', [
+                'system' => $system,
+                'old' => $_POST,
+                'errors' => []
+            ]);
+        }
+    }
+
+    public function deleteSystem(): Response
+    {
+        $this->requireAdmin();
+        $this->checkCsrfToken('/admin/systems');
+
+        $systemId = (int)($_POST['system_id'] ?? 0);
+        if ($systemId <= 0) {
+            \App\Http\Flash::set('error', 'Invalid system ID.');
+            header("Location: /admin/systems");
+            exit;
+        }
+
+        $pdo = $this->getPdo();
+        $systemRepo = new SystemRepository($pdo);
+        $auditRepo = new AuditLogRepository($pdo);
+
+        $system = $systemRepo->findById($systemId);
+        if (!$system) {
+            \App\Http\Flash::set('error', 'System not found.');
+            header("Location: /admin/systems");
+            exit;
+        }
+
+        try {
+            $systemRepo->delete($systemId);
+
+            $user = Session::user();
+            $auditRepo->logAction(
+                $user['username'] ?? 'unknown',
+                'delete_system',
+                null,
+                ['system_id' => $systemId, 'system_name' => $system['system_name']],
+                $_SERVER['REMOTE_ADDR'] ?? 'unknown'
+            );
+
+            \App\Http\Flash::set('success', 'System deleted successfully.');
+        } catch (\Exception $e) {
+            \App\Http\Flash::set('error', 'Failed to delete system: ' . $e->getMessage());
+        }
+
+        header("Location: /admin/systems");
+        exit;
+    }
+
+    // ====================
+    // Job Codes Management
+    // ====================
+
+    public function jobCodes(): Response
+    {
+        $this->requireAdmin();
+
+        $pdo = $this->getPdo();
+        $jobCodeRepo = new JobCodeRepository($pdo);
+
+        $jobCodes = $jobCodeRepo->listAll();
+
+        return $this->render('admin/job-codes', ['jobCodes' => $jobCodes]);
+    }
+
+    public function newJobCodeForm(): Response
+    {
+        $this->requireAdmin();
+        return $this->render('admin/new-job-code', ['old' => [], 'errors' => []]);
+    }
+
+    public function createJobCode(): Response
+    {
+        $this->requireAdmin();
+        $this->checkCsrfToken('/admin/job-codes');
+
+        $jobCode = trim($_POST['job_code'] ?? '');
+        $description = trim($_POST['description'] ?? '');
+
+        $errors = [];
+        if (empty($jobCode)) {
+            $errors['job_code'] = ['Job code is required'];
+        }
+
+        if (!empty($errors)) {
+            return $this->render('admin/new-job-code', [
+                'old' => $_POST,
+                'errors' => $errors
+            ]);
+        }
+
+        $pdo = $this->getPdo();
+        $jobCodeRepo = new JobCodeRepository($pdo);
+        $auditRepo = new AuditLogRepository($pdo);
+
+        try {
+            $jobCodeId = $jobCodeRepo->create($jobCode, $description);
+
+            $user = Session::user();
+            $auditRepo->logAction(
+                $user['username'] ?? 'unknown',
+                'create_job_code',
+                null,
+                ['job_code_id' => $jobCodeId, 'job_code' => $jobCode],
+                $_SERVER['REMOTE_ADDR'] ?? 'unknown'
+            );
+
+            \App\Http\Flash::set('success', 'Job code created successfully.');
+            header("Location: /admin/job-codes");
+            exit;
+        } catch (\Exception $e) {
+            \App\Http\Flash::set('error', 'Failed to create job code: ' . $e->getMessage());
+            return $this->render('admin/new-job-code', [
+                'old' => $_POST,
+                'errors' => []
+            ]);
+        }
+    }
+
+    public function editJobCodeForm(): Response
+    {
+        $this->requireAdmin();
+
+        $jobCodeId = (int)($_GET['job_code_id'] ?? 0);
+        if ($jobCodeId <= 0) {
+            \App\Http\Flash::set('error', 'Invalid job code ID.');
+            header("Location: /admin/job-codes");
+            exit;
+        }
+
+        $pdo = $this->getPdo();
+        $jobCodeRepo = new JobCodeRepository($pdo);
+
+        $jobCode = $jobCodeRepo->findById($jobCodeId);
+        if (!$jobCode) {
+            \App\Http\Flash::set('error', 'Job code not found.');
+            header("Location: /admin/job-codes");
+            exit;
+        }
+
+        return $this->render('admin/edit-job-code', [
+            'jobCode' => $jobCode,
+            'old' => [],
+            'errors' => []
+        ]);
+    }
+
+    public function updateJobCode(): Response
+    {
+        $this->requireAdmin();
+        $this->checkCsrfToken('/admin/job-codes');
+
+        $jobCodeId = (int)($_POST['job_code_id'] ?? 0);
+        if ($jobCodeId <= 0) {
+            \App\Http\Flash::set('error', 'Invalid job code ID.');
+            header("Location: /admin/job-codes");
+            exit;
+        }
+
+        $jobCode = trim($_POST['job_code'] ?? '');
+        $description = trim($_POST['description'] ?? '');
+        $active = ($_POST['active'] ?? '0') === '1';
+
+        $errors = [];
+        if (empty($jobCode)) {
+            $errors['job_code'] = ['Job code is required'];
+        }
+
+        if (!empty($errors)) {
+            $pdo = $this->getPdo();
+            $jobCodeRepo = new JobCodeRepository($pdo);
+            $jobCodeData = $jobCodeRepo->findById($jobCodeId);
+            return $this->render('admin/edit-job-code', [
+                'jobCode' => $jobCodeData,
+                'old' => $_POST,
+                'errors' => $errors
+            ]);
+        }
+
+        $pdo = $this->getPdo();
+        $jobCodeRepo = new JobCodeRepository($pdo);
+        $auditRepo = new AuditLogRepository($pdo);
+
+        try {
+            $jobCodeRepo->update($jobCodeId, $jobCode, $description, $active);
+
+            $user = Session::user();
+            $auditRepo->logAction(
+                $user['username'] ?? 'unknown',
+                'update_job_code',
+                null,
+                ['job_code_id' => $jobCodeId, 'job_code' => $jobCode, 'active' => $active],
+                $_SERVER['REMOTE_ADDR'] ?? 'unknown'
+            );
+
+            \App\Http\Flash::set('success', 'Job code updated successfully.');
+            header("Location: /admin/job-codes");
+            exit;
+        } catch (\Exception $e) {
+            \App\Http\Flash::set('error', 'Failed to update job code: ' . $e->getMessage());
+            $jobCodeData = $jobCodeRepo->findById($jobCodeId);
+            return $this->render('admin/edit-job-code', [
+                'jobCode' => $jobCodeData,
+                'old' => $_POST,
+                'errors' => []
+            ]);
+        }
+    }
+
+    public function deleteJobCode(): Response
+    {
+        $this->requireAdmin();
+        $this->checkCsrfToken('/admin/job-codes');
+
+        $jobCodeId = (int)($_POST['job_code_id'] ?? 0);
+        if ($jobCodeId <= 0) {
+            \App\Http\Flash::set('error', 'Invalid job code ID.');
+            header("Location: /admin/job-codes");
+            exit;
+        }
+
+        $pdo = $this->getPdo();
+        $jobCodeRepo = new JobCodeRepository($pdo);
+        $auditRepo = new AuditLogRepository($pdo);
+
+        $jobCode = $jobCodeRepo->findById($jobCodeId);
+        if (!$jobCode) {
+            \App\Http\Flash::set('error', 'Job code not found.');
+            header("Location: /admin/job-codes");
+            exit;
+        }
+
+        try {
+            $jobCodeRepo->delete($jobCodeId);
+
+            $user = Session::user();
+            $auditRepo->logAction(
+                $user['username'] ?? 'unknown',
+                'delete_job_code',
+                null,
+                ['job_code_id' => $jobCodeId, 'job_code' => $jobCode['job_code']],
+                $_SERVER['REMOTE_ADDR'] ?? 'unknown'
+            );
+
+            \App\Http\Flash::set('success', 'Job code deleted successfully.');
+        } catch (\Exception $e) {
+            \App\Http\Flash::set('error', 'Failed to delete job code: ' . $e->getMessage());
+        }
+
+        header("Location: /admin/job-codes");
+        exit;
+    }
+}
