@@ -1,9 +1,9 @@
 <?php include __DIR__ . '/../layout/header.php'; ?>
 
-<h2>Welcome back, <?= htmlspecialchars($user["username"] ?? "User") ?>!</h2>
+<h2>Welcome back, <?= htmlspecialchars($user['displayname']) ?>!</h2>
 
 <div class="dashboard-grid">
-    
+
     <!-- Active People Card -->
     <div class="stat-card">
         <div class="stat-icon">👥</div>

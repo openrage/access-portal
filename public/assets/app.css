@@ -31,12 +31,13 @@ body {
 }
 
 .nav a:hover {
-    color: #ffd700;
-    text-decoration: underline;
+    color: white;
+    text-decoration: none;
 }
 
 .logout {
     color: #ff9999 !important;
+    text-decoration: none;
 }
 
 .container {
@@ -63,7 +64,7 @@ input[type="password"],
 input[type="date"], 
 textarea,
 select {
-    width: 100%;
+    /*width: 50%;*/
     max-width: 500px;
     padding: 8px;
     border: 1px solid #ccc;
@@ -448,3 +449,50 @@ table th, table td {
 .table-wrapper th:nth-child(8) { width: 80px; }   /* Status */
 .table-wrapper th:nth-child(9) { width: 80px; }   /* By */
 .table-wrapper th:nth-child(10){ width: 110px; }  /* At */
+
+.header .nav {
+            display: flex;
+            align-items: center;
+            flex-wrap: wrap;
+        }
+
+        .header .nav .dropdown {
+            position: relative;
+            display: inline-block;
+            margin: 0 15px;
+        }
+
+        .header .nav .dropdown-menu {
+            display: none;
+            position: absolute;
+            top: 100%;
+            left: 0;
+            background: white;
+            border: 1px solid #ccc;
+            border-radius: 4px;
+            min-width: 180px;
+            box-shadow: 0 4px 10px rgba(0, 0, 0, 0.12);
+            z-index: 1000;
+            padding: 0;
+        }
+
+        .header .nav .dropdown:hover .dropdown-menu {
+            display: block;
+        }
+
+        .header .nav .dropdown-menu a {
+            display: block;
+            padding: 10px 14px;
+            color: #333;
+            text-decoration: none;
+            background: white;
+        }
+
+        .header .nav .dropdown-menu a:hover {
+            background: #f4f6f9;
+            color: #1a3c6e;
+        }
+
+        .header .nav .dropdown button {
+            margin: 0;
+        }
