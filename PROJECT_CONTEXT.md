@@ -26,6 +26,8 @@
 - Use validation helpers from BaseController
 - Log all HR actions
 - After significant features, update documentation
+- User session now includes `displayname`
+- Welcome messages should use `$user['displayname']`
 
 ## Current Phase
 **Phase 2 & 3** — Largely Complete
