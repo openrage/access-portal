@@ -27,10 +27,24 @@ class HrController extends BaseController
 
         $pdo = $this->getPdo();
         $repo = new HrRequestRepository($pdo);
-        $rows = $repo->listRecent(50);
+
+        $search = $this->getQuery('search');
+        $page = max(1, (int)$this->getQuery('page'));
+        $perPage = 25;
+        $offset = ($page - 1) * $perPage;
+
+        $rows = $repo->listWithSearchAndPagination($search, $perPage, $offset);
+        $total = $repo->countWithSearch($search);
+        $totalPages = (int)ceil($total / $perPage);
 
         return $this->render('hr/requests', [
-            'rows' => $rows
+            'rows' => $rows,
+            'search' => $search,
+            'page' => $page,
+            'totalPages' => $totalPages,
+            'total' => $total,
+            'perPage' => $perPage,
+            'offset' => $offset
         ]);
     }
 
@@ -530,10 +544,24 @@ class HrController extends BaseController
 
         $pdo = $this->getPdo();
         $repo = new PersonRepository($pdo);
-        $rows = $repo->listByStatusWithPositions('terminated', 300);
+
+        $search = $this->getQuery('search');
+        $page = max(1, (int)$this->getQuery('page'));
+        $perPage = 25;
+        $offset = ($page - 1) * $perPage;
+
+        $rows = $repo->listTerminatedWithSearchAndPagination($search, $perPage, $offset);
+        $total = $repo->countTerminatedWithSearch($search);
+        $totalPages = (int)ceil($total / $perPage);
 
         return $this->render('hr/terminated-people', [
-            'rows' => $rows
+            'rows' => $rows,
+            'search' => $search,
+            'page' => $page,
+            'totalPages' => $totalPages,
+            'total' => $total,
+            'perPage' => $perPage,
+            'offset' => $offset
         ]);
     }
 

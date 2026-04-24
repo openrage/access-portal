@@ -73,6 +73,97 @@ final class HrRequestRepository
         return $stmt->fetchAll();
     }
 
+    public function listWithSearchAndPagination(string $search = '', int $limit = 25, int $offset = 0): array
+    {
+        $where = '';
+        $params = [];
+        if ($search !== '') {
+            $where = "WHERE (
+                r.first_name ILIKE :search OR
+                r.last_name ILIKE :search OR
+                r.badge_number ILIKE :search OR
+                r.request_type::text ILIKE :search OR
+                r.submitted_by ILIKE :search
+            )";
+            $params[':search'] = '%' . $search . '%';
+        }
+
+        $stmt = $this->pdo->prepare(            
+           "SELECT
+	  r.request_id,
+	  r.request_type,
+	  r.status,
+	  r.first_name,
+	  r.last_name,
+	  r.badge_number,
+	  r.prox_card_number,
+	  r.start_or_effective_date,
+	  r.submitted_by,
+	  r.submitted_at,
+	  COALESCE(
+	    string_agg(
+	      COALESCE(NULLIF(TRIM(jc.description), ''), '(No description)'),
+	      ', '
+	      ORDER BY rp.sort_order
+	    ),
+	    ''
+	  ) AS positions_display
+	FROM hr_requests r
+	LEFT JOIN hr_request_positions rp
+	  ON rp.request_id = r.request_id 
+	AND rp.kind = CASE
+	  WHEN r.request_type = 'termination'::hr_request_type THEN 'remove'::hr_position_kind
+	  ELSE 'requested'::hr_position_kind
+	END
+	LEFT JOIN job_codes jc
+	  ON jc.job_code_id = rp.job_code_id
+	$where
+	GROUP BY
+	  r.request_id,
+	  r.request_type,
+	  r.status,
+	  r.first_name,
+	  r.last_name,
+	  r.badge_number,
+	  r.prox_card_number,
+	  r.start_or_effective_date,
+	  r.submitted_by,
+	  r.submitted_at
+	ORDER BY r.submitted_at DESC
+	LIMIT :lim OFFSET :off"
+        );
+        $stmt->bindValue(":lim", $limit, PDO::PARAM_INT);
+        $stmt->bindValue(":off", $offset, PDO::PARAM_INT);
+        foreach ($params as $key => $value) {
+            $stmt->bindValue($key, $value);
+        }
+        $stmt->execute();
+        return $stmt->fetchAll();
+    }
+
+    public function countWithSearch(string $search = ''): int
+    {
+        $where = '';
+        $params = [];
+        if ($search !== '') {
+            $where = "WHERE (
+                first_name ILIKE :search OR
+                last_name ILIKE :search OR
+                badge_number ILIKE :search OR
+                request_type::text ILIKE :search OR
+                submitted_by ILIKE :search
+            )";
+            $params[':search'] = '%' . $search . '%';
+        }
+
+        $stmt = $this->pdo->prepare("SELECT COUNT(*) FROM hr_requests $where");
+        foreach ($params as $key => $value) {
+            $stmt->bindValue($key, $value);
+        }
+        $stmt->execute();
+        return (int)$stmt->fetchColumn();
+    }
+
     /**
      * @param array $data keys:
      *   request_type (new_hire|transfer|termination),

@@ -52,6 +52,11 @@ class BaseController
         return trim($_POST[$key] ?? "");
     }
 
+    protected function getQuery(string $key): string
+    {
+        return trim($_GET[$key] ?? "");
+    }
+
     protected function getPostArray(string $key): array
     {
         $value = $_POST[$key] ?? [];

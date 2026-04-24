@@ -82,6 +82,77 @@ final class PersonRepository
     $stmt->execute();
     return $stmt->fetchAll();
   }
+
+  public function listActiveWithSearchAndPagination(string $search = '', int $limit = 25, int $offset = 0): array
+  {
+    $where = "WHERE p.status = 'active'";
+    $params = [];
+    if ($search !== '') {
+      $where .= " AND (
+        p.first_name ILIKE :search OR
+        p.last_name ILIKE :search OR
+        p.badge_number ILIKE :search OR
+        p.prox_card_number ILIKE :search
+      )";
+      $params[':search'] = '%' . $search . '%';
+    }
+
+    $stmt = $this->pdo->prepare(
+      "SELECT
+               p.person_id,
+               p.badge_number,
+               p.first_name,
+               p.last_name,
+               p.prox_card_number,
+               p.status,
+               COALESCE(
+                 string_agg(
+                   COALESCE(NULLIF(TRIM(jc.description), ''), '(No description)'),
+                   ', '
+                   ORDER BY jc.job_code
+                 ) FILTER (WHERE pj.end_date IS NULL),
+                 ''
+               ) AS positions_display
+             FROM people p
+             LEFT JOIN person_job_codes pj
+               ON pj.person_id = p.person_id
+             LEFT JOIN job_codes jc
+               ON jc.job_code_id = pj.job_code_id
+             $where
+             GROUP BY p.person_id, p.badge_number, p.first_name, p.last_name, p.prox_card_number, p.status
+             ORDER BY p.last_name, p.first_name
+             LIMIT :lim OFFSET :off"
+    );
+    $stmt->bindValue(":lim", $limit, PDO::PARAM_INT);
+    $stmt->bindValue(":off", $offset, PDO::PARAM_INT);
+    foreach ($params as $key => $value) {
+      $stmt->bindValue($key, $value);
+    }
+    $stmt->execute();
+    return $stmt->fetchAll();
+  }
+
+  public function countActiveWithSearch(string $search = ''): int
+  {
+    $where = "WHERE status = 'active'";
+    $params = [];
+    if ($search !== '') {
+      $where .= " AND (
+        first_name ILIKE :search OR
+        last_name ILIKE :search OR
+        badge_number ILIKE :search OR
+        prox_card_number ILIKE :search
+      )";
+      $params[':search'] = '%' . $search . '%';
+    }
+
+    $stmt = $this->pdo->prepare("SELECT COUNT(*) FROM people $where");
+    foreach ($params as $key => $value) {
+      $stmt->bindValue($key, $value);
+    }
+    $stmt->execute();
+    return (int)$stmt->fetchColumn();
+  }
   public function listByStatusWithPositions(string $status, int $limit = 300): array
   {
     $stmt = $this->pdo->prepare(
@@ -114,6 +185,77 @@ final class PersonRepository
     $stmt->bindValue(":lim", $limit, PDO::PARAM_INT);
     $stmt->execute();
     return $stmt->fetchAll();
+  }
+
+  public function listTerminatedWithSearchAndPagination(string $search = '', int $limit = 25, int $offset = 0): array
+  {
+    $where = "WHERE p.status = 'terminated'";
+    $params = [];
+    if ($search !== '') {
+      $where .= " AND (
+        p.first_name ILIKE :search OR
+        p.last_name ILIKE :search OR
+        p.badge_number ILIKE :search OR
+        p.prox_card_number ILIKE :search
+      )";
+      $params[':search'] = '%' . $search . '%';
+    }
+
+    $stmt = $this->pdo->prepare(
+      "SELECT
+               p.person_id,
+               p.badge_number,
+               p.first_name,
+               p.last_name,
+               p.prox_card_number,
+               p.status,
+               COALESCE(
+                 string_agg(
+                   COALESCE(NULLIF(TRIM(jc.description), ''), '(No description)'),
+                   ', '
+                   ORDER BY jc.job_code
+                 ) FILTER (WHERE TRUE),  -- For terminated, show all positions
+                 ''
+               ) AS positions_display
+             FROM people p
+             LEFT JOIN person_job_codes pj
+               ON pj.person_id = p.person_id
+             LEFT JOIN job_codes jc
+               ON jc.job_code_id = pj.job_code_id
+             $where
+             GROUP BY p.person_id, p.badge_number, p.first_name, p.last_name, p.prox_card_number, p.status
+             ORDER BY p.last_name, p.first_name
+             LIMIT :lim OFFSET :off"
+    );
+    $stmt->bindValue(":lim", $limit, PDO::PARAM_INT);
+    $stmt->bindValue(":off", $offset, PDO::PARAM_INT);
+    foreach ($params as $key => $value) {
+      $stmt->bindValue($key, $value);
+    }
+    $stmt->execute();
+    return $stmt->fetchAll();
+  }
+
+  public function countTerminatedWithSearch(string $search = ''): int
+  {
+    $where = "WHERE status = 'terminated'";
+    $params = [];
+    if ($search !== '') {
+      $where .= " AND (
+        first_name ILIKE :search OR
+        last_name ILIKE :search OR
+        badge_number ILIKE :search OR
+        prox_card_number ILIKE :search
+      )";
+      $params[':search'] = '%' . $search . '%';
+    }
+
+    $stmt = $this->pdo->prepare("SELECT COUNT(*) FROM people $where");
+    foreach ($params as $key => $value) {
+      $stmt->bindValue($key, $value);
+    }
+    $stmt->execute();
+    return (int)$stmt->fetchColumn();
   }
   public function setTerminated(int $personId): void
   {
