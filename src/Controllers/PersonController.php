@@ -37,4 +37,40 @@ class PersonController extends BaseController
             'offset' => $offset
         ]);
     }
+
+    public function export(): void
+    {
+        Session::requireRole("admin");
+
+        $pdo = $this->getPdo();
+        $repo = new \App\Repositories\PersonRepository($pdo);
+
+        $search = $this->getQuery('search');
+
+        // Get all matching rows (no pagination for export)
+        $rows = $repo->listActiveWithSearch($search);
+
+        $headers = ['Badge Number', 'First Name', 'Last Name', 'Prox Card', 'Hire Date', 'Positions'];
+        $csvRows = [];
+
+        foreach ($rows as $row) {
+            $hireDate = '';
+            if (!empty($row['hire_date'])) {
+                $hireDate = date('Y-m-d', strtotime((string)$row['hire_date']));
+            }
+
+            $csvRows[] = [
+                (string)$row['badge_number'],
+                (string)$row['first_name'],
+                (string)$row['last_name'],
+                (string)($row['prox_card_number'] ?? ''),
+                $hireDate,
+                (string)($row['positions_display'] ?? '')
+            ];
+        }
+
+        $date = date('Y-m-d');
+        $filename = "active-people-{$date}.csv";
+        $this->exportCsv($filename, $headers, $csvRows);
+    }
 }

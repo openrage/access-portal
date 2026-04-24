@@ -48,6 +48,42 @@ class HrController extends BaseController
         ]);
     }
 
+    public function exportRequests(): void
+    {
+        Session::requireRole("hr");
+
+        $pdo = $this->getPdo();
+        $repo = new HrRequestRepository($pdo);
+
+        $search = $this->getQuery('search');
+
+        // Get all matching rows (no pagination for export)
+        $rows = $repo->listWithSearch($search);
+
+        $headers = ['ID', 'Type', 'First Name', 'Last Name', 'Positions', 'Badge Number', 'Prox Card', 'Date', 'Status', 'Submitted By', 'Submitted At'];
+        $csvRows = [];
+
+        foreach ($rows as $row) {
+            $csvRows[] = [
+                (string)$row['request_id'],
+                (string)$row['request_type'],
+                (string)$row['first_name'],
+                (string)$row['last_name'],
+                (string)($row['positions_display'] ?? ''),
+                (string)($row['badge_number'] ?? ''),
+                (string)($row['prox_card_number'] ?? ''),
+                (string)($row['start_or_effective_date'] ?? ''),
+                (string)($row['status'] ?? ''),
+                (string)($row['submitted_by'] ?? ''),
+                (string)($row['submitted_at'] ?? '')
+            ];
+        }
+
+        $date = date('Y-m-d');
+        $filename = "hr-requests-{$date}.csv";
+        $this->exportCsv($filename, $headers, $csvRows);
+    }
+
     // ========================
     // New Hire
     // ========================
@@ -791,5 +827,42 @@ class HrController extends BaseController
         return $this->render('hr/audit-log', [
             'logs' => $logs
         ]);
+    }
+
+    public function exportAuditLog(): void
+    {
+        $requireHrOrAdmin = function () {
+            $u = Session::user();
+            $roles = $u["roles"] ?? [];
+            if (!$u || !is_array($roles) || (!in_array("hr", $roles, true) && !in_array("admin", $roles, true))) {
+                http_response_code(403);
+                echo "403 Forbidden\n";
+                exit;
+            }
+            return $u;
+        };
+        $requireHrOrAdmin();
+
+        $pdo = $this->getPdo();
+        $auditRepo = new AuditLogRepository($pdo);
+        $logs = $auditRepo->getRecent(10000); // Export more for audit log
+
+        $headers = ['Time', 'User', 'Action', 'Badge Number', 'Details', 'IP Address'];
+        $csvRows = [];
+
+        foreach ($logs as $log) {
+            $csvRows[] = [
+                (string)$log['created_at'],
+                (string)$log['username'],
+                (string)$log['action'],
+                (string)($log['badge_number'] ?? ''),
+                (string)$log['details'],
+                (string)$log['ip_address']
+            ];
+        }
+
+        $date = date('Y-m-d');
+        $filename = "audit-log-{$date}.csv";
+        $this->exportCsv($filename, $headers, $csvRows);
     }
 }

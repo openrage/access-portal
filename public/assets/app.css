@@ -299,6 +299,15 @@ td, th {
 .btn-rehire:hover {
     background-color: #2a5a9e;
 }
+
+.btn-export {
+    background-color: #28a745;
+    color: white;
+}
+
+.btn-export:hover {
+    background-color: #218838;
+}
 /* Tighten Actions column */
 .actions {
     white-space: nowrap;

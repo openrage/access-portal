@@ -56,11 +56,13 @@ $router->get("/admin", [HomeController::class, 'admin']);
 // People Routes
 // ========================
 $router->get("/people", [PersonController::class, 'index']);
+$router->get("/people/export", [PersonController::class, 'export']);
 
 // ========================
 // HR Routes
 // ========================
 $router->get("/hr/requests", [HrController::class, 'requests']);
+$router->get("/hr/requests/export", [HrController::class, 'exportRequests']);
 $router->get("/hr/new-hire", [HrController::class, 'newHireForm']);
 $router->post("/hr/new-hire", [HrController::class, 'newHireSubmit']);
 
@@ -76,6 +78,7 @@ $router->get("/hr/rehire", [HrController::class, 'rehireForm']);
 $router->post("/hr/rehire", [HrController::class, 'rehireSubmit']);
 
 $router->get("/hr/audit-log", [HrController::class, 'auditLog']);
+$router->get("/hr/audit-log/export", [HrController::class, 'exportAuditLog']);
 
 // Health checks
 $router->get("/health", fn() => new Response(200, ["Content-Type" => "text/plain; charset=utf-8"], "OK\n"));

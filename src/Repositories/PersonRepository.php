@@ -67,7 +67,12 @@ final class PersonRepository
                    ORDER BY jc.job_code
                  ) FILTER (WHERE pj.end_date IS NULL),
                  ''
-               ) AS positions_display
+               ) AS positions_display,
+               (SELECT MIN(hr.start_or_effective_date)
+                FROM hr_requests hr
+                WHERE hr.badge_number = p.badge_number
+                  AND hr.start_or_effective_date IS NOT NULL
+               ) AS hire_date
              FROM people p
              LEFT JOIN person_job_codes pj
                ON pj.person_id = p.person_id
@@ -112,7 +117,11 @@ final class PersonRepository
                    ORDER BY jc.job_code
                  ) FILTER (WHERE pj.end_date IS NULL),
                  ''
-               ) AS positions_display
+               ) AS positions_display,
+               (SELECT MIN(hr.start_or_effective_date)
+                FROM hr_requests hr
+                WHERE hr.badge_number = p.badge_number
+                AND hr.request_type = 'new_hire'::hr_request_type) AS hire_date
              FROM people p
              LEFT JOIN person_job_codes pj
                ON pj.person_id = p.person_id
@@ -152,6 +161,57 @@ final class PersonRepository
     }
     $stmt->execute();
     return (int)$stmt->fetchColumn();
+  }
+
+  public function listActiveWithSearch(string $search = ''): array
+  {
+    $where = "WHERE p.status = 'active'";
+    $params = [];
+    if ($search !== '') {
+      $where .= " AND (
+        p.first_name ILIKE :search OR
+        p.last_name ILIKE :search OR
+        p.badge_number ILIKE :search OR
+        p.prox_card_number ILIKE :search
+      )";
+      $params[':search'] = '%' . $search . '%';
+    }
+
+    $stmt = $this->pdo->prepare(
+      "SELECT
+               p.person_id,
+               p.badge_number,
+               p.first_name,
+               p.last_name,
+               p.prox_card_number,
+               p.status,
+               COALESCE(
+                 string_agg(
+                   COALESCE(NULLIF(TRIM(jc.description), ''), '(No description)'),
+                   ', '
+                   ORDER BY jc.job_code
+                 ) FILTER (WHERE pj.end_date IS NULL),
+                 ''
+               ) AS positions_display,
+               (SELECT MAX(hr.start_or_effective_date)
+                FROM hr_requests hr
+                WHERE hr.badge_number = p.badge_number
+                  AND hr.start_or_effective_date IS NOT NULL
+               ) AS hire_date
+             FROM people p
+             LEFT JOIN person_job_codes pj
+               ON pj.person_id = p.person_id
+             LEFT JOIN job_codes jc
+               ON jc.job_code_id = pj.job_code_id
+             $where
+             GROUP BY p.person_id, p.badge_number, p.first_name, p.last_name, p.prox_card_number, p.status
+             ORDER BY p.last_name, p.first_name"
+    );
+    foreach ($params as $key => $value) {
+      $stmt->bindValue($key, $value);
+    }
+    $stmt->execute();
+    return $stmt->fetchAll();
   }
   public function listByStatusWithPositions(string $status, int $limit = 300): array
   {

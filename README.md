@@ -45,8 +45,8 @@ The application has been successfully refactored into a clean, maintainable stru
 
 ### Phase 3: Core Features (Complete)
 - [x] Implement **Rehire** workflow
-- [ ] Pagination and search/filter on lists
-- [ ] Export functionality (CSV/PDF)
+- [x] Pagination and search/filter on lists
+- [x] Export functionality (CSV/PDF)
 - [ ] Basic reporting dashboard
 
 ### Phase 4: Advanced / Nice-to-have

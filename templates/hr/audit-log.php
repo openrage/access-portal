@@ -4,6 +4,7 @@
 
 <div class="quick-actions" style="margin-bottom: 25px;">
     <a href="/hr/requests" class="action-btn">Back to HR Requests</a>
+    <a href="/hr/audit-log/export" class="action-btn btn-export">Export CSV</a>
 </div>
 
 <?php if (!empty($logs)): ?>

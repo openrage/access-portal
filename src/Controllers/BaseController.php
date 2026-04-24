@@ -154,4 +154,31 @@ class BaseController
             error_log('Audit log failed: ' . $e->getMessage());
         }
     }
+
+    protected function exportCsv(string $filename, array $headers, array $rows): void
+    {
+        // Set headers for CSV download
+        header('Content-Type: text/csv; charset=utf-8');
+        header('Content-Disposition: attachment; filename="' . $filename . '"');
+        header('Cache-Control: must-revalidate, post-check=0, pre-check=0');
+        header('Pragma: public');
+
+        // Open output stream
+        $output = fopen('php://output', 'w');
+
+        // Write BOM for UTF-8
+        fprintf($output, chr(0xEF) . chr(0xBB) . chr(0xBF));
+
+        // Write headers
+        fputcsv($output, $headers);
+
+        // Write rows
+        foreach ($rows as $row) {
+            fputcsv($output, $row);
+        }
+
+        // Close stream
+        fclose($output);
+        exit;
+    }
 }
