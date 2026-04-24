@@ -104,6 +104,8 @@ class HrController extends BaseController
 
     public function newHireSubmit(): Response
     {
+        error_log("=== DEBUG START: " . __METHOD__ . " - " . date('Y-m-d H:i:s'));
+        
         $this->requireHr();
 
         $this->checkCsrfToken('/hr/new-hire');
@@ -189,6 +191,19 @@ class HrController extends BaseController
             'notes' => $old['notes'],
         ]);
 
+        error_log("=== DEBUG: newHireSubmit - About to call sendHrNotification() at " . date('Y-m-d H:i:s'));
+        $this->sendHrNotification('new_hire', [
+            'first_name' => $firstName,
+            'last_name' => $lastName,
+            'badge_number' => $badgeNumber,
+            'prox_card_number' => $proxCardNumber,
+            'effective_date' => $effectiveDate,
+            'submitted_by' => (Session::user()["username"] ?? "unknown"),
+            'job_codes' => $jobCodeIds,
+            'notes' => $old['notes'],
+        ]);
+        error_log("=== DEBUG: newHireSubmit - sendHrNotification() completed at " . date('Y-m-d H:i:s'));
+
         \App\Http\Flash::set('success', 'New Hire request submitted successfully.');
         header("Location: /hr/requests");
         exit;
@@ -240,6 +255,8 @@ class HrController extends BaseController
 
     public function transferSubmit(): Response
     {
+        error_log("=== DEBUG START: " . __METHOD__ . " - " . date('Y-m-d H:i:s'));
+        
         $u = $this->requireHr();
 
         $badge = trim($_POST["badge_number"] ?? "");
@@ -336,6 +353,20 @@ class HrController extends BaseController
             'notes' => $old['notes'],
         ]);
 
+        error_log("=== DEBUG: transferSubmit - About to call sendHrNotification() at " . date('Y-m-d H:i:s'));
+        $this->sendHrNotification('transfer', [
+            'first_name' => $person["first_name"],
+            'last_name' => $person["last_name"],
+            'badge_number' => $badgeNumber,
+            'prox_card_number' => $proxCardNumber,
+            'effective_date' => $effectiveDate,
+            'submitted_by' => ($u["username"] ?? "unknown"),
+            'old_job_codes' => $currentIds,
+            'job_codes' => $newIds,
+            'notes' => $old['notes'],
+        ]);
+        error_log("=== DEBUG: transferSubmit - sendHrNotification() completed at " . date('Y-m-d H:i:s'));
+
         \App\Http\Flash::set('success', 'Transfer request submitted successfully.');
         header("Location: /hr/requests");
         exit;
@@ -385,6 +416,8 @@ class HrController extends BaseController
 
     public function terminationSubmit(): Response
     {
+        error_log("=== DEBUG START: " . __METHOD__ . " - " . date('Y-m-d H:i:s'));
+        
         $u = $this->requireHr();
 
         $badge = trim($_POST["badge_number"] ?? "");
@@ -476,6 +509,19 @@ class HrController extends BaseController
             'notes' => $old['notes'],
         ]);
 
+        error_log("=== DEBUG: terminationSubmit - About to call sendHrNotification() at " . date('Y-m-d H:i:s'));
+        $this->sendHrNotification('termination', [
+            'first_name' => $person["first_name"],
+            'last_name' => $person["last_name"],
+            'badge_number' => $badgeNumber,
+            'prox_card_number' => $proxCardNumber,
+            'effective_date' => $effectiveDate,
+            'submitted_by' => ($u["username"] ?? "unknown"),
+            'job_codes' => $currentIds,
+            'notes' => $old['notes'],
+        ]);
+        error_log("=== DEBUG: terminationSubmit - sendHrNotification() completed at " . date('Y-m-d H:i:s'));
+
         \App\Http\Flash::set('success', 'Termination request submitted successfully.');
         header("Location: /hr/requests");
         exit;
@@ -565,6 +611,8 @@ class HrController extends BaseController
 
     public function rehireSubmit(): Response
     {
+        error_log("=== DEBUG START: " . __METHOD__ . " - " . date('Y-m-d H:i:s'));
+        
         $u = $this->requireHr();
 
         $badge = trim($_POST["badge_number"] ?? "");
@@ -670,6 +718,19 @@ class HrController extends BaseController
             'effective_date' => $effectiveDate,
             'notes' => $old['notes'],
         ]);
+
+        error_log("=== DEBUG: rehireSubmit - About to call sendHrNotification() at " . date('Y-m-d H:i:s'));
+        $this->sendHrNotification('rehire', [
+            'first_name' => $firstName,
+            'last_name' => $lastName,
+            'badge_number' => $badgeNumber,
+            'prox_card_number' => $proxCardNumber,
+            'effective_date' => $effectiveDate,
+            'submitted_by' => ($u["username"] ?? "unknown"),
+            'job_codes' => $newIds,
+            'notes' => $old['notes'],
+        ]);
+        error_log("=== DEBUG: rehireSubmit - sendHrNotification() completed at " . date('Y-m-d H:i:s'));
 
         \App\Http\Flash::set('success', 'Rehire request submitted successfully.');
         header("Location: /hr/requests");

@@ -7,6 +7,10 @@ namespace Composer\Autoload;
 class ComposerStaticInita6ffbcaa215884d162cd5560bde43adb
 {
     public static $prefixLengthsPsr4 = array (
+        'P' =>
+        array (
+            'PHPMailer\\PHPMailer\\' => 20,
+        ),
         'A' =>
         array (
             'App\\' => 4,
@@ -14,6 +18,10 @@ class ComposerStaticInita6ffbcaa215884d162cd5560bde43adb
     );
 
     public static $prefixDirsPsr4 = array (
+        'PHPMailer\\PHPMailer\\' =>
+        array (
+            0 => __DIR__ . '/..' . '/phpmailer/phpmailer/src',
+        ),
         'App\\' =>
         array (
             0 => __DIR__ . '/../..' . '/src',
@@ -21,7 +29,34 @@ class ComposerStaticInita6ffbcaa215884d162cd5560bde43adb
     );
 
     public static $classMap = array (
+        'App\\Controllers\\AdminController' => __DIR__ . '/../..' . '/src/Controllers/AdminController.php',
+        'App\\Controllers\\AuthController' => __DIR__ . '/../..' . '/src/Controllers/AuthController.php',
+        'App\\Controllers\\BaseController' => __DIR__ . '/../..' . '/src/Controllers/BaseController.php',
+        'App\\Controllers\\HomeController' => __DIR__ . '/../..' . '/src/Controllers/HomeController.php',
+        'App\\Controllers\\HrController' => __DIR__ . '/../..' . '/src/Controllers/HrController.php',
+        'App\\Controllers\\PersonController' => __DIR__ . '/../..' . '/src/Controllers/PersonController.php',
+        'App\\Database\\Connection' => __DIR__ . '/../..' . '/src/Database/Connection.php',
+        'App\\Http\\Flash' => __DIR__ . '/../..' . '/src/Http/Flash.php',
+        'App\\Http\\Response' => __DIR__ . '/../..' . '/src/Http/Response.php',
+        'App\\Http\\Router' => __DIR__ . '/../..' . '/src/Http/Router.php',
+        'App\\Repositories\\AuditLogRepository' => __DIR__ . '/../..' . '/src/Repositories/AuditLogRepository.php',
+        'App\\Repositories\\HrRequestPositionRepository' => __DIR__ . '/../..' . '/src/Repositories/HrRequestPositionRepository.php',
+        'App\\Repositories\\HrRequestRepository' => __DIR__ . '/../..' . '/src/Repositories/HrRequestRepository.php',
+        'App\\Repositories\\JobCodeRepository' => __DIR__ . '/../..' . '/src/Repositories/JobCodeRepository.php',
+        'App\\Repositories\\PersonJobCodeRepository' => __DIR__ . '/../..' . '/src/Repositories/PersonJobCodeRepository.php',
+        'App\\Repositories\\PersonRepository' => __DIR__ . '/../..' . '/src/Repositories/PersonRepository.php',
+        'App\\Repositories\\SystemRepository' => __DIR__ . '/../..' . '/src/Repositories/SystemRepository.php',
+        'App\\Security\\AdAuth' => __DIR__ . '/../..' . '/src/Security/AdAuth.php',
+        'App\\Security\\Session' => __DIR__ . '/../..' . '/src/Security/Session.php',
+        'App\\Views\\View' => __DIR__ . '/../..' . '/src/Views/View.php',
         'Composer\\InstalledVersions' => __DIR__ . '/..' . '/composer/InstalledVersions.php',
+        'PHPMailer\\PHPMailer\\DSNConfigurator' => __DIR__ . '/..' . '/phpmailer/phpmailer/src/DSNConfigurator.php',
+        'PHPMailer\\PHPMailer\\Exception' => __DIR__ . '/..' . '/phpmailer/phpmailer/src/Exception.php',
+        'PHPMailer\\PHPMailer\\OAuth' => __DIR__ . '/..' . '/phpmailer/phpmailer/src/OAuth.php',
+        'PHPMailer\\PHPMailer\\OAuthTokenProvider' => __DIR__ . '/..' . '/phpmailer/phpmailer/src/OAuthTokenProvider.php',
+        'PHPMailer\\PHPMailer\\PHPMailer' => __DIR__ . '/..' . '/phpmailer/phpmailer/src/PHPMailer.php',
+        'PHPMailer\\PHPMailer\\POP3' => __DIR__ . '/..' . '/phpmailer/phpmailer/src/POP3.php',
+        'PHPMailer\\PHPMailer\\SMTP' => __DIR__ . '/..' . '/phpmailer/phpmailer/src/SMTP.php',
     );
 
     public static function getInitializer(ClassLoader $loader)

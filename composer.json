@@ -3,7 +3,8 @@
   "description": "KCC Access Portal",
   "type": "project",
   "require": {
-    "php": "^8.3"
+    "php": "^8.3",
+    "phpmailer/phpmailer": "^7.0"
   },
   "autoload": {
     "psr-4": {

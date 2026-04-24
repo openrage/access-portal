@@ -8,6 +8,8 @@ use App\Http\Response;
 use App\Security\Session;
 use App\Views\View;
 use App\Database\Connection;
+use PHPMailer\PHPMailer\PHPMailer;
+use PHPMailer\PHPMailer\Exception;
 
 class BaseController
 {
@@ -244,5 +246,160 @@ class BaseController
         // Close stream
         fclose($output);
         exit;
+    }
+
+    protected function sendHrNotification(string $action, array $data): void
+    {
+        error_log("=== EMAIL DEBUG: sendHrNotification called for action: " . $action);
+
+        try {
+            $emailConfig = require __DIR__ . '/../../config/email.php';
+            $pdo = $this->getPdo();
+            $jcRepo = new \App\Repositories\JobCodeRepository($pdo);
+
+            $subject = ucfirst(str_replace('_', ' ', $action)) . ' - ' . $data['first_name'] . ' ' . $data['last_name'] . ' - ' . $data['effective_date'];
+            $body = $this->buildEmailBody($action, $data, $jcRepo);
+
+            $to = $emailConfig['helpdesk_email'];
+            $from = $emailConfig['from_email'];
+            $fromName = $emailConfig['from_name'];
+            $cc = $emailConfig['cc_email'] ?? null;
+
+            if (function_exists('mail')) {
+                try {
+                    $this->sendViaNativeMail($subject, $body, $to, $from, $cc);
+                } catch (\Throwable $e) {
+                    error_log('=== EMAIL ERROR: native mail() failed, falling back to PHPMailer: ' . $e->getMessage());
+                    if (class_exists('PHPMailer\PHPMailer\PHPMailer')) {
+                        $this->sendViaPhpMailer($subject, $body, $to, $from, $fromName, $cc, $emailConfig);
+                    } else {
+                        throw $e;
+                    }
+                }
+            } elseif (class_exists('PHPMailer\PHPMailer\PHPMailer')) {
+                $this->sendViaPhpMailer($subject, $body, $to, $from, $fromName, $cc, $emailConfig);
+            } else {
+                throw new \RuntimeException('No email transport available');
+            }
+        } catch (\Throwable $e) {
+            error_log('=== EMAIL ERROR: sendHrNotification failed: ' . $e->getMessage());
+        }
+    }
+
+    private function sendViaPhpMailer(string $subject, string $body, string $to, string $from, string $fromName, ?string $cc = null, array $emailConfig = []): void
+    {
+        try {
+            $mail = new PHPMailer(true);
+            $mail->isSMTP();
+            $mail->Host = $emailConfig['smtp_host'];
+            $mail->Port = (int)$emailConfig['smtp_port'];
+            $mail->SMTPAuth = (bool)$emailConfig['smtp_auth'];
+
+            if (!empty($emailConfig['smtp_secure'])) {
+                $mail->SMTPSecure = $emailConfig['smtp_secure'];
+            } else {
+                $mail->SMTPAutoTLS = false;
+            }
+
+            $mail->setFrom($from, $fromName);
+            $mail->addAddress($to);
+
+            if ($cc) {
+                $mail->addCC($cc);
+            }
+
+            $mail->isHTML(false);
+            $mail->Subject = $subject;
+            $mail->Body = $body;
+            $mail->MessageID = $this->generateMessageId();
+
+            $mail->send();
+        } catch (\Exception $e) {
+            error_log('=== EMAIL ERROR: PHPMailer send failed: ' . $e->getMessage());
+            throw $e;
+        }
+    }
+
+    private function sendViaNativeMail(string $subject, string $body, string $to, string $from, ?string $cc = null): void
+    {
+        try {
+            $headers = "From: " . $from . "\r\n";
+            if ($cc !== null && $cc !== '') {
+                $headers .= "Cc: " . $cc . "\r\n";
+            }
+            $headers .= "Message-ID: " . $this->generateMessageId() . "\r\n";
+            $headers .= "MIME-Version: 1.0\r\n";
+            $headers .= "Content-Type: text/plain; charset=UTF-8\r\n";
+
+            $additionalParameters = '-f ' . escapeshellarg($from);
+            $mailResult = mail($to, $subject, $body, $headers, $additionalParameters);
+
+            if (!$mailResult) {
+                throw new \RuntimeException('Native mail() function returned false');
+            }
+        } catch (\Throwable $e) {
+            error_log('=== EMAIL ERROR: native mail() failed: ' . $e->getMessage());
+            throw $e;
+        }
+    }
+
+
+
+    private function buildEmailBody(string $action, array $data, \App\Repositories\JobCodeRepository $jcRepo): string
+    {
+        $eol = "\r\n";
+        $body = "HR Action: " . ucfirst(str_replace('_', ' ', $action)) . $eol;
+        $body .= "First Name: " . $data['first_name'] . $eol;
+        $body .= "Last Name: " . $data['last_name'] . $eol;
+        $body .= "Badge Number: " . $data['badge_number'] . $eol;
+        if (!empty($data['prox_card_number'])) {
+            $body .= "Prox Card Number: " . $data['prox_card_number'] . $eol;
+        }
+        $body .= "Effective Date: " . $data['effective_date'] . $eol;
+        $body .= "Submitted By: " . $data['submitted_by'] . $eol;
+
+        if ($action === 'new_hire' || $action === 'rehire') {
+            $body .= $eol . "Access Requested:" . $eol;
+            $body .= $this->formatJobCodeSystems($jcRepo, $data['job_codes'] ?? [], $eol);
+        } elseif ($action === 'transfer') {
+            $body .= $eol . "Access Removed:" . $eol;
+            $body .= $this->formatJobCodeSystems($jcRepo, $data['old_job_codes'] ?? [], $eol);
+            $body .= $eol . "Access Requested:" . $eol;
+            $body .= $this->formatJobCodeSystems($jcRepo, $data['job_codes'] ?? [], $eol);
+        } elseif ($action === 'termination') {
+            $body .= $eol . "Access Removed:" . $eol;
+            $body .= $this->formatJobCodeSystems($jcRepo, $data['job_codes'] ?? [], $eol);
+        }
+
+        if (!empty($data['notes'])) {
+            $body .= $eol . "Notes: " . trim($data['notes']) . $eol;
+        }
+
+        return trim($body, "\r\n") . $eol;
+    }
+
+    private function formatJobCodeSystems(\App\Repositories\JobCodeRepository $jcRepo, array $jobCodeIds, string $eol): string
+    {
+        $body = '';
+        foreach ($jobCodeIds as $jobCodeId) {
+            $jc = $jcRepo->findById((int)$jobCodeId);
+            if (!$jc) {
+                continue;
+            }
+            $body .= "- " . $jc['job_code'] . " (" . ($jc['description'] ?: 'No description') . ")" . $eol;
+            $systems = $jcRepo->getSystemsForJobCode((int)$jobCodeId);
+            foreach ($systems as $system) {
+                $body .= "  System: " . $system['system_name'] . $eol;
+            }
+            $body .= $eol;
+        }
+        return $body;
+    }
+
+    private function generateMessageId(): string
+    {
+        $domain = 'kansascrossingcasino.com';
+        $uniquePart = bin2hex(random_bytes(8));
+        return '<KCC-WEB-' . time() . '-' . $uniquePart . '@' . $domain . '>';
     }
 }

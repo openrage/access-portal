@@ -43,7 +43,7 @@
 
         <div class="mt-3">
             <button type="submit" class="btn btn-transfer">Save Changes</button>
-            <a href="/admin/access-matrix" class="btn">Cancel</a>
+            <a href="/admin/access-matrix" class="btn btn-transfer">Cancel</a>
         </div>
     <?php else: ?>
         <div class="alert alert-info">
