@@ -36,6 +36,7 @@
                         <a href="/admin/access-matrix">Access Matrix</a>
                         <a href="/admin/systems">Manage Systems</a>
                         <a href="/admin/job-codes">Manage Job Codes</a>
+                        <a href="/admin/connectors">Connectors</a>
                     </div>
                 </div>
         </div>

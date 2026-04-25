@@ -68,6 +68,13 @@ $router->get("/admin/edit-system", [AdminController::class, 'editSystemForm']);
 $router->post("/admin/update-system", [AdminController::class, 'updateSystem']);
 $router->post("/admin/delete-system", [AdminController::class, 'deleteSystem']);
 
+// Connectors
+$router->get("/admin/connectors", [AdminController::class, 'connectors']);
+$router->get("/admin/connector-imports", [AdminController::class, 'connectorImports']);
+$router->get("/admin/edit-connector", [AdminController::class, 'editConnectorForm']);
+$router->post("/admin/save-connector-config", [AdminController::class, 'saveConnectorConfig']);
+$router->post("/admin/run-connector", [AdminController::class, 'runConnector']);
+
 // Job Codes
 $router->get("/admin/job-codes", [AdminController::class, 'jobCodes']);
 $router->get("/admin/new-job-code", [AdminController::class, 'newJobCodeForm']);

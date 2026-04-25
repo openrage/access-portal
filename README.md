@@ -68,6 +68,32 @@ The application has been successfully refactored into a clean, maintainable stru
 - **Data Access**: Repository pattern in `src/Repositories/`
 - **Database**: PostgreSQL via PDO
 - **Security**: CSRF protection, role checks, audit logging
+- **Connector Framework**: Self-contained connectors in `src/Connectors/`, discovered automatically and manageable from `/admin/connectors`
+
+## Connector Framework
+
+The connector framework is built for easy third-party integration. Each connector lives inside its own folder below `src/Connectors/` and includes:
+
+- `Connector` code implementing `App\Connectors\ConnectorInterface`
+- `config.php` with default values and admin schema
+- `README.md` with connector-specific documentation
+- `migrations/` for connector-specific SQL
+Connectors import raw discoveries into a staging table (`connector_imports`) so the master `people` table remains HR-managed and reconciliation-ready.
+### Adding a new connector
+
+1. Create a folder under `src/Connectors/YourConnector/`.
+2. Add `YourConnectorConnector.php` implementing `App\Connectors\ConnectorInterface`.
+3. Add `config.php` with `default` values and `schema` fields.
+4. Add connector migrations under `src/Connectors/YourConnector/migrations/`.
+5. Run `php bin/migrate.php` to apply the new connector SQL.
+6. Configure and run from `/admin/connectors`.
+
+### How the manager works
+
+- `ConnectorManager` scans `src/Connectors/*` for valid connector folders.
+- `ConnectorConfigRepository` persists connector settings.
+- `ConnectorRunRepository` stores history for manual or scheduled runs.
+- Connector execution is audit-logged and surfaced in the admin UI.
 
 ## HR Workflows
 

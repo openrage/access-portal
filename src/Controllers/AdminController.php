@@ -8,7 +8,10 @@ use App\Http\Response;
 use App\Repositories\JobCodeRepository;
 use App\Repositories\SystemRepository;
 use App\Repositories\AuditLogRepository;
+use App\Repositories\ConnectorConfigRepository;
+use App\Repositories\ConnectorRunRepository;
 use App\Security\Session;
+use App\Connectors\ConnectorManager;
 
 class AdminController extends BaseController
 {
@@ -308,6 +311,164 @@ class AdminController extends BaseController
 
         header("Location: /admin/systems");
         exit;
+    }
+
+    // ====================
+    // Connector Management
+    // ====================
+
+    public function connectors(): Response
+    {
+        $this->requireAdmin();
+
+        $pdo = $this->getPdo();
+        $manager = new ConnectorManager($pdo);
+
+        $connectors = $manager->getAllConnectorDefinitions();
+
+        return $this->render('admin/connectors', ['connectors' => $connectors]);
+    }
+
+    public function editConnectorForm(): Response
+    {
+        $this->requireAdmin();
+        $connectorKey = trim($_GET['connector'] ?? '');
+
+        if ($connectorKey === '') {
+            \App\Http\Flash::set('error', 'Connector not specified.');
+            header("Location: /admin/connectors");
+            exit;
+        }
+
+        $pdo = $this->getPdo();
+        $manager = new ConnectorManager($pdo);
+        $connector = $manager->getConnectorDefinition($connectorKey);
+
+        if (!$connector) {
+            \App\Http\Flash::set('error', 'Connector not found.');
+            header("Location: /admin/connectors");
+            exit;
+        }
+
+        return $this->render('admin/edit-connector', [
+            'connector' => $connector,
+            'schema' => $connector['schema'],
+            'config' => $connector['config'],
+            'errors' => [],
+        ]);
+    }
+
+    public function saveConnectorConfig(): Response
+    {
+        $this->requireAdmin();
+        $this->checkCsrfToken('/admin/connectors');
+
+        $connectorKey = trim($_POST['connector_key'] ?? '');
+        $pdo = $this->getPdo();
+        $manager = new ConnectorManager($pdo);
+        $connector = $manager->getConnectorDefinition($connectorKey);
+
+        if (!$connector) {
+            \App\Http\Flash::set('error', 'Connector not found.');
+            header("Location: /admin/connectors");
+            exit;
+        }
+
+        $errors = [];
+        $config = [];
+
+        foreach ($connector['schema'] as $field => $meta) {
+            $value = trim((string)($_POST[$field] ?? ''));
+
+            if ($meta['type'] === 'password' && $value === '' && isset($connector['config'][$field]) && $connector['config'][$field] !== '') {
+                $value = $connector['config'][$field];
+            }
+
+            if (!empty($meta['required']) && $value === '') {
+                $errors[$field][] = sprintf('%s is required.', $meta['label'] ?? ucfirst($field));
+            }
+
+            $config[$field] = $value;
+        }
+
+        $active = ($_POST['active'] ?? '0') === '1';
+
+        if (!empty($errors)) {
+            return $this->render('admin/edit-connector', [
+                'connector' => $connector,
+                'schema' => $connector['schema'],
+                'config' => array_merge($connector['config'], $config),
+                'errors' => $errors,
+            ]);
+        }
+
+        try {
+            $manager->saveConnectorConfig($connectorKey, $config, $active);
+            \App\Http\Flash::set('success', 'Connector configuration saved successfully.');
+        } catch (\Throwable $e) {
+            \App\Http\Flash::set('error', 'Failed to save connector configuration: ' . $e->getMessage());
+        }
+
+        header("Location: /admin/connectors");
+        exit;
+    }
+
+    public function runConnector(): Response
+    {
+        $this->requireAdmin();
+        $this->checkCsrfToken('/admin/connectors');
+
+        $connectorKey = trim($_POST['connector_key'] ?? '');
+        $pdo = $this->getPdo();
+        $manager = new ConnectorManager($pdo);
+        $connector = $manager->getConnectorDefinition($connectorKey);
+
+        if (!$connector) {
+            \App\Http\Flash::set('error', 'Connector not found.');
+            header("Location: /admin/connectors");
+            exit;
+        }
+
+        try {
+            $user = Session::user();
+            $username = $user['username'] ?? 'system';
+            $result = $manager->runConnector($connectorKey, [], $username);
+            $message = sprintf('Connector executed: %s', $result['status']);
+
+            if (($result['result']['success'] ?? false) === true) {
+                \App\Http\Flash::set('success', $message . ' ' . ($result['result']['message'] ?? ''));
+            } else {
+                \App\Http\Flash::set('error', $message . ' ' . ($result['result']['message'] ?? 'Connector returned failure.'));
+            }
+        } catch (\Throwable $e) {
+            \App\Http\Flash::set('error', 'Connector execution failed: ' . $e->getMessage());
+        }
+
+        header("Location: /admin/connectors");
+        exit;
+    }
+
+    public function connectorImports(): Response
+    {
+        $this->requireAdmin();
+
+        $connectorKey = trim($_GET['connector'] ?? '');
+        $pdo = $this->getPdo();
+        $manager = new ConnectorManager($pdo);
+        $definition = $manager->getConnectorDefinition($connectorKey);
+
+        if (!$definition) {
+            \App\Http\Flash::set('error', 'Connector not found.');
+            header("Location: /admin/connectors");
+            exit;
+        }
+
+        $imports = $manager->getConnectorImports($connectorKey, 200);
+
+        return $this->render('admin/connector-imports', [
+            'connector' => $definition,
+            'imports' => $imports,
+        ]);
     }
 
     // ====================
