@@ -21,6 +21,16 @@ final class SystemRepository
         return $stmt->fetchAll();
     }
 
+    public function listAll(): array
+    {
+        $stmt = $this->pdo->query(
+            "SELECT system_id, system_name, description, active, created_at
+             FROM systems
+             ORDER BY system_name"
+        );
+        return $stmt->fetchAll();
+    }
+
     public function listAllWithLinkCount(): array
     {
         $stmt = $this->pdo->query(

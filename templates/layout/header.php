@@ -34,6 +34,8 @@
                     </button>
                     <div class="dropdown-menu">
                         <a href="/admin/access-matrix">Access Matrix</a>
+                        <a href="/admin/reconciliation">Reconciliation</a>
+                        <a href="/admin/connector-mappings">Connector Mappings</a>
                         <a href="/admin/systems">Manage Systems</a>
                         <a href="/admin/job-codes">Manage Job Codes</a>
                         <a href="/admin/connectors">Connectors</a>

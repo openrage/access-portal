@@ -10,6 +10,8 @@ use App\Repositories\SystemRepository;
 use App\Repositories\AuditLogRepository;
 use App\Repositories\ConnectorConfigRepository;
 use App\Repositories\ConnectorRunRepository;
+use App\Repositories\ReconciliationResultRepository;
+use App\Services\ReconciliationService;
 use App\Security\Session;
 use App\Connectors\ConnectorManager;
 
@@ -437,6 +439,24 @@ class AdminController extends BaseController
 
             if (($result['result']['success'] ?? false) === true) {
                 \App\Http\Flash::set('success', $message . ' ' . ($result['result']['message'] ?? ''));
+
+                // Run reconciliation after successful import
+                try {
+                    $service = new ReconciliationService(
+                        $pdo,
+                        new \App\Repositories\ConnectorImportRepository($pdo),
+                        new \App\Repositories\PersonRepository($pdo),
+                        new \App\Repositories\JobCodeRepository($pdo),
+                        new ReconciliationResultRepository($pdo),
+                        new \App\Repositories\ConnectorGroupSystemRepository($pdo),
+                        new AuditLogRepository($pdo),
+                        new \App\Repositories\PersonJobCodeRepository($pdo)
+                    );
+                    $stats = $service->reconcile($connectorKey);
+                    \App\Http\Flash::set('success', 'Reconciliation completed automatically. Processed: ' . $stats['total_processed']);
+                } catch (\Exception $e) {
+                    \App\Http\Flash::set('error', 'Connector succeeded but reconciliation failed: ' . $e->getMessage());
+                }
             } else {
                 \App\Http\Flash::set('error', $message . ' ' . ($result['result']['message'] ?? 'Connector returned failure.'));
             }
@@ -672,6 +692,157 @@ class AdminController extends BaseController
         }
 
         header("Location: /admin/job-codes");
+        exit;
+    }
+
+    public function reconciliation(): Response
+    {
+        $this->requireAdmin();
+
+        $pdo = $this->getPdo();
+        $resultRepo = new ReconciliationResultRepository($pdo);
+
+        $filters = [];
+        if (isset($_GET['confidence_min']) && $_GET['confidence_min'] !== '') {
+            $filters['confidence_min'] = (int)$_GET['confidence_min'];
+        }
+        if (isset($_GET['issues']) && $_GET['issues'] !== '') {
+            $filters['issues'] = $_GET['issues'];
+        }
+        if (isset($_GET['source_system']) && $_GET['source_system'] !== '') {
+            $filters['source_system'] = $_GET['source_system'];
+        }
+        if (isset($_GET['search']) && $_GET['search'] !== '') {
+            $filters['search'] = $_GET['search'];
+        }
+
+        $results = $resultRepo->getResults($filters);
+
+        return $this->render('admin/reconciliation', [
+            'results' => $results,
+            'filters' => $filters,
+        ]);
+    }
+
+    public function runReconciliation(): Response
+    {
+        $this->requireAdmin();
+
+        $pdo = $this->getPdo();
+        $service = new ReconciliationService(
+            $pdo,
+            new \App\Repositories\ConnectorImportRepository($pdo),
+            new \App\Repositories\PersonRepository($pdo),
+            new \App\Repositories\JobCodeRepository($pdo),
+            new ReconciliationResultRepository($pdo),
+            new \App\Repositories\ConnectorGroupSystemRepository($pdo),
+            new AuditLogRepository($pdo),
+            new \App\Repositories\PersonJobCodeRepository($pdo)
+        );
+
+        try {
+            $stats = $service->reconcile($_POST['source_system'] ?? null);
+            \App\Http\Flash::set('success', 'Reconciliation completed. Processed: ' . $stats['total_processed'] . ', Matched: ' . $stats['matched'] . ', Ghosts: ' . $stats['ghost_accounts']);
+        } catch (\Exception $e) {
+            \App\Http\Flash::set('error', 'Reconciliation failed: ' . $e->getMessage());
+        }
+
+        header("Location: /admin/reconciliation");
+        exit;
+    }
+
+    public function connectorMappings(): Response
+    {
+        $this->requireAdmin();
+
+        $pdo = $this->getPdo();
+        $mappingRepo = new \App\Repositories\ConnectorGroupSystemRepository($pdo);
+        $systemRepo = new SystemRepository($pdo);
+
+        $mappings = $mappingRepo->getAllMappings();
+        $systems = $systemRepo->listAll();
+
+        return $this->render('admin/connector-mappings', [
+            'mappings' => $mappings,
+            'systems' => $systems,
+        ]);
+    }
+
+    public function addConnectorMapping(): Response
+    {
+        $this->requireAdmin();
+
+        $connectorKey = trim($_POST['connector_key'] ?? '');
+        $groupName = trim($_POST['group_name'] ?? '');
+        $systemId = (int)($_POST['system_id'] ?? 0);
+
+        if (empty($connectorKey) || empty($groupName) || $systemId <= 0) {
+            \App\Http\Flash::set('error', 'Connector, Group Name, and System are required.');
+            header("Location: /admin/connector-mappings");
+            exit;
+        }
+
+        $pdo = $this->getPdo();
+        $mappingRepo = new \App\Repositories\ConnectorGroupSystemRepository($pdo);
+        $auditRepo = new AuditLogRepository($pdo);
+
+        try {
+            $mappingRepo->addConnectorGroupSystemMapping($connectorKey, $groupName, $systemId);
+
+            $user = Session::user();
+            $auditRepo->logAction(
+                $user['username'] ?? 'system',
+                'connector_mapping_added',
+                null,
+                ['connector_key' => $connectorKey, 'group_name' => $groupName, 'system_id' => $systemId],
+                $_SERVER['REMOTE_ADDR'] ?? 'unknown'
+            );
+
+            \App\Http\Flash::set('success', 'Mapping added successfully.');
+        } catch (\Exception $e) {
+            \App\Http\Flash::set('error', 'Failed to add mapping: ' . $e->getMessage());
+        }
+
+        header("Location: /admin/connector-mappings");
+        exit;
+    }
+
+    public function removeConnectorMapping(): Response
+    {
+        $this->requireAdmin();
+
+        $connectorKey = trim($_POST['connector_key'] ?? '');
+        $groupName = trim($_POST['group_name'] ?? '');
+        $systemId = (int)($_POST['system_id'] ?? 0);
+
+        if (empty($connectorKey) || empty($groupName) || $systemId <= 0) {
+            \App\Http\Flash::set('error', 'Invalid mapping.');
+            header("Location: /admin/connector-mappings");
+            exit;
+        }
+
+        $pdo = $this->getPdo();
+        $mappingRepo = new \App\Repositories\ConnectorGroupSystemRepository($pdo);
+        $auditRepo = new AuditLogRepository($pdo);
+
+        try {
+            $mappingRepo->removeConnectorGroupSystemMapping($connectorKey, $groupName, $systemId);
+
+            $user = Session::user();
+            $auditRepo->logAction(
+                $user['username'] ?? 'system',
+                'connector_mapping_removed',
+                null,
+                ['connector_key' => $connectorKey, 'group_name' => $groupName, 'system_id' => $systemId],
+                $_SERVER['REMOTE_ADDR'] ?? 'unknown'
+            );
+
+            \App\Http\Flash::set('success', 'Mapping removed successfully.');
+        } catch (\Exception $e) {
+            \App\Http\Flash::set('error', 'Failed to remove mapping: ' . $e->getMessage());
+        }
+
+        header("Location: /admin/connector-mappings");
         exit;
     }
 }

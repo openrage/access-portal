@@ -336,4 +336,51 @@ final class PersonRepository
     $stmt->execute();
     return (int)$stmt->fetchColumn();
   }
+
+  public function findById(int $personId): ?array
+  {
+    $stmt = $this->pdo->prepare(
+      "SELECT person_id, badge_number, first_name, last_name, prox_card_number, status
+       FROM people WHERE person_id = :id"
+    );
+    $stmt->execute([':id' => $personId]);
+    return $stmt->fetch() ?: null;
+  }
+
+  public function findByNameSimilarity(string $fullName): array
+  {
+    // Simple search for similar names
+    $stmt = $this->pdo->prepare(
+      "SELECT person_id, first_name, last_name, badge_number
+       FROM people
+       WHERE status = 'active'
+       AND (first_name || ' ' || last_name) ILIKE :name
+       LIMIT 10"
+    );
+    $stmt->execute([':name' => '%' . $fullName . '%']);
+    return $stmt->fetchAll();
+  }
+
+  public function getActiveJobCodes(int $personId): array
+  {
+    $stmt = $this->pdo->prepare(
+      "SELECT jc.job_code_id, jc.job_code, jc.description
+       FROM person_job_codes pj
+       JOIN job_codes jc ON pj.job_code_id = jc.job_code_id
+       WHERE pj.person_id = :pid AND pj.end_date IS NULL AND jc.active = true"
+    );
+    $stmt->execute([':pid' => $personId]);
+    return $stmt->fetchAll();
+  }
+
+  public function listAll(): array
+  {
+    $stmt = $this->pdo->prepare(
+      "SELECT person_id, badge_number, first_name, last_name, prox_card_number, status
+       FROM people
+       ORDER BY last_name, first_name"
+    );
+    $stmt->execute();
+    return $stmt->fetchAll();
+  }
 }

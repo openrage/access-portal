@@ -52,4 +52,29 @@ final class ConnectorImportRepository
 
         return $rows;
     }
+
+    public function getImportsForReconciliation(?string $sourceSystem = null): array
+    {
+        $where = '';
+        $params = [];
+        if ($sourceSystem) {
+            $where = 'WHERE source_system = :source';
+            $params[':source'] = $sourceSystem;
+        }
+
+        $stmt = $this->pdo->prepare(
+            "SELECT import_id, source_system, external_id, badge_number, full_name, raw_data
+             FROM connector_imports
+             {$where}
+             ORDER BY imported_at DESC"
+        );
+        $stmt->execute($params);
+
+        $rows = $stmt->fetchAll(PDO::FETCH_ASSOC);
+        foreach ($rows as &$row) {
+            $row['raw_data'] = json_decode((string)$row['raw_data'], true) ?: [];
+        }
+
+        return $rows;
+    }
 }

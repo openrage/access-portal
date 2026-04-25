@@ -6,6 +6,7 @@ namespace App\Connectors\ActiveDirectory;
 
 use App\Connectors\ConnectorInterface;
 use App\Repositories\ConnectorImportRepository;
+use App\Repositories\ConnectorGroupSystemRepository;
 use PDO;
 
 class ActiveDirectoryConnector implements ConnectorInterface
@@ -13,12 +14,14 @@ class ActiveDirectoryConnector implements ConnectorInterface
     private PDO $pdo;
     private array $config;
     private ConnectorImportRepository $importRepo;
+    private ConnectorGroupSystemRepository $mappingRepo;
 
     public function __construct(PDO $pdo, array $config = [])
     {
         $this->pdo = $pdo;
         $this->config = array_merge(self::getDefaultConfig(), $config);
         $this->importRepo = new ConnectorImportRepository($pdo);
+        $this->mappingRepo = new ConnectorGroupSystemRepository($pdo);
     }
 
     public static function getKey(): string
@@ -98,6 +101,22 @@ class ActiveDirectoryConnector implements ConnectorInterface
                 $email = $user['mail'] ?? '';
                 $proxCard = $user['physicaldeliveryofficename'] ?? null; // Or other prox card field
 
+                // Extract groups from memberOf
+                $groups = [];
+                if (isset($user['memberof'])) {
+                    $memberOf = is_array($user['memberof']) ? $user['memberof'] : [$user['memberof']];
+                    foreach ($memberOf as $groupDn) {
+                        // Extract CN from DN
+                        if (preg_match('/^CN=([^,]+)/', $groupDn, $matches)) {
+                            $groups[] = $matches[1];
+                        }
+                    }
+                }
+
+                // Map groups to systems
+                $systems = $this->mappingRepo->getSystemIdsForGroups(self::getKey(), $groups);
+                $systemNames = $this->getSystemNames($systems);
+
                 // Prepare raw data for storage
                 $rawData = [
                     'dn' => $user['dn'],
@@ -107,6 +126,8 @@ class ActiveDirectoryConnector implements ConnectorInterface
                     'mail' => $email,
                     'employeeid' => $badgeNumber,
                     'physicaldeliveryofficename' => $proxCard,
+                    'groups' => $groups, // Store group names for reference
+                    'systems' => $systemNames, // Store mapped system names
                     'ldap_attributes' => $user, // Store all LDAP attributes
                 ];
 
@@ -135,7 +156,6 @@ class ActiveDirectoryConnector implements ConnectorInterface
                 'ldap_users_found' => $totalFound,
                 'message' => sprintf('%d users imported from LDAP into connector staging.', $imported),
             ];
-
         } catch (\Throwable $e) {
             error_log("AD CONNECTOR DEBUG: LDAP query failed: " . $e->getMessage());
             return [
@@ -306,7 +326,7 @@ class ActiveDirectoryConnector implements ConnectorInterface
         error_log("AD CONNECTOR DEBUG: Generating mock LDAP user data for testing");
 
         // Generate some mock users for testing
-        $mockUsers = [
+        /*$mockUsers = [
             [
                 'dn' => 'CN=John Doe,OU=KCC - Accounts,DC=ad,DC=kansascrossingcasino,DC=com',
                 'samaccountname' => 'jdoe',
@@ -334,7 +354,7 @@ class ActiveDirectoryConnector implements ConnectorInterface
                 'employeeid' => '11111',
                 'physicaldeliveryofficename' => 'GHI789',
             ],
-        ];
+        ];*/
 
         $imported = 0;
 
@@ -388,5 +408,17 @@ class ActiveDirectoryConnector implements ConnectorInterface
             'ldap_users_found' => $imported,
             'message' => sprintf('%d mock users imported in test mode.', $imported),
         ];
+    }
+
+    private function getSystemNames(array $systemIds): array
+    {
+        if (empty($systemIds)) {
+            return [];
+        }
+
+        $placeholders = str_repeat('?,', count($systemIds) - 1) . '?';
+        $stmt = $this->pdo->prepare("SELECT system_name FROM systems WHERE system_id IN ($placeholders)");
+        $stmt->execute($systemIds);
+        return array_column($stmt->fetchAll(PDO::FETCH_ASSOC), 'system_name');
     }
 }

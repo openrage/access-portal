@@ -83,6 +83,15 @@ $router->get("/admin/edit-job-code", [AdminController::class, 'editJobCodeForm']
 $router->post("/admin/update-job-code", [AdminController::class, 'updateJobCode']);
 $router->post("/admin/delete-job-code", [AdminController::class, 'deleteJobCode']);
 
+// Reconciliation
+$router->get("/admin/reconciliation", [AdminController::class, 'reconciliation']);
+$router->post("/admin/run-reconciliation", [AdminController::class, 'runReconciliation']);
+
+// Connector Mappings
+$router->get("/admin/connector-mappings", [AdminController::class, 'connectorMappings']);
+$router->post("/admin/add-connector-mapping", [AdminController::class, 'addConnectorMapping']);
+$router->post("/admin/remove-connector-mapping", [AdminController::class, 'removeConnectorMapping']);
+
 // ========================
 // People Routes
 // ========================
