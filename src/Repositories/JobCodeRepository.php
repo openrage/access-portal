@@ -77,6 +77,7 @@ final class JobCodeRepository
         $stmt->execute([':job_code_id' => $jobCodeId]);
     }
 
+    /* ----- depricated
     public function getSystemsForJobCode(int $jobCodeId): array
     {
         $stmt = $this->pdo->prepare(
@@ -88,6 +89,19 @@ final class JobCodeRepository
         );
         $stmt->execute([':job_code_id' => $jobCodeId]);
         return $stmt->fetchAll();
+    } */
+
+    public function getExpectedSystemsForJobCode(int $jobCodeId): array
+    {
+        $stmt = $this->pdo->prepare(
+            "SELECT s.system_id, s.system_name 
+             FROM job_code_system jcs 
+             JOIN systems s ON s.system_id = jcs.system_id 
+             WHERE jcs.job_code_id = ? 
+             ORDER BY s.system_name"
+        );
+        $stmt->execute([$jobCodeId]);
+        return $stmt->fetchAll(PDO::FETCH_ASSOC);
     }
 
     public function getAllJobCodeSystemMappings(): array
@@ -106,9 +120,12 @@ final class JobCodeRepository
 
     public function setSystemsForJobCode(int $jobCodeId, array $systemIds): void
     {
+        error_log("setSystemsForJobCode called for job {$jobCodeId} with " . count($systemIds) . " systems: " . implode(',', $systemIds));
+
         // Remove existing mappings
         $stmt = $this->pdo->prepare("DELETE FROM job_code_system WHERE job_code_id = :job_code_id");
         $stmt->execute([':job_code_id' => $jobCodeId]);
+        error_log("Deleted old mappings for job {$jobCodeId}");
 
         // Add new mappings
         if (!empty($systemIds)) {
@@ -116,12 +133,14 @@ final class JobCodeRepository
             $params = [':job_code_id' => $jobCodeId];
             foreach ($systemIds as $i => $systemId) {
                 $placeholders[] = "(:job_code_id, :system_id_$i)";
-                $params[":system_id_$i"] = $systemId;
+                $params[":system_id_$i"] = (int)$systemId;
             }
-            $stmt = $this->pdo->prepare(
-                "INSERT INTO job_code_system (job_code_id, system_id) VALUES " . implode(', ', $placeholders)
-            );
+            $sql = "INSERT INTO job_code_system (job_code_id, system_id) VALUES " . implode(', ', $placeholders);
+            error_log("Executing: " . $sql);
+
+            $stmt = $this->pdo->prepare($sql);
             $stmt->execute($params);
+            error_log("Inserted new mappings for job {$jobCodeId}");
         }
     }
 }

@@ -14,14 +14,14 @@ class ActiveDirectoryConnector implements ConnectorInterface
     private PDO $pdo;
     private array $config;
     private ConnectorImportRepository $importRepo;
-    private ConnectorGroupSystemRepository $mappingRepo;
 
     public function __construct(PDO $pdo, array $config = [])
     {
         $this->pdo = $pdo;
         $this->config = array_merge(self::getDefaultConfig(), $config);
         $this->importRepo = new ConnectorImportRepository($pdo);
-        $this->mappingRepo = new ConnectorGroupSystemRepository($pdo);
+
+        // Removed mappingRepo - we now use $this->config['systems']
     }
 
     public static function getKey(): string
@@ -92,32 +92,22 @@ class ActiveDirectoryConnector implements ConnectorInterface
             foreach ($ldapUsers as $index => $user) {
                 error_log("AD CONNECTOR DEBUG: Processing user {$index}: dn={$user['dn']}");
 
-                // Map LDAP attributes to our schema
+                // Map LDAP attributes
                 $externalId = $user['samaccountname'] ?? $user['dn'];
                 $badgeNumber = $user['employeeid'] ?? $user['employeenumber'] ?? null;
                 $firstName = $user['givenname'] ?? '';
                 $lastName = $user['sn'] ?? '';
                 $fullName = trim($firstName . ' ' . $lastName);
                 $email = $user['mail'] ?? '';
-                $proxCard = $user['physicaldeliveryofficename'] ?? null; // Or other prox card field
+                $proxCard = $user['physicaldeliveryofficename'] ?? null;
 
-                // Extract groups from memberOf
-                $groups = [];
-                if (isset($user['memberof'])) {
-                    $memberOf = is_array($user['memberof']) ? $user['memberof'] : [$user['memberof']];
-                    foreach ($memberOf as $groupDn) {
-                        // Extract CN from DN
-                        if (preg_match('/^CN=([^,]+)/', $groupDn, $matches)) {
-                            $groups[] = $matches[1];
-                        }
-                    }
-                }
+                // === SINGLE SYSTEM FROM CONNECTOR CONFIG ===
+                $systemName = trim((string)($this->config['system'] ?? ''));
+                $systemNames = $systemName ? [$systemName] : [];
 
-                // Map groups to systems
-                $systems = $this->mappingRepo->getSystemIdsForGroups(self::getKey(), $groups);
-                $systemNames = $this->getSystemNames($systems);
+                error_log("AD CONNECTOR DEBUG: Using system from config: " . json_encode($systemNames));
 
-                // Prepare raw data for storage
+                // Prepare raw data for reconciliation
                 $rawData = [
                     'dn' => $user['dn'],
                     'samaccountname' => $user['samaccountname'] ?? '',
@@ -126,12 +116,10 @@ class ActiveDirectoryConnector implements ConnectorInterface
                     'mail' => $email,
                     'employeeid' => $badgeNumber,
                     'physicaldeliveryofficename' => $proxCard,
-                    'groups' => $groups, // Store group names for reference
-                    'systems' => $systemNames, // Store mapped system names
-                    'ldap_attributes' => $user, // Store all LDAP attributes
+                    'groups' => [],                    // legacy, no longer needed
+                    'systems' => $systemNames,         // ← This should now contain "AD"
+                    'ldap_attributes' => $user,
                 ];
-
-                error_log("AD CONNECTOR DEBUG: Mapped data: external_id={$externalId}, badge_number=" . ($badgeNumber ?? 'NULL') . ", full_name='{$fullName}', email='{$email}'");
 
                 try {
                     $this->importRepo->upsertImportRecord(
@@ -141,7 +129,6 @@ class ActiveDirectoryConnector implements ConnectorInterface
                         $badgeNumber,
                         $fullName !== '' ? $fullName : null
                     );
-                    error_log("AD CONNECTOR DEBUG: Successfully upserted user {$externalId} into connector_imports");
                     $imported++;
                 } catch (\Throwable $e) {
                     error_log("AD CONNECTOR DEBUG: ERROR upserting user {$externalId}: " . $e->getMessage());
@@ -362,28 +349,32 @@ class ActiveDirectoryConnector implements ConnectorInterface
             error_log("AD CONNECTOR DEBUG: Processing mock user {$index}: dn={$user['dn']}");
 
             // Map LDAP attributes to our schema
-            $externalId = $user['samaccountname'];
-            $badgeNumber = $user['employeeid'];
-            $firstName = $user['givenname'];
-            $lastName = $user['sn'];
+            // Map basic fields
+            $externalId = $user['samaccountname'] ?? $user['dn'];
+            $badgeNumber = $user['employeeid'] ?? $user['employeenumber'] ?? null;
+            $firstName = $user['givenname'] ?? '';
+            $lastName = $user['sn'] ?? '';
             $fullName = trim($firstName . ' ' . $lastName);
-            $email = $user['mail'];
-            $proxCard = $user['physicaldeliveryofficename'];
+            $email = $user['mail'] ?? '';
+            $proxCard = $user['physicaldeliveryofficename'] ?? null;
 
-            // Prepare raw data for storage
+            // === SINGLE SYSTEM FROM CONNECTOR CONFIG ===
+            $systemName = trim((string)($this->config['system'] ?? ''));
+            $systemNames = $systemName ? [$systemName] : [];
+
+            // Prepare raw data
             $rawData = [
                 'dn' => $user['dn'],
-                'samaccountname' => $user['samaccountname'],
+                'samaccountname' => $user['samaccountname'] ?? '',
                 'givenname' => $firstName,
                 'sn' => $lastName,
                 'mail' => $email,
                 'employeeid' => $badgeNumber,
                 'physicaldeliveryofficename' => $proxCard,
+                'groups' => [],
+                'systems' => $systemNames,          // ← Should now be ["AD"]
                 'ldap_attributes' => $user,
-                'test_mode' => true,
             ];
-
-            error_log("AD CONNECTOR DEBUG: Mapped mock data: external_id={$externalId}, badge_number={$badgeNumber}, full_name='{$fullName}', email='{$email}'");
 
             try {
                 $this->importRepo->upsertImportRecord(
@@ -391,12 +382,11 @@ class ActiveDirectoryConnector implements ConnectorInterface
                     $externalId,
                     $rawData,
                     $badgeNumber,
-                    $fullName
+                    $fullName !== '' ? $fullName : null
                 );
-                error_log("AD CONNECTOR DEBUG: Successfully upserted mock user {$externalId} into connector_imports");
                 $imported++;
             } catch (\Throwable $e) {
-                error_log("AD CONNECTOR DEBUG: ERROR upserting mock user {$externalId}: " . $e->getMessage());
+                error_log("AD CONNECTOR ERROR upserting {$externalId}: " . $e->getMessage());
             }
         }
 

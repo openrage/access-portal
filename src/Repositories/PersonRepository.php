@@ -349,16 +349,46 @@ final class PersonRepository
 
   public function findByNameSimilarity(string $fullName): array
   {
-    // Simple search for similar names
-    $stmt = $this->pdo->prepare(
-      "SELECT person_id, first_name, last_name, badge_number
-       FROM people
-       WHERE status = 'active'
-       AND (first_name || ' ' || last_name) ILIKE :name
-       LIMIT 10"
-    );
-    $stmt->execute([':name' => '%' . $fullName . '%']);
-    return $stmt->fetchAll();
+    $search = trim($fullName);
+    if (empty($search)) {
+      return [];
+    }
+
+    // Split search terms
+    $terms = array_filter(explode(' ', strtolower($search)));
+
+    $conditions = [];
+    $params = [':status' => 'active'];
+
+    foreach ($terms as $i => $term) {
+      $param = ":term{$i}";
+      $conditions[] = "(LOWER(first_name) LIKE {$param} OR LOWER(last_name) LIKE {$param})";
+      $params[$param] = "%{$term}%";
+    }
+
+    // Extra broad search for first initial + last name (tfredrickson)
+    if (count($terms) >= 1) {
+      $lastTerm = end($terms);
+      $conditions[] = "LOWER(last_name) LIKE :last_term";
+      $params[':last_term'] = "%{$lastTerm}%";
+    }
+
+    $sql = "
+            SELECT person_id, first_name, last_name, badge_number
+            FROM people 
+            WHERE status = :status
+              AND (" . implode(' OR ', $conditions) . ")
+            LIMIT 20
+        ";
+
+    $stmt = $this->pdo->prepare($sql);
+    $stmt->execute($params);
+
+    $results = $stmt->fetchAll();
+
+    error_log("findByNameSimilarity('{$search}') returned " . count($results) . " candidates");
+
+    return $results;
   }
 
   public function getActiveJobCodes(int $personId): array

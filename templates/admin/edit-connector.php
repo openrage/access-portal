@@ -27,7 +27,7 @@
 
     <?php foreach ($schema as $field => $meta): ?>
         <?php
-        $value = $config[$field] ?? '';
+        $value = $config[$field] ?? ($meta['type'] === 'multiselect' ? [] : '');
         $errorMessages = $errors[$field] ?? [];
         $fieldId = 'field_' . $field;
         ?>
@@ -36,8 +36,24 @@
                 <?php if (!empty($meta['required'])): ?>*<?php endif; ?>
             </label>
 
-            <?php if ($meta['type'] === 'textarea'): ?>
+            <?php if ($meta['type'] === 'multiselect'): ?>
+                <?php
+                $availableSystems = $systems ?? []; // Passed from controller
+                $selected = is_array($value) ? $value : [];
+                ?>
+                <select id="<?= htmlspecialchars($fieldId) ?>" name="<?= htmlspecialchars($field) ?>[]" multiple size="6" style="width: 100%; min-height: 180px;">
+                    <?php foreach ($availableSystems as $sys): ?>
+                        <option value="<?= htmlspecialchars($sys['system_name']) ?>"
+                            <?= in_array($sys['system_name'], $selected) ? 'selected' : '' ?>>
+                            <?= htmlspecialchars($sys['system_name']) ?>
+                        </option>
+                    <?php endforeach; ?>
+                </select>
+                <small class="help-text">Hold Ctrl (or Cmd) to select multiple systems.</small>
+
+            <?php elseif ($meta['type'] === 'textarea'): ?>
                 <textarea id="<?= htmlspecialchars($fieldId) ?>" name="<?= htmlspecialchars($field) ?>"><?= htmlspecialchars($value) ?></textarea>
+
             <?php elseif ($meta['type'] === 'select' && !empty($meta['options'])): ?>
                 <select id="<?= htmlspecialchars($fieldId) ?>" name="<?= htmlspecialchars($field) ?>">
                     <?php foreach ($meta['options'] as $optionValue => $optionLabel): ?>
@@ -46,6 +62,7 @@
                         </option>
                     <?php endforeach; ?>
                 </select>
+
             <?php else: ?>
                 <input
                     id="<?= htmlspecialchars($fieldId) ?>"

@@ -12,31 +12,29 @@ return [
         'bind_password' => '',
         'default_status' => 'active',
         'test_mode' => false,
+        'system' => '',                    // ← Single system this connector represents
     ],
     'schema' => [
         'ldap_host' => [
             'label' => 'LDAP Host',
             'type' => 'text',
             'required' => true,
-            'help' => 'Example: ldap://ad.example.com or ldaps://ad.example.com',
+            'help' => 'Example: ldap://ad.example.com',
         ],
         'base_dn' => [
             'label' => 'Base Distinguished Name (DN)',
             'type' => 'text',
             'required' => true,
-            'help' => 'Example: OU=Users,DC=example,DC=com',
         ],
         'bind_dn' => [
             'label' => 'Bind DN',
             'type' => 'text',
             'required' => true,
-            'help' => 'Service account bind DN. For Active Directory, use full DN like: CN=username,OU=Users,DC=domain,DC=com or DOMAIN\\username format.',
         ],
         'bind_password' => [
             'label' => 'Bind Password',
             'type' => 'password',
             'required' => false,
-            'help' => 'Leave blank to keep the saved password when editing.',
         ],
         'default_status' => [
             'label' => 'Imported Person Status',
@@ -46,13 +44,18 @@ return [
                 'active' => 'Active',
                 'terminated' => 'Terminated',
             ],
-            'help' => 'Status assigned to imported Active Directory users.',
         ],
         'test_mode' => [
             'label' => 'Test Mode',
             'type' => 'checkbox',
             'required' => false,
-            'help' => 'Enable test mode to use mock data instead of connecting to LDAP. Useful for development and testing.',
+        ],
+        'system' => [                                      // ← New single system field
+            'label' => 'System This Connector Represents',
+            'type' => 'select',
+            'required' => true,
+            'help' => 'Choose which system this connector audits (e.g. AD)',
+            'options' => [] // populated dynamically
         ],
     ],
 ];

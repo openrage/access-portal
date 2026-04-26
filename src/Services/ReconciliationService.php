@@ -10,6 +10,7 @@ use App\Repositories\PersonRepository;
 use App\Repositories\JobCodeRepository;
 use App\Repositories\ReconciliationResultRepository;
 use App\Repositories\AuditLogRepository;
+use App\Repositories\PersonJobCodeRepository;
 
 final class ReconciliationService
 {
@@ -20,7 +21,8 @@ final class ReconciliationService
         private JobCodeRepository $jobCodeRepo,
         private ReconciliationResultRepository $resultRepo,
         private AuditLogRepository $auditLog,
-        private \App\Repositories\PersonJobCodeRepository $personJobCodeRepo,    ) {}
+        private PersonJobCodeRepository $personJobCodeRepo,
+    ) {}
 
     public function reconcileConnector(string $connectorKey): array
     {
@@ -43,7 +45,7 @@ final class ReconciliationService
         // Create a map of person_id to import for quick lookup
         $personImports = [];
         foreach ($imports as $import) {
-            $match = $this->findBestPersonMatch($import, $import['raw_data']);
+            $match = $this->findBestPersonMatch($import, $import['raw_data'] ?? []);
             if ($match['person_id']) {
                 $personImports[$match['person_id']] = $import;
             }
@@ -71,11 +73,9 @@ final class ReconciliationService
             if (in_array('extra_access', $result['issues'])) {
                 $stats['over_privileged']++;
             }
-
             if (in_array('missing_access', $result['issues'])) {
                 $stats['missing_access']++;
             }
-
             if (in_array('correct', $result['issues'])) {
                 $stats['correct']++;
             }
@@ -85,8 +85,7 @@ final class ReconciliationService
         $matchedImportIds = array_column(array_values($personImports), 'import_id');
         foreach ($imports as $import) {
             if (!in_array($import['import_id'], $matchedImportIds)) {
-                $result = $this->reconcileGhostImport($import);
-                // Note: ghosts are not counted in total_processed since that's for people
+                $this->reconcileGhostImport($import);
             }
         }
 
@@ -96,13 +95,8 @@ final class ReconciliationService
     }
 
     /**
-     * Reconcile a single person using the Access Control Matrix as the source of truth.
-     * 
-     * Logic:
-     * 1. Get person's Job Code(s) from HR records
-     * 2. Lookup expected systems from Access Control Matrix (job_code_system table)
-     * 3. Compare against actual systems from imported connector data (via group mappings)
-     * 4. Flag issues: missing_access, extra_access, or correct
+     * Reconcile a single person using the Access Control Matrix as the single source of truth.
+     * Same Job Code(s) will always produce identical expected systems.
      */
     private function reconcilePerson(array $person, ?array $import, string $sourceSystem): array
     {
@@ -110,38 +104,41 @@ final class ReconciliationService
         $issues = [];
         $details = [];
 
-        // Step 1: Get person's active Job Codes
+        // Step 1: Get person's active Job Codes (normalized)
         $jobCodeIds = $this->personJobCodeRepo->listActiveJobCodeIds($personId);
+        $jobCodeNames = [];
+
+        foreach ($jobCodeIds as $jcId) {
+            $jc = $this->jobCodeRepo->findById($jcId);
+            if ($jc && !empty($jc['job_code'])) {
+                $normalized = strtoupper(trim($jc['job_code']));
+                $jobCodeNames[] = $normalized;
+            }
+        }
+
+        $details['job_codes'] = $jobCodeNames;
+
         if (empty($jobCodeIds)) {
             $issues[] = 'no_job_code';
-            $details['job_codes'] = [];
             $details['expected_systems'] = [];
         } else {
-            $jobCodeNames = [];
-            foreach ($jobCodeIds as $jcId) {
-                $jc = $this->jobCodeRepo->findById($jcId);
-                $jobCodeNames[] = $jc['job_code'] ?? 'unknown';
-            }
-            $details['job_codes'] = $jobCodeNames;
-
-            // Step 2: Lookup expected systems from Access Control Matrix
+            // Step 2: Get expected systems from Matrix (centralized)
             $expectedSystemIds = $this->getAllowedSystemsForPerson($personId);
             $expectedSystems = $this->getSystemNames($expectedSystemIds);
             $details['expected_systems'] = $expectedSystems;
 
             if (!$import) {
-                // No import data found for this person
                 $issues[] = 'no_import';
                 $details['actual_systems'] = [];
                 $details['imported_groups'] = [];
             } else {
-                // Step 3: Get actual systems from imported connector data
-                $rawData = $import['raw_data'];
+                // Step 3: Actual access from connector
+                $rawData = $import['raw_data'] ?? [];
                 $actualSystems = $rawData['systems'] ?? [];
                 $details['actual_systems'] = $actualSystems;
                 $details['imported_groups'] = $rawData['groups'] ?? [];
 
-                // Step 4: Compare expected vs actual access
+                // Step 4: Compare
                 $missingSystems = array_diff($expectedSystems, $actualSystems);
                 $extraSystems = array_diff($actualSystems, $expectedSystems);
 
@@ -149,12 +146,10 @@ final class ReconciliationService
                     $issues[] = 'missing_access';
                     $details['missing_systems'] = array_values($missingSystems);
                 }
-
                 if (!empty($extraSystems)) {
                     $issues[] = 'extra_access';
                     $details['extra_systems'] = array_values($extraSystems);
                 }
-
                 if (empty($missingSystems) && empty($extraSystems)) {
                     $issues[] = 'correct';
                 }
@@ -165,7 +160,7 @@ final class ReconciliationService
         $resultId = $this->resultRepo->insertResult(
             $import ? $import['import_id'] : null,
             $personId,
-            $import ? 100 : 0, // Confidence based on whether import exists
+            $import ? 90 : 0,
             $issues,
             $details
         );
@@ -180,7 +175,6 @@ final class ReconciliationService
 
     private function reconcileGhostImport(array $import): array
     {
-        // Handle unmatched imports as ghost accounts
         $issues = ['ghost'];
         $details = [
             'matched_fields' => [],
@@ -189,7 +183,7 @@ final class ReconciliationService
 
         $resultId = $this->resultRepo->insertResult(
             $import['import_id'],
-            null, // No person match
+            null,
             0,
             $issues,
             $details
@@ -204,42 +198,50 @@ final class ReconciliationService
 
     private function findBestPersonMatch(array $import, array $rawData): array
     {
-        $badge = $import['badge_number'];
-        $fullName = $import['full_name'];
+        $badge = $import['badge_number'] ?? null;
+        $fullName = trim($import['full_name'] ?? '');
+        $externalId = trim($import['external_id'] ?? $import['samaccountname'] ?? '');
 
         $confidence = 0;
         $personId = null;
         $matchedFields = [];
 
-        // Exact badge match
+        // 1. Badge match - highest priority
         if ($badge) {
             $person = $this->personRepo->findByBadge($badge);
             if ($person) {
-                $confidence = 95;
+                $confidence = 98;
                 $personId = $person['person_id'];
                 $matchedFields[] = 'badge';
             }
         }
 
-        // If no badge match, try name matching
-        if (!$personId && $fullName) {
+        // 2. External ID + Last Name (only if very strong)
+        if (!$personId && $externalId && $fullName) {
             $people = $this->personRepo->findByNameSimilarity($fullName);
             foreach ($people as $person) {
-                $similarity = $this->calculateNameSimilarity($fullName, $person['first_name'] . ' ' . $person['last_name']);
-                if ($similarity > 80 && $similarity > $confidence) {
-                    $confidence = (int)$similarity;
+                $pLast = strtolower(trim($person['last_name'] ?? ''));
+                if ($pLast && strtolower($externalId) === substr(strtolower($person['first_name'] ?? ''), 0, 1) . $pLast) {
+                    $confidence = 92;
                     $personId = $person['person_id'];
-                    $matchedFields = ['name'];
+                    $matchedFields[] = 'external_id';
+                    break;
                 }
             }
         }
 
-        // Additional checks: prox card, email if available
-        if ($personId) {
-            $person = $this->personRepo->findById($personId);
-            if ($person['prox_card_number'] && $rawData['physicaldeliveryofficename'] == $person['prox_card_number']) {
-                $confidence = min(100, $confidence + 5);
-                $matchedFields[] = 'prox_card';
+        // 3. Name similarity - stricter threshold
+        if (!$personId && $fullName) {
+            $people = $this->personRepo->findByNameSimilarity($fullName);
+            foreach ($people as $person) {
+                $personFull = trim(($person['first_name'] ?? '') . ' ' . ($person['last_name'] ?? ''));
+                $similarity = $this->calculateNameSimilarity($fullName, $personFull);
+
+                if ($similarity >= 82 && $similarity > $confidence) {   // Raised threshold significantly
+                    $confidence = (int)$similarity;
+                    $personId = $person['person_id'];
+                    $matchedFields = ['name'];
+                }
             }
         }
 
@@ -252,60 +254,43 @@ final class ReconciliationService
 
     private function calculateNameSimilarity(string $name1, string $name2): float
     {
-        $name1 = strtolower(trim($name1));
-        $name2 = strtolower(trim($name2));
+        $n1 = strtolower(trim($name1));
+        $n2 = strtolower(trim($name2));
 
-        if ($name1 === $name2) {
-            return 100.0;
+        if ($n1 === $n2) return 100.0;
+
+        similar_text($n1, $n2, $percent);
+
+        // Last name must match for high confidence
+        $last1 = end(explode(' ', $n1));
+        $last2 = end(explode(' ', $n2));
+        if ($last1 === $last2 && $last1 !== '') {
+            $percent = max($percent, 75);
+        } else {
+            $percent = min($percent, 60); // Penalize different last names heavily
         }
 
-        similar_text($name1, $name2, $percent);
-        return $percent;
+        return min(100.0, $percent);
     }
 
-    private function compareAccess(string $connectorKey, array $importedGroups, int $personId): array
-    {
-        $importedSystemIds = $this->mappingRepo->getSystemIdsForGroups($connectorKey, $importedGroups);
-        $importedSystems = $this->getSystemNames($importedSystemIds);
-
-        $allowedSystemIds = $this->getAllowedSystemsForPerson($personId);
-        $allowedSystems = $this->getSystemNames($allowedSystemIds);
-
-        $extraAccess = array_diff($importedSystems, $allowedSystems);
-        $missingAccess = array_diff($allowedSystems, $importedSystems);
-
-        $issues = [];
-        if (!empty($extraAccess)) {
-            $issues[] = 'extra_access';
-        }
-        if (!empty($missingAccess)) {
-            $issues[] = 'missing_access';
-        }
-        if (empty($issues)) {
-            $issues[] = 'correct';
-        }
-
-        return [
-            'allowed_systems' => $allowedSystems,
-            'imported_systems' => $importedSystems,
-            'extra_access' => array_values($extraAccess),
-            'missing_access' => array_values($missingAccess),
-            'issues' => $issues,
-        ];
-    }
-
+    /**
+     * Centralized Matrix-driven expected access.
+     * Guarantees same Job Code = same expected systems.
+     */
     private function getAllowedSystemsForPerson(int $personId): array
     {
-        // Get person's job codes
         $jobCodeIds = $this->personJobCodeRepo->listActiveJobCodeIds($personId);
-        
-        // Get systems for these job codes
         $systemIds = [];
+
         foreach ($jobCodeIds as $jobCodeId) {
-            $systems = $this->jobCodeRepo->getSystemsForJobCode($jobCodeId);
-            $systemIds = array_merge($systemIds, array_column($systems, 'system_id'));
+            $systems = $this->jobCodeRepo->getExpectedSystemsForJobCode($jobCodeId);
+            foreach ($systems as $sys) {
+                if (!empty($sys['system_id'])) {
+                    $systemIds[] = (int)$sys['system_id'];
+                }
+            }
         }
-        
+
         return array_unique($systemIds);
     }
 

@@ -29,7 +29,7 @@ class AdminController extends BaseController
         $systems = $systemRepo->listActive();
         $mappings = $jobCodeRepo->getAllJobCodeSystemMappings();
 
-        // Build a matrix: job_code_id => [system_id => true]
+        // Rebuild matrix fresh
         $matrix = [];
         foreach ($mappings as $mapping) {
             $matrix[$mapping['job_code_id']][$mapping['system_id']] = true;
@@ -54,7 +54,7 @@ class AdminController extends BaseController
         $systems = $systemRepo->listActive();
         $mappings = $jobCodeRepo->getAllJobCodeSystemMappings();
 
-        // Build a matrix: job_code_id => [system_id => true]
+        // Rebuild matrix fresh
         $matrix = [];
         foreach ($mappings as $mapping) {
             $matrix[$mapping['job_code_id']][$mapping['system_id']] = true;
@@ -70,7 +70,7 @@ class AdminController extends BaseController
     public function updateAccessMatrix(): Response
     {
         $this->requireAdmin();
-        $this->checkCsrfToken('/admin/access-matrix');
+        $this->checkCsrfToken('/admin/update-access-matrix');
 
         $pdo = $this->getPdo();
         $jobCodeRepo = new JobCodeRepository($pdo);
@@ -80,6 +80,8 @@ class AdminController extends BaseController
         $username = $user['username'] ?? 'unknown';
 
         $updates = [];
+
+        // Process all submitted job_ arrays
         foreach ($_POST as $key => $value) {
             if (str_starts_with($key, 'job_') && is_array($value)) {
                 $jobCodeId = (int) substr($key, 4);
@@ -89,15 +91,26 @@ class AdminController extends BaseController
         }
 
         try {
-            foreach ($updates as $jobCodeId => $systemIds) {
-                $jobCodeRepo->setSystemsForJobCode($jobCodeId, $systemIds);
+            // Also handle job codes that had ALL systems unchecked (not sent in POST)
+            $jobCodeRepoAll = new JobCodeRepository($pdo); // fresh instance
+            $allJobCodes = $jobCodeRepoAll->listAll();
 
-                // Audit log
+            foreach ($allJobCodes as $jc) {
+                $jobCodeId = (int)$jc['job_code_id'];
+
+                if (isset($updates[$jobCodeId])) {
+                    // Has submitted data (including possibly empty array)
+                    $jobCodeRepo->setSystemsForJobCode($jobCodeId, $updates[$jobCodeId]);
+                } else {
+                    // No data sent = all unchecked → clear everything
+                    $jobCodeRepo->setSystemsForJobCode($jobCodeId, []);
+                }
+
                 $auditRepo->logAction(
                     $username,
                     'update_access_matrix',
                     null,
-                    ['job_code_id' => $jobCodeId, 'system_ids' => $systemIds],
+                    ['job_code_id' => $jobCodeId, 'system_ids' => $updates[$jobCodeId] ?? []],
                     $_SERVER['REMOTE_ADDR'] ?? 'unknown'
                 );
             }
@@ -352,10 +365,15 @@ class AdminController extends BaseController
             exit;
         }
 
+        $pdo = $this->getPdo();
+        $systemRepo = new \App\Repositories\SystemRepository($pdo);
+        $systems = $systemRepo->listActive();   // Add this line
+
         return $this->render('admin/edit-connector', [
             'connector' => $connector,
             'schema' => $connector['schema'],
             'config' => $connector['config'],
+            'systems' => $systems,                 // ← Pass to template
             'errors' => [],
         ]);
     }
@@ -396,11 +414,16 @@ class AdminController extends BaseController
         $active = ($_POST['active'] ?? '0') === '1';
 
         if (!empty($errors)) {
+            $pdo = $this->getPdo();
+            $systemRepo = new \App\Repositories\SystemRepository($pdo);
+            $systems = $systemRepo->listActive();   // Add this line
+
             return $this->render('admin/edit-connector', [
                 'connector' => $connector,
                 'schema' => $connector['schema'],
-                'config' => array_merge($connector['config'], $config),
-                'errors' => $errors,
+                'config' => $connector['config'],
+                'systems' => $systems,                 // ← Pass to template
+                'errors' => [],
             ]);
         }
 
@@ -447,9 +470,8 @@ class AdminController extends BaseController
                         new \App\Repositories\ConnectorImportRepository($pdo),
                         new \App\Repositories\PersonRepository($pdo),
                         new \App\Repositories\JobCodeRepository($pdo),
-                        new ReconciliationResultRepository($pdo),
-                        new \App\Repositories\ConnectorGroupSystemRepository($pdo),
-                        new AuditLogRepository($pdo),
+                        new \App\Repositories\ReconciliationResultRepository($pdo),
+                        new \App\Repositories\AuditLogRepository($pdo),
                         new \App\Repositories\PersonJobCodeRepository($pdo)
                     );
                     $stats = $service->reconcile($connectorKey);
@@ -734,15 +756,19 @@ class AdminController extends BaseController
             new \App\Repositories\ConnectorImportRepository($pdo),
             new \App\Repositories\PersonRepository($pdo),
             new \App\Repositories\JobCodeRepository($pdo),
-            new ReconciliationResultRepository($pdo),
-            new \App\Repositories\ConnectorGroupSystemRepository($pdo),
-            new AuditLogRepository($pdo),
+            new \App\Repositories\ReconciliationResultRepository($pdo),
+            new \App\Repositories\AuditLogRepository($pdo),
             new \App\Repositories\PersonJobCodeRepository($pdo)
         );
 
         try {
             $stats = $service->reconcile($_POST['source_system'] ?? null);
-            \App\Http\Flash::set('success', 'Reconciliation completed. Processed: ' . $stats['total_processed'] . ', Matched: ' . $stats['matched'] . ', Ghosts: ' . $stats['ghost_accounts']);
+
+            $message = 'Reconciliation completed. Processed: ' . ($stats['total_processed'] ?? 0);
+            if (isset($stats['matched'])) {
+                $message .= ', Matched: ' . $stats['matched'];
+            }
+            \App\Http\Flash::set('success', $message);
         } catch (\Exception $e) {
             \App\Http\Flash::set('error', 'Reconciliation failed: ' . $e->getMessage());
         }
@@ -773,11 +799,10 @@ class AdminController extends BaseController
         $this->requireAdmin();
 
         $connectorKey = trim($_POST['connector_key'] ?? '');
-        $groupName = trim($_POST['group_name'] ?? '');
         $systemId = (int)($_POST['system_id'] ?? 0);
 
-        if (empty($connectorKey) || empty($groupName) || $systemId <= 0) {
-            \App\Http\Flash::set('error', 'Connector, Group Name, and System are required.');
+        if (empty($connectorKey) || $systemId <= 0) {
+            \App\Http\Flash::set('error', 'Connector and System are required.');
             header("Location: /admin/connector-mappings");
             exit;
         }
@@ -787,18 +812,18 @@ class AdminController extends BaseController
         $auditRepo = new AuditLogRepository($pdo);
 
         try {
-            $mappingRepo->addConnectorGroupSystemMapping($connectorKey, $groupName, $systemId);
+            $mappingRepo->addConnectorSystemMapping($connectorKey, $systemId);
 
             $user = Session::user();
             $auditRepo->logAction(
                 $user['username'] ?? 'system',
                 'connector_mapping_added',
                 null,
-                ['connector_key' => $connectorKey, 'group_name' => $groupName, 'system_id' => $systemId],
+                ['connector_key' => $connectorKey, 'system_id' => $systemId],
                 $_SERVER['REMOTE_ADDR'] ?? 'unknown'
             );
 
-            \App\Http\Flash::set('success', 'Mapping added successfully.');
+            \App\Http\Flash::set('success', 'Connector mapped to system successfully.');
         } catch (\Exception $e) {
             \App\Http\Flash::set('error', 'Failed to add mapping: ' . $e->getMessage());
         }
@@ -812,10 +837,9 @@ class AdminController extends BaseController
         $this->requireAdmin();
 
         $connectorKey = trim($_POST['connector_key'] ?? '');
-        $groupName = trim($_POST['group_name'] ?? '');
         $systemId = (int)($_POST['system_id'] ?? 0);
 
-        if (empty($connectorKey) || empty($groupName) || $systemId <= 0) {
+        if (empty($connectorKey) || $systemId <= 0) {
             \App\Http\Flash::set('error', 'Invalid mapping.');
             header("Location: /admin/connector-mappings");
             exit;
@@ -826,14 +850,14 @@ class AdminController extends BaseController
         $auditRepo = new AuditLogRepository($pdo);
 
         try {
-            $mappingRepo->removeConnectorGroupSystemMapping($connectorKey, $groupName, $systemId);
+            $mappingRepo->removeConnectorSystemMapping($connectorKey, $systemId);
 
             $user = Session::user();
             $auditRepo->logAction(
                 $user['username'] ?? 'system',
                 'connector_mapping_removed',
                 null,
-                ['connector_key' => $connectorKey, 'group_name' => $groupName, 'system_id' => $systemId],
+                ['connector_key' => $connectorKey, 'system_id' => $systemId],
                 $_SERVER['REMOTE_ADDR'] ?? 'unknown'
             );
 
