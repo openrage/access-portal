@@ -23,6 +23,25 @@ final class PersonRepository
   }
 
   /**
+   * Finds a person whose full badge number ends with $suffix but is longer than it.
+   * Used when a source system (e.g. CMP) stores only the last N digits of the badge.
+   * Returns null if zero or more than one person matches (ambiguous).
+   */
+  public function findByBadgeSuffix(string $suffix): ?array
+  {
+    $stmt = $this->pdo->prepare(
+      "SELECT person_id, badge_number, first_name, last_name, prox_card_number, status
+             FROM people
+             WHERE LENGTH(badge_number) > LENGTH(:suffix)
+               AND badge_number LIKE :pattern
+             LIMIT 2"
+    );
+    $stmt->execute([':suffix' => $suffix, ':pattern' => '%' . $suffix]);
+    $rows = $stmt->fetchAll(PDO::FETCH_ASSOC);
+    return count($rows) === 1 ? $rows[0] : null;
+  }
+
+  /**
    * Upsert person as ACTIVE (new hire / transfer). Returns person_id.
    */
   public function upsertActive(string $badge, string $first, string $last, ?string $prox): int

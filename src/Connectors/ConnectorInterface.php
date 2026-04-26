@@ -33,4 +33,11 @@ interface ConnectorInterface
      * Returns an array with status, counters, and optional messages.
      */
     public function run(array $options = []): array;
+
+    /**
+     * Verify that the connector can reach its data source.
+     * Must return ['success' => bool, 'message' => string].
+     * Called by the admin UI "Test Connection" button.
+     */
+    public function testConnection(): array;
 }

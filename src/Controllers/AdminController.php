@@ -728,10 +728,19 @@ class AdminController extends BaseController
         }
 
         $results = $resultRepo->getResults($filters);
+        $summary = $resultRepo->getSourceSystemSummary();
+
+        $sourceSystems = array_column($summary, 'source_system');
+
+        $manager    = new \App\Connectors\ConnectorManager($pdo);
+        $connectors = $manager->getAllConnectorDefinitions();
 
         return $this->render('admin/reconciliation', [
-            'results' => $results,
-            'filters' => $filters,
+            'results'       => $results,
+            'filters'       => $filters,
+            'sourceSystems' => $sourceSystems,
+            'summary'       => $summary,
+            'connectors'    => $connectors,
         ]);
     }
 
@@ -751,7 +760,10 @@ class AdminController extends BaseController
         );
 
         try {
-            $stats = $service->reconcile($_POST['source_system'] ?? null);
+            $sourceSystem = (isset($_POST['source_system']) && $_POST['source_system'] !== '')
+                ? $_POST['source_system']
+                : null;
+            $stats = $service->reconcile($sourceSystem);
 
             $message = 'Reconciliation completed. Processed: ' . ($stats['total_processed'] ?? 0);
             if (isset($stats['matched'])) {
@@ -772,14 +784,17 @@ class AdminController extends BaseController
 
         $pdo = $this->getPdo();
         $mappingRepo = new \App\Repositories\ConnectorGroupSystemRepository($pdo);
-        $systemRepo = new SystemRepository($pdo);
+        $systemRepo  = new SystemRepository($pdo);
+        $manager     = new \App\Connectors\ConnectorManager($pdo);
 
-        $mappings = $mappingRepo->getAllMappings();
-        $systems = $systemRepo->listAll();
+        $mappings   = $mappingRepo->getAllMappings();
+        $systems    = $systemRepo->listAll();
+        $connectors = $manager->getAllConnectorDefinitions();
 
         return $this->render('admin/connector-mappings', [
-            'mappings' => $mappings,
-            'systems' => $systems,
+            'mappings'   => $mappings,
+            'systems'    => $systems,
+            'connectors' => $connectors,
         ]);
     }
 

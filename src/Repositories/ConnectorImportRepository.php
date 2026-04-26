@@ -53,6 +53,13 @@ final class ConnectorImportRepository
         return $rows;
     }
 
+    public function getDistinctSourceSystems(): array
+    {
+        return $this->pdo
+            ->query("SELECT DISTINCT source_system FROM connector_imports ORDER BY source_system")
+            ->fetchAll(PDO::FETCH_COLUMN);
+    }
+
     public function getImportsForReconciliation(?string $sourceSystem = null): array
     {
         $where = '';

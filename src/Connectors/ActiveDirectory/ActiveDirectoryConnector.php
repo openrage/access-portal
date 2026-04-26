@@ -154,6 +154,30 @@ class ActiveDirectoryConnector implements ConnectorInterface
         }
     }
 
+    public function testConnection(): array
+    {
+        try {
+            $this->validateConfig();
+
+            $ldap = ldap_connect($this->config['ldap_host']);
+            if (!$ldap) {
+                return ['success' => false, 'message' => 'Could not connect to LDAP host: ' . $this->config['ldap_host']];
+            }
+
+            ldap_set_option($ldap, LDAP_OPT_PROTOCOL_VERSION, 3);
+            ldap_set_option($ldap, LDAP_OPT_REFERRALS, 0);
+
+            $bound = @ldap_bind($ldap, $this->config['bind_dn'], $this->config['bind_password']);
+            ldap_close($ldap);
+
+            return $bound
+                ? ['success' => true,  'message' => 'LDAP bind successful.']
+                : ['success' => false, 'message' => 'LDAP bind failed: ' . ldap_error($ldap)];
+        } catch (\Throwable $e) {
+            return ['success' => false, 'message' => 'Connection failed: ' . $e->getMessage()];
+        }
+    }
+
     private function validateConfig(): void
     {
         error_log("AD CONNECTOR DEBUG: Validating configuration");
