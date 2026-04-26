@@ -24,12 +24,7 @@ final class ReconciliationService
         private PersonJobCodeRepository $personJobCodeRepo,
     ) {}
 
-    public function reconcileConnector(string $connectorKey): array
-    {
-        return $this->reconcile($connectorKey);
-    }
-
-    public function reconcile(string $sourceSystem = null): array
+    public function reconcile(?string $sourceSystem = null): array
     {
         $this->auditLog->logAction('system', 'reconciliation_started', null, ['source_system' => $sourceSystem], '127.0.0.1');
 
@@ -262,8 +257,10 @@ final class ReconciliationService
         similar_text($n1, $n2, $percent);
 
         // Last name must match for high confidence
-        $last1 = end(explode(' ', $n1));
-        $last2 = end(explode(' ', $n2));
+        $parts1 = explode(' ', $n1);
+        $parts2 = explode(' ', $n2);
+        $last1 = end($parts1);
+        $last2 = end($parts2);
         if ($last1 === $last2 && $last1 !== '') {
             $percent = max($percent, 75);
         } else {

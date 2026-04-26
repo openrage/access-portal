@@ -7,4 +7,5 @@ return [
     "from_email" => "hr@kansascrossingcasino.com",
     "from_name" => "KCC Access Portal",
     "helpdesk_email" => "helpdesk@kansascrossingcasino.com",
+    "message_id_domain" => "kansascrossingcasino.com",
 ];

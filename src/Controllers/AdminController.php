@@ -91,29 +91,20 @@ class AdminController extends BaseController
         }
 
         try {
-            // Also handle job codes that had ALL systems unchecked (not sent in POST)
-            $jobCodeRepoAll = new JobCodeRepository($pdo); // fresh instance
-            $allJobCodes = $jobCodeRepoAll->listAll();
+            $allJobCodes = $jobCodeRepo->listAll();
 
             foreach ($allJobCodes as $jc) {
                 $jobCodeId = (int)$jc['job_code_id'];
-
-                if (isset($updates[$jobCodeId])) {
-                    // Has submitted data (including possibly empty array)
-                    $jobCodeRepo->setSystemsForJobCode($jobCodeId, $updates[$jobCodeId]);
-                } else {
-                    // No data sent = all unchecked → clear everything
-                    $jobCodeRepo->setSystemsForJobCode($jobCodeId, []);
-                }
-
-                $auditRepo->logAction(
-                    $username,
-                    'update_access_matrix',
-                    null,
-                    ['job_code_id' => $jobCodeId, 'system_ids' => $updates[$jobCodeId] ?? []],
-                    $_SERVER['REMOTE_ADDR'] ?? 'unknown'
-                );
+                $jobCodeRepo->setSystemsForJobCode($jobCodeId, $updates[$jobCodeId] ?? []);
             }
+
+            $auditRepo->logAction(
+                $username,
+                'update_access_matrix',
+                null,
+                ['updates' => $updates],
+                $_SERVER['REMOTE_ADDR'] ?? 'unknown'
+            );
 
             \App\Http\Flash::set('success', 'Access matrix updated successfully.');
         } catch (\Exception $e) {
@@ -365,9 +356,8 @@ class AdminController extends BaseController
             exit;
         }
 
-        $pdo = $this->getPdo();
         $systemRepo = new \App\Repositories\SystemRepository($pdo);
-        $systems = $systemRepo->listActive();   // Add this line
+        $systems = $systemRepo->listActive();
 
         return $this->render('admin/edit-connector', [
             'connector' => $connector,
@@ -414,16 +404,15 @@ class AdminController extends BaseController
         $active = ($_POST['active'] ?? '0') === '1';
 
         if (!empty($errors)) {
-            $pdo = $this->getPdo();
             $systemRepo = new \App\Repositories\SystemRepository($pdo);
-            $systems = $systemRepo->listActive();   // Add this line
+            $systems = $systemRepo->listActive();
 
             return $this->render('admin/edit-connector', [
                 'connector' => $connector,
                 'schema' => $connector['schema'],
-                'config' => $connector['config'],
-                'systems' => $systems,                 // ← Pass to template
-                'errors' => [],
+                'config' => $config,
+                'systems' => $systems,
+                'errors' => $errors,
             ]);
         }
 
@@ -797,6 +786,7 @@ class AdminController extends BaseController
     public function addConnectorMapping(): Response
     {
         $this->requireAdmin();
+        $this->checkCsrfToken('/admin/connector-mappings');
 
         $connectorKey = trim($_POST['connector_key'] ?? '');
         $systemId = (int)($_POST['system_id'] ?? 0);
@@ -835,6 +825,7 @@ class AdminController extends BaseController
     public function removeConnectorMapping(): Response
     {
         $this->requireAdmin();
+        $this->checkCsrfToken('/admin/connector-mappings');
 
         $connectorKey = trim($_POST['connector_key'] ?? '');
         $systemId = (int)($_POST['system_id'] ?? 0);

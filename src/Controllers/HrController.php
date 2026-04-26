@@ -104,8 +104,6 @@ class HrController extends BaseController
 
     public function newHireSubmit(): Response
     {
-        error_log("=== DEBUG START: " . __METHOD__ . " - " . date('Y-m-d H:i:s'));
-        
         $this->requireHr();
 
         $this->checkCsrfToken('/hr/new-hire');
@@ -191,7 +189,6 @@ class HrController extends BaseController
             'notes' => $old['notes'],
         ]);
 
-        error_log("=== DEBUG: newHireSubmit - About to call sendHrNotification() at " . date('Y-m-d H:i:s'));
         $this->sendHrNotification('new_hire', [
             'first_name' => $firstName,
             'last_name' => $lastName,
@@ -202,7 +199,6 @@ class HrController extends BaseController
             'job_codes' => $jobCodeIds,
             'notes' => $old['notes'],
         ]);
-        error_log("=== DEBUG: newHireSubmit - sendHrNotification() completed at " . date('Y-m-d H:i:s'));
 
         \App\Http\Flash::set('success', 'New Hire request submitted successfully.');
         header("Location: /hr/requests");
@@ -234,29 +230,28 @@ class HrController extends BaseController
         $jobCodes = $jcRepo->listActive();
         $curDesc = $this->buildJobCodeDescriptions($jobCodes, $currentIds);
 
-        $proxPrefill = htmlspecialchars((string)($person["prox_card_number"] ?? ""));
-        $badgeEsc = htmlspecialchars((string)$person["badge_number"]);
+        $proxCard = (string)($person["prox_card_number"] ?? "");
+        $badge = (string)$person["badge_number"];
 
         return $this->render('hr/transfer', [
             'person' => $person,
             'curDesc' => $curDesc,
             'jobCodes' => $jobCodes,
             'old' => [
-                'prox_card_number' => $proxPrefill,
-                'badge_number' => $badgeEsc,
+                'prox_card_number' => $proxCard,
+                'badge_number' => $badge,
                 'effective_date' => '',
                 'notes' => '',
                 'job_codes' => []
             ],
             'errors' => [],
-            'badgeEsc' => $badgeEsc
+            'badge' => $badge,
+            'proxCard' => $proxCard,
         ]);
     }
 
     public function transferSubmit(): Response
     {
-        error_log("=== DEBUG START: " . __METHOD__ . " - " . date('Y-m-d H:i:s'));
-        
         $u = $this->requireHr();
 
         $badge = trim($_POST["badge_number"] ?? "");
@@ -295,15 +290,14 @@ class HrController extends BaseController
             $currentIds = $pjRepo->listActiveJobCodeIds((int)$person['person_id']);
             $curDesc = $this->buildJobCodeDescriptions($jobCodes, $currentIds);
 
-            $badgeEsc = htmlspecialchars((string)$person['badge_number']);
-
             return $this->render('hr/transfer', [
                 'person' => $person,
                 'curDesc' => $curDesc,
                 'jobCodes' => $jobCodes,
                 'old' => $old,
                 'errors' => $errors,
-                'badgeEsc' => $badgeEsc
+                'badge' => (string)$person['badge_number'],
+                'proxCard' => $old['prox_card_number'],
             ], 422);
         }
 
@@ -353,7 +347,6 @@ class HrController extends BaseController
             'notes' => $old['notes'],
         ]);
 
-        error_log("=== DEBUG: transferSubmit - About to call sendHrNotification() at " . date('Y-m-d H:i:s'));
         $this->sendHrNotification('transfer', [
             'first_name' => $person["first_name"],
             'last_name' => $person["last_name"],
@@ -365,7 +358,6 @@ class HrController extends BaseController
             'job_codes' => $newIds,
             'notes' => $old['notes'],
         ]);
-        error_log("=== DEBUG: transferSubmit - sendHrNotification() completed at " . date('Y-m-d H:i:s'));
 
         \App\Http\Flash::set('success', 'Transfer request submitted successfully.');
         header("Location: /hr/requests");
@@ -397,17 +389,17 @@ class HrController extends BaseController
         $jobCodes = $jcRepo->listActive();
         $curDesc = $this->buildJobCodeDescriptions($jobCodes, $currentIds);
 
-        $proxPrefill = htmlspecialchars((string)($person["prox_card_number"] ?? ""));
-        $badgeEsc = htmlspecialchars((string)$person["badge_number"]);
+        $proxCard = (string)($person["prox_card_number"] ?? "");
+        $badge = (string)$person["badge_number"];
 
         return $this->render('hr/termination', [
             'person' => $person,
             'curDesc' => $curDesc,
-            'proxPrefill' => $proxPrefill,
-            'badgeEsc' => $badgeEsc,
+            'proxCard' => $proxCard,
+            'badge' => $badge,
             'old' => [
                 'effective_date' => '',
-                'prox_card_number' => $proxPrefill,
+                'prox_card_number' => $proxCard,
                 'notes' => ''
             ],
             'errors' => []
@@ -416,8 +408,6 @@ class HrController extends BaseController
 
     public function terminationSubmit(): Response
     {
-        error_log("=== DEBUG START: " . __METHOD__ . " - " . date('Y-m-d H:i:s'));
-        
         $u = $this->requireHr();
 
         $badge = trim($_POST["badge_number"] ?? "");
@@ -454,14 +444,11 @@ class HrController extends BaseController
             $currentIds = $pjRepo->listActiveJobCodeIds((int)$person['person_id']);
             $curDesc = $this->buildJobCodeDescriptions($jobCodes, $currentIds);
 
-            $proxPrefill = htmlspecialchars((string)($person['prox_card_number'] ?? ''));
-            $badgeEsc = htmlspecialchars((string)$person['badge_number']);
-
             return $this->render('hr/termination', [
                 'person' => $person,
                 'curDesc' => $curDesc,
-                'proxPrefill' => $proxPrefill,
-                'badgeEsc' => $badgeEsc,
+                'proxCard' => $old['prox_card_number'],
+                'badge' => (string)$person['badge_number'],
                 'old' => $old,
                 'errors' => $errors
             ], 422);
@@ -509,7 +496,6 @@ class HrController extends BaseController
             'notes' => $old['notes'],
         ]);
 
-        error_log("=== DEBUG: terminationSubmit - About to call sendHrNotification() at " . date('Y-m-d H:i:s'));
         $this->sendHrNotification('termination', [
             'first_name' => $person["first_name"],
             'last_name' => $person["last_name"],
@@ -520,7 +506,6 @@ class HrController extends BaseController
             'job_codes' => $currentIds,
             'notes' => $old['notes'],
         ]);
-        error_log("=== DEBUG: terminationSubmit - sendHrNotification() completed at " . date('Y-m-d H:i:s'));
 
         \App\Http\Flash::set('success', 'Termination request submitted successfully.');
         header("Location: /hr/requests");
@@ -590,29 +575,28 @@ class HrController extends BaseController
         $jobCodes = $jcRepo->listActive();
         $curDesc = $this->buildJobCodeDescriptions($jobCodes, $currentIds);
 
-        $proxPrefill = htmlspecialchars((string)($person["prox_card_number"] ?? ""));
-        $badgeEsc = htmlspecialchars((string)$person["badge_number"]);
+        $proxCard = (string)($person["prox_card_number"] ?? "");
+        $badge = (string)$person["badge_number"];
 
         return $this->render('hr/rehire', [
             'person' => $person,
             'curDesc' => $curDesc,
             'jobCodes' => $jobCodes,
             'old' => [
-                'prox_card_number' => $proxPrefill,
-                'badge_number' => $badgeEsc,
+                'prox_card_number' => $proxCard,
+                'badge_number' => $badge,
                 'effective_date' => '',
                 'notes' => '',
                 'job_codes' => $currentIds
             ],
             'errors' => [],
-            'badgeEsc' => $badgeEsc
+            'badge' => $badge,
+            'proxCard' => $proxCard,
         ]);
     }
 
     public function rehireSubmit(): Response
     {
-        error_log("=== DEBUG START: " . __METHOD__ . " - " . date('Y-m-d H:i:s'));
-        
         $u = $this->requireHr();
 
         $badge = trim($_POST["badge_number"] ?? "");
@@ -662,15 +646,14 @@ class HrController extends BaseController
             $currentIds = $pjRepo->listActiveJobCodeIds((int)$person['person_id']);
             $curDesc = $this->buildJobCodeDescriptions($jobCodes, $currentIds);
 
-            $badgeEsc = htmlspecialchars((string)$person['badge_number']);
-
             return $this->render('hr/rehire', [
                 'person' => $person,
                 'curDesc' => $curDesc,
                 'jobCodes' => $jobCodes,
                 'old' => $old,
                 'errors' => $errors,
-                'badgeEsc' => $badgeEsc
+                'badge' => (string)$person['badge_number'],
+                'proxCard' => $old['prox_card_number'],
             ], 422);
         }
 
@@ -719,7 +702,6 @@ class HrController extends BaseController
             'notes' => $old['notes'],
         ]);
 
-        error_log("=== DEBUG: rehireSubmit - About to call sendHrNotification() at " . date('Y-m-d H:i:s'));
         $this->sendHrNotification('rehire', [
             'first_name' => $firstName,
             'last_name' => $lastName,
@@ -730,7 +712,6 @@ class HrController extends BaseController
             'job_codes' => $newIds,
             'notes' => $old['notes'],
         ]);
-        error_log("=== DEBUG: rehireSubmit - sendHrNotification() completed at " . date('Y-m-d H:i:s'));
 
         \App\Http\Flash::set('success', 'Rehire request submitted successfully.');
         header("Location: /hr/requests");

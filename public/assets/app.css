@@ -59,12 +59,11 @@ label {
     font-weight: bold;
 }
 
-input[type="text"], 
-input[type="password"], 
-input[type="date"], 
+input[type="text"],
+input[type="password"],
+input[type="date"],
 textarea,
 select {
-    /*width: 50%;*/
     max-width: 500px;
     padding: 8px;
     border: 1px solid #ccc;
@@ -274,12 +273,14 @@ td, th {
     text-align: center;
 }
 
-.btn-transfer {
+.btn-transfer,
+.btn-nav {
     background-color: #1a3c6e;
     color: white;
 }
 
-.btn-transfer:hover {
+.btn-transfer:hover,
+.btn-nav:hover {
     background-color: #2a5a9e;
 }
 

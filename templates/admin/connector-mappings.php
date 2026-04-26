@@ -7,6 +7,7 @@
     <div class="bg-white shadow-md rounded-lg p-6 mb-8">
         <h2 class="text-xl font-semibold mb-4">Map Connector to System</h2>
         <form method="post" action="/admin/add-connector-mapping" class="flex gap-4 items-end flex-wrap">
+            <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(\App\Security\Session::csrfToken()) ?>">
             <div>
                 <label for="connector_key" class="block text-sm font-medium text-gray-700">Connector</label>
                 <select name="connector_key" id="connector_key" class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500" required>
@@ -51,6 +52,7 @@
                                 </td>
                                 <td class="px-6 py-4 whitespace-nowrap text-sm font-medium">
                                     <form method="post" action="/admin/remove-connector-mapping" class="inline" onsubmit="return confirm('Remove this mapping?')">
+                                        <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(\App\Security\Session::csrfToken()) ?>">
                                         <input type="hidden" name="connector_key" value="<?= htmlspecialchars($mapping['connector_key']) ?>">
                                         <input type="hidden" name="system_id" value="<?= $mapping['system_id'] ?>">
                                         <button type="submit" class="text-red-600 hover:text-red-900">Remove</button>

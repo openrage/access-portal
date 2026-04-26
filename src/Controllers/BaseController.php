@@ -250,8 +250,6 @@ class BaseController
 
     protected function sendHrNotification(string $action, array $data): void
     {
-        error_log("=== EMAIL DEBUG: sendHrNotification called for action: " . $action);
-
         try {
             $emailConfig = require __DIR__ . '/../../config/email.php';
             $pdo = $this->getPdo();
@@ -267,7 +265,7 @@ class BaseController
 
             if (function_exists('mail')) {
                 try {
-                    $this->sendViaNativeMail($subject, $body, $to, $from, $cc);
+                    $this->sendViaNativeMail($subject, $body, $to, $from, $cc, $emailConfig['message_id_domain'] ?? 'localhost');
                 } catch (\Throwable $e) {
                     error_log('=== EMAIL ERROR: native mail() failed, falling back to PHPMailer: ' . $e->getMessage());
                     if (class_exists('PHPMailer\PHPMailer\PHPMailer')) {
@@ -311,7 +309,7 @@ class BaseController
             $mail->isHTML(false);
             $mail->Subject = $subject;
             $mail->Body = $body;
-            $mail->MessageID = $this->generateMessageId();
+            $mail->MessageID = $this->generateMessageId($emailConfig['message_id_domain'] ?? 'localhost');
 
             $mail->send();
         } catch (\Exception $e) {
@@ -320,14 +318,14 @@ class BaseController
         }
     }
 
-    private function sendViaNativeMail(string $subject, string $body, string $to, string $from, ?string $cc = null): void
+    private function sendViaNativeMail(string $subject, string $body, string $to, string $from, ?string $cc = null, string $domain = 'localhost'): void
     {
         try {
             $headers = "From: " . $from . "\r\n";
             if ($cc !== null && $cc !== '') {
                 $headers .= "Cc: " . $cc . "\r\n";
             }
-            $headers .= "Message-ID: " . $this->generateMessageId() . "\r\n";
+            $headers .= "Message-ID: " . $this->generateMessageId($domain) . "\r\n";
             $headers .= "MIME-Version: 1.0\r\n";
             $headers .= "Content-Type: text/plain; charset=UTF-8\r\n";
 
@@ -396,9 +394,8 @@ class BaseController
         return $body;
     }
 
-    private function generateMessageId(): string
+    private function generateMessageId(string $domain = 'kansascrossingcasino.com'): string
     {
-        $domain = 'kansascrossingcasino.com';
         $uniquePart = bin2hex(random_bytes(8));
         return '<KCC-WEB-' . time() . '-' . $uniquePart . '@' . $domain . '>';
     }
