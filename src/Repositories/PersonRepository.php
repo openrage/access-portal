@@ -359,11 +359,50 @@ final class PersonRepository
   public function findById(int $personId): ?array
   {
     $stmt = $this->pdo->prepare(
-      "SELECT person_id, badge_number, first_name, last_name, prox_card_number, status
-       FROM people WHERE person_id = :id"
+      "SELECT
+         p.person_id,
+         p.badge_number,
+         p.first_name,
+         p.last_name,
+         p.prox_card_number,
+         p.department,
+         p.status,
+         p.created_at,
+         p.updated_at,
+         (SELECT MIN(hr.start_or_effective_date)
+          FROM hr_requests hr
+          WHERE hr.badge_number = p.badge_number
+            AND hr.request_type = 'new_hire'::hr_request_type) AS hire_date
+       FROM people p
+       WHERE p.person_id = :id"
     );
     $stmt->execute([':id' => $personId]);
     return $stmt->fetch() ?: null;
+  }
+
+  public function updateCoreFields(
+    int $personId,
+    string $firstName,
+    string $lastName,
+    ?string $proxCard,
+    ?string $department
+  ): void {
+    $stmt = $this->pdo->prepare(
+      "UPDATE people SET
+         first_name       = :first,
+         last_name        = :last,
+         prox_card_number = :prox,
+         department       = :dept,
+         updated_at       = now()
+       WHERE person_id = :id"
+    );
+    $stmt->execute([
+      ':first' => $firstName,
+      ':last'  => $lastName,
+      ':prox'  => ($proxCard !== null && trim($proxCard) !== '') ? trim($proxCard) : null,
+      ':dept'  => ($department !== null && trim($department) !== '') ? trim($department) : null,
+      ':id'    => $personId,
+    ]);
   }
 
   public function findByNameSimilarity(string $fullName): array

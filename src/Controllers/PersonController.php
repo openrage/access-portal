@@ -67,17 +67,15 @@ class PersonController extends BaseController
         $cfRepo = new PeopleCustomFieldRepository($pdo);
 
         $person = $repo->findById($personId);
-        if (!$person || $person['status'] !== 'active') {
+        if (!$person) {
             \App\Http\Flash::set('error', 'Person not found.');
             header("Location: /people");
             exit;
         }
 
-        $fields = $cfRepo->getActiveFieldsWithValuesForPerson($personId);
-
         return $this->render('people/edit', [
             'person' => $person,
-            'fields' => $fields,
+            'fields' => $cfRepo->getActiveFieldsWithValuesForPerson($personId),
             'old'    => [],
             'errors' => [],
         ]);
@@ -100,38 +98,43 @@ class PersonController extends BaseController
         $cfRepo = new PeopleCustomFieldRepository($pdo);
 
         $person = $repo->findById($personId);
-        if (!$person || $person['status'] !== 'active') {
+        if (!$person) {
             \App\Http\Flash::set('error', 'Person not found.');
             header("Location: /people");
             exit;
         }
 
-        $activeFields = $cfRepo->listActive();
+        $errors = [];
 
-        $errors   = [];
-        $values   = [];
+        // ── Core field validation ────────────────────────────────────────────
+        $firstName  = $this->validateRequiredString($errors, 'first_name', 'First Name');
+        $lastName   = $this->validateRequiredString($errors, 'last_name',  'Last Name');
+        $proxCard   = $this->validateOptionalDigits($errors, 'prox_card_number', 'Prox Card Number', 8);
+        $department = trim($this->getPost('department'));
+
+        // ── Custom field validation ──────────────────────────────────────────
+        $activeFields = $cfRepo->listActive();
+        $cfValues     = [];
 
         foreach ($activeFields as $field) {
-            $fid  = (int)$field['field_id'];
-            $key  = 'cf_' . $fid;
-            $raw  = trim($_POST[$key] ?? '');
+            $fid = (int)$field['field_id'];
+            $key = 'cf_' . $fid;
+            $raw = trim($_POST[$key] ?? '');
 
-            // Validate required
             if ($field['is_required'] && $raw === '') {
-                $errors[$key][] = htmlspecialchars($field['field_label']) . ' is required.';
+                $this->addValidationError($errors, $key, $field['field_label'] . ' is required.');
             }
 
-            // Type-specific validation
             if ($raw !== '') {
                 switch ($field['field_type']) {
                     case 'number':
                         if (!is_numeric($raw)) {
-                            $errors[$key][] = htmlspecialchars($field['field_label']) . ' must be a number.';
+                            $this->addValidationError($errors, $key, $field['field_label'] . ' must be a number.');
                         }
                         break;
                     case 'date':
                         if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $raw)) {
-                            $errors[$key][] = htmlspecialchars($field['field_label']) . ' must be a valid date (YYYY-MM-DD).';
+                            $this->addValidationError($errors, $key, $field['field_label'] . ' must be a valid date (YYYY-MM-DD).');
                         }
                         break;
                     case 'boolean':
@@ -142,29 +145,35 @@ class PersonController extends BaseController
                 }
             }
 
-            $values[$fid] = $raw === '' ? null : $raw;
+            $cfValues[$fid] = $raw === '' ? null : $raw;
         }
 
         if (!empty($errors)) {
-            $fields = $cfRepo->getActiveFieldsWithValuesForPerson($personId);
             return $this->render('people/edit', [
                 'person' => $person,
-                'fields' => $fields,
+                'fields' => $cfRepo->getActiveFieldsWithValuesForPerson($personId),
                 'old'    => $_POST,
                 'errors' => $errors,
             ], 422);
         }
 
-        $cfRepo->setAllValuesForPerson($personId, $values);
+        // ── Persist ──────────────────────────────────────────────────────────
+        $repo->updateCoreFields($personId, $firstName, $lastName,
+            $proxCard,
+            $department !== '' ? $department : null);
 
-        $this->logAction('update_person_custom_fields', [
-            'person_id'    => $personId,
+        $cfRepo->setAllValuesForPerson($personId, $cfValues);
+
+        $this->logAction('edit_person', [
             'badge_number' => $person['badge_number'],
-            'first_name'   => $person['first_name'],
-            'last_name'    => $person['last_name'],
+            'first_name'   => $firstName,
+            'last_name'    => $lastName,
+            'department'   => $department,
+            'prox_card'    => $proxCard,
+            'summary'      => "Edited {$firstName} {$lastName} (badge {$person['badge_number']})",
         ]);
 
-        \App\Http\Flash::set('success', 'Custom fields updated for ' . $person['first_name'] . ' ' . $person['last_name'] . '.');
+        \App\Http\Flash::set('success', "Saved changes for {$firstName} {$lastName}.");
         header("Location: /people");
         exit;
     }

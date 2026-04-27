@@ -97,11 +97,21 @@ $router->get("/admin/connector-mappings", [AdminController::class, 'connectorMap
 $router->post("/admin/add-connector-mapping", [AdminController::class, 'addConnectorMapping']);
 $router->post("/admin/remove-connector-mapping", [AdminController::class, 'removeConnectorMapping']);
 
+// Custom Fields
+$router->get("/admin/custom-fields", [AdminController::class, 'customFields']);
+$router->get("/admin/new-custom-field", [AdminController::class, 'newCustomFieldForm']);
+$router->post("/admin/create-custom-field", [AdminController::class, 'createCustomField']);
+$router->get("/admin/edit-custom-field", [AdminController::class, 'editCustomFieldForm']);
+$router->post("/admin/update-custom-field", [AdminController::class, 'updateCustomField']);
+$router->post("/admin/delete-custom-field", [AdminController::class, 'deleteCustomField']);
+
 // ========================
 // People Routes
 // ========================
 $router->get("/people", [PersonController::class, 'index']);
 $router->get("/people/export", [PersonController::class, 'export']);
+$router->get("/people/edit", [PersonController::class, 'editForm']);
+$router->post("/people/edit", [PersonController::class, 'editSubmit']);
 
 // ========================
 // HR Routes
