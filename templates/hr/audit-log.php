@@ -1,80 +1,98 @@
 <?php
 $actionLabels = [
-    'new_hire'                           => 'New Hire',
-    'transfer'                           => 'Transfer',
-    'termination'                        => 'Termination',
-    'rehire'                             => 'Rehire',
-    'update_access_matrix'               => 'Access Matrix Updated',
-    'create_system'                      => 'System Created',
-    'update_system'                      => 'System Updated',
-    'delete_system'                      => 'System Deleted',
-    'create_job_code'                    => 'Job Code Created',
-    'update_job_code'                    => 'Job Code Updated',
-    'delete_job_code'                    => 'Job Code Deleted',
-    'reconciliation_link_manual'         => 'Manual Link',
-    'reconciliation_bulk_link_manual'    => 'Bulk Link',
-    'reconciliation_unlink_manual'       => 'Unlink',
-    'reconciliation_mark_service_account'   => 'Mark Service Account',
-    'reconciliation_unmark_service_account' => 'Unmark Service Account',
-    'connector_mapping_added'            => 'Connector Mapping Added',
-    'connector_mapping_removed'          => 'Connector Mapping Removed',
-    'reconciliation_started'             => 'Reconciliation Started',
-    'reconciliation_completed'           => 'Reconciliation Completed',
-    'run_connector'                      => 'Connector Run',
+    'new_hire'                           => ['New Hire',               'action-hr'],
+    'transfer'                           => ['Transfer',                'action-hr'],
+    'termination'                        => ['Termination',             'action-hr'],
+    'rehire'                             => ['Rehire',                  'action-hr'],
+    'update_access_matrix'               => ['Access Matrix Updated',   'action-admin'],
+    'create_system'                      => ['System Created',          'action-system'],
+    'update_system'                      => ['System Updated',          'action-system'],
+    'delete_system'                      => ['System Deleted',          'action-system'],
+    'create_job_code'                    => ['Job Code Created',        'action-system'],
+    'update_job_code'                    => ['Job Code Updated',        'action-system'],
+    'delete_job_code'                    => ['Job Code Deleted',        'action-system'],
+    'reconciliation_link_manual'         => ['Manual Link',             'action-recon'],
+    'reconciliation_bulk_link_manual'    => ['Bulk Link',               'action-recon'],
+    'reconciliation_unlink_manual'       => ['Unlink',                  'action-recon'],
+    'reconciliation_mark_service_account'   => ['Mark Svc Account',    'action-recon'],
+    'reconciliation_unmark_service_account' => ['Unmark Svc Account',  'action-recon'],
+    'connector_mapping_added'            => ['Connector Mapping Added', 'action-admin'],
+    'connector_mapping_removed'          => ['Connector Mapping Removed', 'action-admin'],
+    'reconciliation_started'             => ['Recon Started',           'action-recon'],
+    'reconciliation_completed'           => ['Recon Completed',         'action-recon'],
+    'run_connector'                      => ['Connector Run',           'action-admin'],
 ];
 ?>
 <?php include __DIR__ . '/../layout/header.php'; ?>
 
-<h2>Audit Log</h2>
+<div style="display:flex;align-items:baseline;justify-content:space-between;flex-wrap:wrap;gap:12px;margin-bottom:20px">
+    <h2 style="margin:0">Audit Log</h2>
+    <a href="/hr/audit-log/export" class="btn btn-export">Export CSV</a>
+</div>
 
-<div class="quick-actions" style="margin-bottom: 25px;">
-    <a href="/hr/requests" class="action-btn">Back to HR Requests</a>
-    <a href="/hr/audit-log/export" class="action-btn btn-export">Export CSV</a>
+<div style="margin-bottom:20px">
+    <a href="/hr/requests" class="action-btn" style="background:#6c757d">&#8592; HR Requests</a>
 </div>
 
 <?php if (!empty($logs)): ?>
-    <div class="table-wrapper">
-        <table>
-            <thead>
+<div class="table-wrapper">
+    <table style="min-width:900px">
+        <thead>
+            <tr>
+                <th style="width:160px">Time</th>
+                <th style="width:110px">User</th>
+                <th style="width:160px">Action</th>
+                <th style="width:90px">Badge</th>
+                <th>Details</th>
+            </tr>
+        </thead>
+        <tbody>
+            <?php foreach ($logs as $log):
+                $raw     = $log['details'] ?? '{}';
+                $decoded = json_decode($raw, true) ?? [];
+                $summary = $decoded['summary'] ?? null;
+                $action  = (string)$log['action'];
+                [$label, $cls] = $actionLabels[$action] ?? [ucwords(str_replace('_', ' ', $action)), 'action-admin'];
+            ?>
                 <tr>
-                    <th>Time</th>
-                    <th>User</th>
-                    <th>Action</th>
-                    <th>Badge</th>
-                    <th>What Happened</th>
+                    <td style="white-space:nowrap;font-size:0.85rem;color:#555">
+                        <?= htmlspecialchars((string)$log['created_at']) ?>
+                    </td>
+                    <td style="font-size:0.88rem;font-weight:500">
+                        <?= htmlspecialchars((string)$log['username']) ?>
+                    </td>
+                    <td>
+                        <span class="audit-action <?= $cls ?>">
+                            <?= htmlspecialchars($label) ?>
+                        </span>
+                    </td>
+                    <td style="font-size:0.88rem;color:#555">
+                        <?= htmlspecialchars((string)($log['badge_number'] ?? '')) ?>
+                    </td>
+                    <td>
+                        <?php if ($summary !== null): ?>
+                            <span style="font-size:0.9rem"><?= htmlspecialchars($summary) ?></span>
+                            <details style="margin-top:4px">
+                                <summary style="font-size:0.78rem;color:#888;cursor:pointer;user-select:none">Raw JSON</summary>
+                                <pre style="max-width:420px;overflow-x:auto;white-space:pre-wrap;
+                                           font-size:0.78rem;margin:6px 0 0;background:#f8f9fc;
+                                           border:1px solid #e4e8f0;border-radius:4px;padding:8px"><?= htmlspecialchars(json_encode($decoded, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES)) ?></pre>
+                            </details>
+                        <?php else: ?>
+                            <pre style="max-width:420px;overflow-x:auto;white-space:pre-wrap;
+                                       font-size:0.78rem;margin:0;background:#f8f9fc;
+                                       border:1px solid #e4e8f0;border-radius:4px;padding:8px"><?= htmlspecialchars(json_encode($decoded, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES)) ?></pre>
+                        <?php endif; ?>
+                    </td>
                 </tr>
-            </thead>
-            <tbody>
-                <?php foreach ($logs as $log): ?>
-                    <?php
-                        $raw     = $log['details'] ?? '{}';
-                        $decoded = json_decode($raw, true) ?? [];
-                        $summary = $decoded['summary'] ?? null;
-                        $action  = (string)$log['action'];
-                        $label   = $actionLabels[$action] ?? ucwords(str_replace('_', ' ', $action));
-                    ?>
-                    <tr>
-                        <td style="white-space: nowrap;"><?= htmlspecialchars((string)$log['created_at']) ?></td>
-                        <td><?= htmlspecialchars((string)$log['username']) ?></td>
-                        <td><strong><?= htmlspecialchars($label) ?></strong></td>
-                        <td><?= htmlspecialchars((string)($log['badge_number'] ?? '')) ?></td>
-                        <td>
-                            <?php if ($summary !== null): ?>
-                                <span><?= htmlspecialchars($summary) ?></span>
-                                <details style="margin-top: 4px;">
-                                    <summary style="font-size: 11px; color: #888; cursor: pointer;">Raw details</summary>
-                                    <pre style="max-width: 380px; overflow-x: auto; white-space: pre-wrap; font-size: 11px; margin-top: 4px;"><?= htmlspecialchars(json_encode($decoded, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES)) ?></pre>
-                                </details>
-                            <?php else: ?>
-                                <pre style="max-width: 400px; overflow-x: auto; white-space: pre-wrap; font-size: 12px;"><?= htmlspecialchars(json_encode($decoded, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES)) ?></pre>
-                            <?php endif; ?>
-                        </td>
-                    </tr>
-                <?php endforeach; ?>
-            </tbody>
-        </table>
-    </div>
+            <?php endforeach; ?>
+        </tbody>
+    </table>
+</div>
 <?php else: ?>
-    <p>No audit logs found yet.</p>
+    <div style="background:white;border-radius:8px;padding:40px;text-align:center;color:#666;box-shadow:0 2px 8px rgba(0,0,0,0.06)">
+        No audit log entries yet.
+    </div>
 <?php endif; ?>
+
 <?php include __DIR__ . '/../layout/footer.php'; ?>

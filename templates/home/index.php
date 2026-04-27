@@ -1,66 +1,372 @@
 <?php include __DIR__ . '/../layout/header.php'; ?>
 
-<h2>Welcome back, <?= htmlspecialchars($user['displayname']) ?>!</h2>
+<?php
+/* ── Helpers ─────────────────────────────────────────────────────────── */
+function timeAgo(?string $ts): string {
+    if (!$ts) return 'Never';
+    $diff = max(0, time() - strtotime($ts));
+    if ($diff < 60)     return 'Just now';
+    if ($diff < 3600)   return round($diff / 60) . 'm ago';
+    if ($diff < 86400)  return round($diff / 3600) . 'h ago';
+    if ($diff < 604800) return round($diff / 86400) . 'd ago';
+    return date('M j', strtotime($ts));
+}
 
-<div class="dashboard-grid">
+$requestTypeLabels = [
+    'new_hire'    => 'New Hire',
+    'transfer'    => 'Transfer',
+    'termination' => 'Termination',
+    'rehire'      => 'Rehire',
+];
 
-    <!-- Active People Card -->
-    <div class="stat-card">
-        <div class="stat-icon">👥</div>
-        <h3>Active People</h3>
-        <p class="stat-number"><?= number_format($activePeopleCount) ?></p>
-        <a href="/people" class="stat-link">View all active people →</a>
-    </div>
+$auditActionLabels = [
+    'new_hire'                              => ['New Hire',           'action-hr'],
+    'transfer'                              => ['Transfer',            'action-hr'],
+    'termination'                           => ['Termination',         'action-hr'],
+    'rehire'                                => ['Rehire',              'action-hr'],
+    'update_access_matrix'                  => ['Matrix Updated',      'action-admin'],
+    'create_system'                         => ['System Created',       'action-system'],
+    'update_system'                         => ['System Updated',       'action-system'],
+    'delete_system'                         => ['System Deleted',       'action-system'],
+    'create_job_code'                       => ['Job Code Created',     'action-system'],
+    'update_job_code'                       => ['Job Code Updated',     'action-system'],
+    'delete_job_code'                       => ['Job Code Deleted',     'action-system'],
+    'reconciliation_link_manual'            => ['Manual Link',          'action-recon'],
+    'reconciliation_bulk_link_manual'       => ['Bulk Link',            'action-recon'],
+    'reconciliation_unlink_manual'          => ['Unlink',               'action-recon'],
+    'reconciliation_mark_service_account'   => ['Mark Svc Acct',        'action-recon'],
+    'reconciliation_unmark_service_account' => ['Unmark Svc Acct',      'action-recon'],
+    'reconciliation_started'                => ['Recon Started',         'action-recon'],
+    'reconciliation_completed'              => ['Recon Completed',       'action-recon'],
+    'run_connector'                         => ['Connector Run',         'action-admin'],
+];
+?>
 
-    <!-- Recent Requests Card -->
-    <div class="stat-card">
-        <div class="stat-icon">📋</div>
-        <h3>Recent Requests</h3>
-        <p class="stat-number"><?= count($recentRequests) ?></p>
-        <a href="/hr/requests" class="stat-link">View all requests →</a>
-    </div>
-
-    <!-- Last 30 Days Card -->
-    <div class="stat-card">
-        <div class="stat-icon">📅</div>
-        <h3>Last 30 Days</h3>
-        <p class="stat-number"><?= number_format($totalRequests) ?></p>
-        <p class="stat-label">HR Requests</p>
-    </div>
+<!-- ── Welcome header ─────────────────────────────────────────────────── -->
+<div class="dash-welcome">
+    Welcome back, <?= htmlspecialchars($user['displayname'] ?? $user['username'] ?? 'User') ?>!
+    <?php if ($isAdmin): ?>
+        <span class="role-badge role-badge-admin">Admin</span>
+    <?php elseif ($isHr): ?>
+        <span class="role-badge role-badge-hr">HR</span>
+    <?php endif; ?>
 </div>
 
-<h3>Recent Activity</h3>
+<!-- ── People overview (all users) ───────────────────────────────────── -->
+<section class="dash-section">
+    <h3 class="dash-section-title">People</h3>
+    <div class="kpi-grid" style="grid-template-columns: repeat(auto-fill, minmax(160px, 1fr))">
+        <a href="/people" class="kpi-card kpi-success">
+            <div class="kpi-value"><?= number_format($activePeopleCount) ?></div>
+            <div class="kpi-label">Active Employees</div>
+        </a>
+        <a href="/hr/terminated-people" class="kpi-card kpi-muted">
+            <div class="kpi-value"><?= number_format($terminatedCount) ?></div>
+            <div class="kpi-label">Terminated</div>
+        </a>
+        <?php if ($isHr): ?>
+        <a href="/hr/new-hire" class="kpi-card">
+            <div class="kpi-value"><?= $requestTypeCounts['new_hire'] ?></div>
+            <div class="kpi-label">New Hires (30d)</div>
+        </a>
+        <a href="/hr/requests" class="kpi-card">
+            <div class="kpi-value"><?= $requestTypeCounts['transfer'] ?></div>
+            <div class="kpi-label">Transfers (30d)</div>
+        </a>
+        <a href="/hr/requests" class="kpi-card">
+            <div class="kpi-value"><?= $requestTypeCounts['termination'] ?></div>
+            <div class="kpi-label">Terminations (30d)</div>
+        </a>
+        <?php if ($requestTypeCounts['rehire'] > 0): ?>
+        <a href="/hr/requests" class="kpi-card kpi-info">
+            <div class="kpi-value"><?= $requestTypeCounts['rehire'] ?></div>
+            <div class="kpi-label">Rehires (30d)</div>
+        </a>
+        <?php endif; ?>
+        <?php endif; ?>
+    </div>
+</section>
 
-<?php if (!empty($recentRequests)): ?>
-    <table>
-        <thead>
-            <tr>
-                <th>ID</th>
-                <th>Type</th>
-                <th>Name</th>
-                <th>Date</th>
-                <th>Status</th>
-            </tr>
-        </thead>
-        <tbody>
-            <?php foreach ($recentRequests as $r): ?>
+<!-- ── HR Activity ────────────────────────────────────────────────────── -->
+<?php if ($isHr): ?>
+<section class="dash-section">
+    <h3 class="dash-section-title">
+        Recent HR Activity
+        <a href="/hr/requests" class="section-link">View all requests →</a>
+    </h3>
+
+    <?php if (!empty($recentRequests)): ?>
+    <div class="table-wrapper" style="margin-bottom:0">
+        <table class="table-compact">
+            <thead>
                 <tr>
-                    <td><?= (int)$r["request_id"] ?></td>
-                    <td><?= htmlspecialchars($r["request_type"] ?? '') ?></td>
-                    <td><?= htmlspecialchars($r["first_name"] . " " . $r["last_name"]) ?></td>
-                    <td><?= htmlspecialchars($r["start_or_effective_date"] ?? '') ?></td>
-                    <td><?= htmlspecialchars($r["status"] ?? 'Requested') ?></td>
+                    <th style="width:50px">#</th>
+                    <th style="width:110px">Type</th>
+                    <th>Name</th>
+                    <th style="width:100px">Badge</th>
+                    <th style="width:110px">Date</th>
+                    <th style="width:90px">Status</th>
                 </tr>
-            <?php endforeach; ?>
-        </tbody>
-    </table>
-<?php else: ?>
-    <p>No recent activity found.</p>
+            </thead>
+            <tbody>
+                <?php foreach ($recentRequests as $r): ?>
+                    <tr>
+                        <td style="color:#aaa"><?= (int)$r['request_id'] ?></td>
+                        <td>
+                            <?php
+                            $rt = $r['request_type'] ?? '';
+                            $rtClass = match($rt) {
+                                'new_hire'    => 'badge-success',
+                                'transfer'    => 'badge-info',
+                                'termination' => 'badge-danger',
+                                'rehire'      => 'badge-purple',
+                                default       => 'badge-secondary',
+                            };
+                            ?>
+                            <span class="badge <?= $rtClass ?>">
+                                <?= htmlspecialchars($requestTypeLabels[$rt] ?? $rt) ?>
+                            </span>
+                        </td>
+                        <td><strong><?= htmlspecialchars($r['first_name'] . ' ' . $r['last_name']) ?></strong></td>
+                        <td style="color:#555"><?= htmlspecialchars((string)($r['badge_number'] ?? '')) ?></td>
+                        <td style="color:#555"><?= htmlspecialchars((string)($r['start_or_effective_date'] ?? '')) ?></td>
+                        <td>
+                            <?php $status = $r['status'] ?? ''; ?>
+                            <span class="badge <?= $status === 'submitted' ? 'badge-warning' : 'badge-secondary' ?>">
+                                <?= htmlspecialchars(ucfirst($status)) ?>
+                            </span>
+                        </td>
+                    </tr>
+                <?php endforeach; ?>
+            </tbody>
+        </table>
+    </div>
+    <?php else: ?>
+        <div style="background:white;border-radius:8px;padding:28px;text-align:center;color:#aaa;font-size:0.9rem;box-shadow:0 1px 6px rgba(0,0,0,0.06)">
+            No HR requests yet.
+            <a href="/hr/new-hire" class="action-link" style="margin-left:6px">Submit a new hire →</a>
+        </div>
+    <?php endif; ?>
+
+    <div class="quick-link-row" style="margin-top:12px">
+        <a href="/hr/new-hire"   class="btn btn-transfer">+ New Hire</a>
+        <a href="/people"        class="btn btn-transfer">People Directory</a>
+        <a href="/hr/requests"   class="btn btn-secondary">All HR Requests</a>
+    </div>
+</section>
 <?php endif; ?>
 
-<div class="quick-actions">
-    <a href="/hr/new-hire" class="action-btn">+ New Hire Request</a>
-    <a href="/people" class="action-btn">Manage People (Transfer / Terminate)</a>
+<!-- ── Admin sections ─────────────────────────────────────────────────── -->
+<?php if ($isAdmin): ?>
+
+<!-- ── Reconciliation Health ──────────────────────────────────────────── -->
+<section class="dash-section">
+    <h3 class="dash-section-title">
+        Reconciliation Health
+        <a href="/admin/reconciliation" class="section-link">Full report →</a>
+    </h3>
+
+    <?php if (empty($reconSummary)): ?>
+        <div style="background:white;border-radius:8px;padding:24px 20px;color:#666;font-size:0.9rem;box-shadow:0 1px 6px rgba(0,0,0,0.06);display:flex;align-items:center;gap:14px">
+            <span style="font-size:1.8rem">⚡</span>
+            <div>
+                Reconciliation has not been run yet.
+                <a href="/admin/reconciliation" class="action-link" style="margin-left:6px">Run now →</a>
+            </div>
+        </div>
+    <?php else: ?>
+        <!-- Global totals -->
+        <div class="kpi-grid" style="margin-bottom:16px">
+            <div class="kpi-card">
+                <div class="kpi-value"><?= number_format($adminCounts['recon_total']) ?></div>
+                <div class="kpi-label">Total Records</div>
+            </div>
+            <a href="/admin/reconciliation?issues=correct" class="kpi-card kpi-success">
+                <div class="kpi-value"><?= number_format($adminCounts['recon_correct']) ?></div>
+                <div class="kpi-label">Correct</div>
+            </a>
+            <a href="/admin/reconciliation?issues=ghost" class="kpi-card <?= $adminCounts['recon_ghost'] > 0 ? 'kpi-danger' : 'kpi-muted' ?>">
+                <div class="kpi-value"><?= number_format($adminCounts['recon_ghost']) ?></div>
+                <div class="kpi-label">Ghosts</div>
+            </a>
+            <a href="/admin/reconciliation?issues=missing_access" class="kpi-card <?= $adminCounts['recon_issues'] > 0 ? 'kpi-warning' : 'kpi-muted' ?>">
+                <div class="kpi-value"><?= number_format($adminCounts['recon_issues']) ?></div>
+                <div class="kpi-label">Access Issues</div>
+            </a>
+            <a href="/admin/reconciliation?issues=service_account" class="kpi-card kpi-muted">
+                <div class="kpi-value"><?= number_format($adminCounts['recon_svc']) ?></div>
+                <div class="kpi-label">Service Accounts</div>
+            </a>
+        </div>
+
+        <!-- Per-source breakdown -->
+        <?php if (count($reconSummary) > 1): ?>
+        <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px">
+            <?php foreach ($reconSummary as $row):
+                $src   = htmlspecialchars($row['source_system']);
+                $ghost = (int)$row['ghost'];
+                $issues = (int)$row['access_issues'];
+                $health = ($ghost === 0 && $issues === 0) ? 'ok' : (($ghost > 0) ? 'error' : 'warn');
+            ?>
+            <a href="/admin/reconciliation?source_system=<?= urlencode($row['source_system']) ?>"
+               style="background:white;border-radius:8px;padding:12px 14px;box-shadow:0 1px 6px rgba(0,0,0,0.06);
+                      text-decoration:none;color:inherit;display:block;
+                      border-left:3px solid <?= $health === 'ok' ? '#28a745' : ($health === 'error' ? '#dc3545' : '#ffc107') ?>">
+                <div style="font-weight:700;font-size:0.88rem;color:#1a3c6e;margin-bottom:4px"><?= $src ?></div>
+                <div style="font-size:0.8rem;color:#555;line-height:1.7">
+                    <span><?= (int)$row['total'] ?> records</span>
+                    &nbsp;·&nbsp;
+                    <span style="color:#0f5132"><?= (int)$row['correct'] ?> correct</span>
+                    <?php if ($ghost > 0): ?>
+                        &nbsp;·&nbsp;<span style="color:#7a1a22"><?= $ghost ?> ghost</span>
+                    <?php endif; ?>
+                    <?php if ($issues > 0): ?>
+                        &nbsp;·&nbsp;<span style="color:#7c5c00"><?= $issues ?> issues</span>
+                    <?php endif; ?>
+                </div>
+            </a>
+            <?php endforeach; ?>
+        </div>
+        <?php endif; ?>
+    <?php endif; ?>
+</section>
+
+<!-- ── Connectors ─────────────────────────────────────────────────────── -->
+<section class="dash-section">
+    <h3 class="dash-section-title">
+        Connectors
+        <a href="/admin/connectors" class="section-link">Manage →</a>
+    </h3>
+
+    <?php if (empty($connectors)): ?>
+        <div style="background:white;border-radius:8px;padding:24px 20px;color:#666;font-size:0.9rem;box-shadow:0 1px 6px rgba(0,0,0,0.06)">
+            No connectors configured. Add a connector folder under <code>src/Connectors/</code>.
+        </div>
+    <?php else: ?>
+        <div class="connector-grid">
+            <?php foreach ($connectors as $connector):
+                $lastRun    = $connector['last_run'] ?? null;
+                $runStatus  = $lastRun['status'] ?? null;
+                $runTime    = $lastRun['finished_at'] ?? null;
+                $isActive   = (bool)($connector['active'] ?? false);
+
+                if (!$isActive) {
+                    $cardClass = 'status-never';
+                } elseif ($runStatus === 'success') {
+                    $cardClass = 'status-ok';
+                } elseif ($runStatus !== null) {
+                    $cardClass = 'status-error';
+                } else {
+                    $cardClass = 'status-never';
+                }
+            ?>
+            <div class="connector-card <?= $cardClass ?>">
+                <div class="connector-name"><?= htmlspecialchars($connector['name']) ?></div>
+                <div class="connector-meta">
+                    <?php if (!$isActive): ?>
+                        <span class="badge badge-secondary">Disabled</span>
+                    <?php elseif ($runStatus === 'success'): ?>
+                        <span class="badge badge-success">&#10003; OK</span>
+                        <span style="margin-left:6px;color:#6c757d"><?= timeAgo($runTime) ?></span>
+                    <?php elseif ($runStatus !== null): ?>
+                        <span class="badge badge-danger">&#10007; <?= htmlspecialchars($runStatus) ?></span>
+                        <span style="margin-left:6px;color:#6c757d"><?= timeAgo($runTime) ?></span>
+                    <?php else: ?>
+                        <span class="badge badge-secondary">Never run</span>
+                    <?php endif; ?>
+                    <br>
+                    <span style="font-size:0.77rem;color:#aaa"><?= htmlspecialchars($connector['key']) ?></span>
+                </div>
+            </div>
+            <?php endforeach; ?>
+        </div>
+    <?php endif; ?>
+</section>
+
+<!-- ── Administration overview ────────────────────────────────────────── -->
+<section class="dash-section">
+    <h3 class="dash-section-title">Administration</h3>
+    <div class="kpi-grid">
+        <a href="/admin/systems" class="kpi-card">
+            <div class="kpi-value"><?= $adminCounts['systems'] ?></div>
+            <div class="kpi-label">Active Systems</div>
+        </a>
+        <a href="/admin/job-codes" class="kpi-card">
+            <div class="kpi-value"><?= $adminCounts['job_codes'] ?></div>
+            <div class="kpi-label">Job Codes</div>
+        </a>
+        <a href="/admin/custom-fields" class="kpi-card">
+            <div class="kpi-value"><?= $adminCounts['custom_fields'] ?></div>
+            <div class="kpi-label">Custom Fields</div>
+        </a>
+    </div>
+    <div class="quick-link-row">
+        <a href="/admin/access-matrix"  class="btn btn-transfer">Access Matrix</a>
+        <a href="/admin/reconciliation" class="btn btn-transfer">Reconciliation</a>
+        <a href="/admin/connectors"     class="btn btn-transfer">Connectors</a>
+        <a href="/admin/systems"        class="btn btn-secondary">Systems</a>
+        <a href="/admin/job-codes"      class="btn btn-secondary">Job Codes</a>
+        <a href="/admin/custom-fields"  class="btn btn-secondary">Custom Fields</a>
+        <a href="/hr/audit-log"         class="btn btn-secondary">Audit Log</a>
+    </div>
+</section>
+
+<!-- ── Recent Audit Activity ──────────────────────────────────────────── -->
+<section class="dash-section">
+    <h3 class="dash-section-title">
+        Recent Audit Activity
+        <a href="/hr/audit-log" class="section-link">Full log →</a>
+    </h3>
+
+    <?php if (!empty($recentAudit)): ?>
+    <div class="table-wrapper" style="margin-bottom:0">
+        <table class="table-compact">
+            <thead>
+                <tr>
+                    <th style="width:110px">When</th>
+                    <th style="width:120px">User</th>
+                    <th style="width:150px">Action</th>
+                    <th style="width:90px">Badge</th>
+                    <th>Summary</th>
+                </tr>
+            </thead>
+            <tbody>
+                <?php foreach ($recentAudit as $log):
+                    $action  = (string)$log['action'];
+                    [$label, $cls] = $auditActionLabels[$action] ?? [ucwords(str_replace('_', ' ', $action)), 'action-admin'];
+                    $decoded = json_decode((string)($log['details'] ?? '{}'), true) ?? [];
+                    $summary = $decoded['summary'] ?? null;
+                ?>
+                <tr>
+                    <td style="white-space:nowrap;color:#888"><?= timeAgo((string)$log['created_at']) ?></td>
+                    <td style="font-weight:500"><?= htmlspecialchars((string)$log['username']) ?></td>
+                    <td><span class="audit-action <?= $cls ?>"><?= htmlspecialchars($label) ?></span></td>
+                    <td style="color:#555"><?= htmlspecialchars((string)($log['badge_number'] ?? '')) ?></td>
+                    <td style="color:#555;font-size:0.82rem">
+                        <?= $summary !== null ? htmlspecialchars($summary) : '' ?>
+                    </td>
+                </tr>
+                <?php endforeach; ?>
+            </tbody>
+        </table>
+    </div>
+    <?php else: ?>
+        <div style="background:white;border-radius:8px;padding:24px;text-align:center;color:#aaa;font-size:0.9rem;box-shadow:0 1px 6px rgba(0,0,0,0.06)">
+            No audit activity yet.
+        </div>
+    <?php endif; ?>
+</section>
+
+<?php endif; /* isAdmin */ ?>
+
+<!-- ── HR-only quick actions (non-admin HR users) ─────────────────────── -->
+<?php if ($isHr && !$isAdmin): ?>
+<div class="quick-link-row">
+    <a href="/hr/new-hire"    class="action-btn">+ New Hire</a>
+    <a href="/people"         class="action-btn">People Directory</a>
+    <a href="/hr/requests"    class="action-btn">All HR Requests</a>
+    <a href="/hr/audit-log"   class="action-btn" style="background:#6c757d">Audit Log</a>
 </div>
+<?php endif; ?>
 
 <?php include __DIR__ . '/../layout/footer.php'; ?>

@@ -1,52 +1,54 @@
 <?php include __DIR__ . '/../layout/header.php'; ?>
 
-<h2>Access Control Matrix</h2>
-
-<p>This matrix shows which systems are linked to each job code.</p>
-
-<div class="mb-3">
+<div style="display:flex;align-items:baseline;justify-content:space-between;flex-wrap:wrap;gap:12px;margin-bottom:16px">
+    <h2 style="margin:0">Access Matrix</h2>
     <a href="/admin/edit-access-matrix" class="btn btn-transfer">Edit Matrix</a>
-    <a href="/admin/systems" class="btn btn-transfer">Manage Systems</a>
-    <a href="/admin/job-codes" class="btn btn-transfer">Manage Job Codes</a>
 </div>
 
+<p style="color:#555;margin-bottom:20px">Which systems each job code grants access to.</p>
+
+
 <?php if (!empty($jobCodes) && !empty($systems)): ?>
-    <div class="table-responsive">
-        <table class="table table-bordered table-hover">
-            <thead class="thead-light">
+<div class="table-wrapper">
+    <table style="min-width:600px">
+        <thead>
+            <tr>
+                <th style="min-width:200px">Job Code</th>
+                <?php foreach ($systems as $system): ?>
+                    <th style="text-align:center;min-width:90px" title="<?= htmlspecialchars($system['description']) ?>">
+                        <?= htmlspecialchars($system['system_name']) ?>
+                    </th>
+                <?php endforeach; ?>
+            </tr>
+        </thead>
+        <tbody>
+            <?php foreach ($jobCodes as $jobCode): ?>
                 <tr>
-                    <th style="min-width: 200px;">Job Code</th>
+                    <td>
+                        <strong><?= htmlspecialchars($jobCode['job_code']) ?></strong>
+                        <?php if (!empty($jobCode['description'])): ?>
+                            <br><span style="font-size:0.82rem;color:#6c757d"><?= htmlspecialchars($jobCode['description']) ?></span>
+                        <?php endif; ?>
+                    </td>
                     <?php foreach ($systems as $system): ?>
-                        <th class="text-center" style="min-width: 100px;" title="<?= htmlspecialchars($system['description']) ?>">
-                            <?= htmlspecialchars($system['system_name']) ?>
-                        </th>
+                        <td style="text-align:center">
+                            <?php if (isset($matrix[$jobCode['job_code_id']][$system['system_id']])): ?>
+                                <span class="badge badge-success" style="padding:4px 8px">&#10003;</span>
+                            <?php else: ?>
+                                <span style="color:#ccc">&#8212;</span>
+                            <?php endif; ?>
+                        </td>
                     <?php endforeach; ?>
                 </tr>
-            </thead>
-            <tbody>
-                <?php foreach ($jobCodes as $jobCode): ?>
-                    <tr>
-                        <td>
-                            <strong><?= htmlspecialchars($jobCode['job_code']) ?></strong><br>
-                            <small class="text-muted"><?= htmlspecialchars($jobCode['description']) ?></small>
-                        </td>
-                        <?php foreach ($systems as $system): ?>
-                            <td class="text-center">
-                                <?php if (isset($matrix[$jobCode['job_code_id']][$system['system_id']])): ?>
-                                    <span class="badge badge-success">✓</span>
-                                <?php else: ?>
-                                    <span class="text-muted">-</span>
-                                <?php endif; ?>
-                            </td>
-                        <?php endforeach; ?>
-                    </tr>
-                <?php endforeach; ?>
-            </tbody>
-        </table>
-    </div>
+            <?php endforeach; ?>
+        </tbody>
+    </table>
+</div>
 <?php else: ?>
-    <div class="alert alert-info">
-        No job codes or systems found. Please <a href="/admin/job-codes">add job codes</a> and <a href="/admin/systems">add systems</a> first.
+    <div style="background:white;border-radius:8px;padding:40px;text-align:center;color:#666;box-shadow:0 2px 8px rgba(0,0,0,0.06)">
+        No job codes or systems defined yet.
+        <a href="/admin/job-codes" class="action-link">Add job codes</a> and
+        <a href="/admin/systems" class="action-link">add systems</a> first.
     </div>
 <?php endif; ?>
 

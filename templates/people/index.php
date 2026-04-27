@@ -2,22 +2,24 @@
 
 <h2>Active People</h2>
 
-<!-- Search Form -->
-<form method="GET" action="/people" style="margin-bottom: 20px;">
-    <div style="display: flex; gap: 10px; align-items: center;">
-        <input type="text" name="search" value="<?= htmlspecialchars($search ?? '') ?>"
-            placeholder="Search by name, badge, prox card, or custom fields..."
-            style="flex: 1; padding: 8px; border: 1px solid #ccc; border-radius: 4px;">
-        <button type="submit" class="action-btn" style="padding: 8px 16px;">Search</button>
+<!-- Search bar -->
+<div class="search-bar">
+    <form method="GET" action="/people" style="display:contents">
+        <input type="text" name="search"
+               value="<?= htmlspecialchars($search ?? '') ?>"
+               placeholder="Search by name, badge, prox card, or custom fields…">
+        <button type="submit" class="btn btn-transfer" style="margin:0">Search</button>
         <?php if (!empty($search)): ?>
-            <a href="/people" class="action-btn" style="padding: 8px 16px; background: #6c757d;">Clear</a>
+            <a href="/people" class="btn btn-secondary" style="margin:0">Clear</a>
         <?php endif; ?>
         <a href="/people/export?<?= http_build_query(['search' => $search ?? '']) ?>"
-            class="action-btn btn-export">Export CSV</a>
-    </div>
-</form>
+           class="btn btn-export" style="margin:0 0 0 auto">Export CSV</a>
+    </form>
+</div>
 
 <?php if (!empty($rows)): ?>
+
+<div class="table-wrapper">
     <table>
         <thead>
             <tr>
@@ -39,14 +41,13 @@
                 $pos   = htmlspecialchars((string)($r['positions_display'] ?? ''));
             ?>
                 <tr>
-                    <td><?= $badge ?></td>
-                    <td><?= $name ?></td>
+                    <td><code style="background:none;border:none;padding:0;font-size:0.9em;color:#555"><?= $badge ?></code></td>
+                    <td><strong><?= $name ?></strong></td>
                     <td><?= $prox ?></td>
                     <td><?= $pos ?></td>
                     <?php foreach ($listFields as $lf):
                         $fid = (int)$lf['field_id'];
                         $val = $r['_custom'][$fid] ?? '';
-                        // Render booleans as Yes/No
                         if ($lf['field_type'] === 'boolean') {
                             $val = ($val === '1') ? 'Yes' : (($val === '0') ? 'No' : '');
                         }
@@ -54,7 +55,7 @@
                         <td><?= htmlspecialchars((string)$val) ?></td>
                     <?php endforeach; ?>
                     <td class="actions-col">
-                        <a href="/people/edit?person_id=<?= (int)$r['person_id'] ?>" class="btn btn-transfer">Edit Fields</a>
+                        <a href="/people/edit?person_id=<?= (int)$r['person_id'] ?>" class="btn btn-transfer">Edit</a>
                         <a href="/hr/transfer?badge=<?= $badge ?>" class="btn btn-transfer">Transfer</a>
                         <a href="/hr/termination?badge=<?= $badge ?>" class="btn btn-terminate">Terminate</a>
                     </td>
@@ -62,38 +63,36 @@
             <?php endforeach; ?>
         </tbody>
     </table>
+</div>
 
-    <!-- Pagination -->
-    <div style="margin-top: 20px; text-align: center;">
-        <p style="margin-bottom: 10px;">
-            Showing <?= $offset + 1 ?>–<?= min($offset + count($rows), $total) ?> of <?= number_format($total) ?> people
-        </p>
-        <div>
-            <?php if ($page > 1): ?>
-                <a href="?<?= http_build_query(array_merge($_GET, ['page' => $page - 1])) ?>" class="action-btn" style="margin-right: 10px;">← Previous</a>
-            <?php endif; ?>
+<!-- Pagination -->
+<p class="pagination-info">
+    Showing <?= $offset + 1 ?>–<?= min($offset + count($rows), $total) ?> of <?= number_format($total) ?> people
+</p>
+<div class="pagination">
+    <?php if ($page > 1): ?>
+        <a href="?<?= http_build_query(array_merge($_GET, ['page' => $page - 1])) ?>" class="page-link">&#8592; Prev</a>
+    <?php endif; ?>
 
-            <?php for ($i = max(1, $page - 2); $i <= min($totalPages, $page + 2); $i++): ?>
-                <?php if ($i === $page): ?>
-                    <span style="margin: 0 5px; font-weight: bold;"><?= $i ?></span>
-                <?php else: ?>
-                    <a href="?<?= http_build_query(array_merge($_GET, ['page' => $i])) ?>" style="margin: 0 5px;"><?= $i ?></a>
-                <?php endif; ?>
-            <?php endfor; ?>
+    <?php for ($i = max(1, $page - 2); $i <= min($totalPages, $page + 2); $i++): ?>
+        <a href="?<?= http_build_query(array_merge($_GET, ['page' => $i])) ?>"
+           class="page-link <?= $i === $page ? 'active' : '' ?>"><?= $i ?></a>
+    <?php endfor; ?>
 
-            <?php if ($page < $totalPages): ?>
-                <a href="?<?= http_build_query(array_merge($_GET, ['page' => $page + 1])) ?>" class="action-btn" style="margin-left: 10px;">Next →</a>
-            <?php endif; ?>
-        </div>
-    </div>
+    <?php if ($page < $totalPages): ?>
+        <a href="?<?= http_build_query(array_merge($_GET, ['page' => $page + 1])) ?>" class="page-link">Next &#8594;</a>
+    <?php endif; ?>
+</div>
 
 <?php else: ?>
-    <p>No active people found<?php if (!empty($search)): ?> matching "<?= htmlspecialchars($search) ?>"<?php endif; ?>.</p>
+    <div style="background:white;border-radius:8px;padding:40px;text-align:center;color:#666;box-shadow:0 2px 8px rgba(0,0,0,0.06)">
+        No active people found<?php if (!empty($search)): ?> matching "<strong><?= htmlspecialchars($search) ?></strong>"<?php endif; ?>.
+    </div>
 <?php endif; ?>
 
 <div class="quick-actions">
-    <a href="/" class="action-btn">← Back to Dashboard</a>
-    <a href="/hr/terminated-people" class="action-btn">View Terminated Employees</a>
+    <a href="/" class="action-btn">&#8592; Dashboard</a>
+    <a href="/hr/terminated-people" class="action-btn btn-secondary" style="background:#6c757d">Terminated Employees</a>
 </div>
 
 <?php include __DIR__ . '/../layout/footer.php'; ?>

@@ -1,7 +1,6 @@
 <?php include __DIR__ . '/../layout/header.php'; ?>
 
 <?php
-// Merge DB values with POST repopulation for core fields
 $v = function(string $key) use ($person, $old): string {
     return htmlspecialchars((string)(array_key_exists($key, $old) ? ($old[$key] ?? '') : ($person[$key] ?? '')));
 };
@@ -14,18 +13,38 @@ $hireDate    = !empty($person['hire_date'])
 <h2>Edit Person — <?= htmlspecialchars($person['first_name'] . ' ' . $person['last_name']) ?></h2>
 
 <form method="POST" action="/people/edit" class="form-container">
-    <input type="hidden" name="csrf_token"  value="<?= htmlspecialchars(\App\Security\Session::csrfToken(), ENT_QUOTES, 'UTF-8') ?>">
-    <input type="hidden" name="person_id"   value="<?= (int)$person['person_id'] ?>">
+    <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(\App\Security\Session::csrfToken(), ENT_QUOTES, 'UTF-8') ?>">
+    <input type="hidden" name="person_id"  value="<?= (int)$person['person_id'] ?>">
 
-    <!-- ══════════════════════════════════════
-         SECTION 1 — CORE INFORMATION
-    ══════════════════════════════════════ -->
-    <h3 style="margin-top:0; border-bottom:1px solid #ddd; padding-bottom:8px;">Core Information</h3>
+    <!-- Read-only identity strip -->
+    <div class="info-strip" style="margin-bottom:24px">
+        <div class="info-strip-item">
+            <div class="info-label">Badge Number</div>
+            <strong><?= htmlspecialchars((string)$person['badge_number']) ?></strong>
+            <div class="info-note">Use HR workflows to change</div>
+        </div>
+        <div class="info-strip-item">
+            <div class="info-label">Status</div>
+            <?php if ($person['status'] === 'active'): ?>
+                <span class="badge badge-success"><?= $statusLabel ?></span>
+            <?php else: ?>
+                <span class="badge badge-secondary"><?= $statusLabel ?></span>
+            <?php endif; ?>
+            <div class="info-note">Transfer / Terminate / Rehire to change</div>
+        </div>
+        <div class="info-strip-item">
+            <div class="info-label">Hire Date</div>
+            <strong><?= htmlspecialchars($hireDate) ?></strong>
+            <div class="info-note">Derived from HR requests</div>
+        </div>
+    </div>
+
+    <!-- Core fields -->
+    <div class="form-section-header">Core Information</div>
 
     <div style="display:grid; grid-template-columns:1fr 1fr; gap:0 24px;">
-
         <div class="form-group">
-            <label>First Name <span style="color:red">*</span></label>
+            <label>First Name <span style="color:#dc3545">*</span></label>
             <input type="text" name="first_name" value="<?= $v('first_name') ?>" required>
             <?php if (!empty($errors['first_name'])): ?>
                 <div class="field-error"><?= htmlspecialchars(implode(' ', $errors['first_name'])) ?></div>
@@ -33,7 +52,7 @@ $hireDate    = !empty($person['hire_date'])
         </div>
 
         <div class="form-group">
-            <label>Last Name <span style="color:red">*</span></label>
+            <label>Last Name <span style="color:#dc3545">*</span></label>
             <input type="text" name="last_name" value="<?= $v('last_name') ?>" required>
             <?php if (!empty($errors['last_name'])): ?>
                 <div class="field-error"><?= htmlspecialchars(implode(' ', $errors['last_name'])) ?></div>
@@ -56,37 +75,11 @@ $hireDate    = !empty($person['hire_date'])
                 <div class="field-error"><?= htmlspecialchars(implode(' ', $errors['department'])) ?></div>
             <?php endif; ?>
         </div>
-
-    </div>
-
-    <!-- Read-only info row -->
-    <div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:0 24px; background:#f8f9fa; border:1px solid #e9ecef; border-radius:4px; padding:12px 16px; margin-bottom:20px;">
-        <div>
-            <div style="font-size:11px; text-transform:uppercase; color:#6c757d; letter-spacing:.05em; margin-bottom:2px;">Badge Number</div>
-            <strong><?= htmlspecialchars((string)$person['badge_number']) ?></strong>
-            <div style="font-size:11px; color:#6c757d; margin-top:2px;">Not editable — use HR workflows to change</div>
-        </div>
-        <div>
-            <div style="font-size:11px; text-transform:uppercase; color:#6c757d; letter-spacing:.05em; margin-bottom:2px;">Status</div>
-            <?php if ($person['status'] === 'active'): ?>
-                <span class="badge badge-success"><?= $statusLabel ?></span>
-            <?php else: ?>
-                <span class="badge badge-secondary"><?= $statusLabel ?></span>
-            <?php endif; ?>
-            <div style="font-size:11px; color:#6c757d; margin-top:2px;">Use Transfer / Terminate / Rehire workflows to change</div>
-        </div>
-        <div>
-            <div style="font-size:11px; text-transform:uppercase; color:#6c757d; letter-spacing:.05em; margin-bottom:2px;">Hire Date</div>
-            <strong><?= htmlspecialchars($hireDate) ?></strong>
-            <div style="font-size:11px; color:#6c757d; margin-top:2px;">Derived from HR requests — not editable here</div>
-        </div>
     </div>
 
     <?php if (!empty($fields)): ?>
-    <!-- ══════════════════════════════════════
-         SECTION 2 — CUSTOM FIELDS
-    ══════════════════════════════════════ -->
-    <h3 style="border-bottom:1px solid #ddd; padding-bottom:8px;">Custom Fields</h3>
+    <!-- Custom fields -->
+    <div class="form-section-header">Custom Fields</div>
 
     <?php foreach ($fields as $f):
         $fid      = (int)$f['field_id'];
@@ -99,7 +92,7 @@ $hireDate    = !empty($person['hire_date'])
         <div class="form-group">
             <label>
                 <?= htmlspecialchars($label) ?>
-                <?php if ($required): ?><span style="color:red">*</span><?php endif; ?>
+                <?php if ($required): ?><span style="color:#dc3545">*</span><?php endif; ?>
             </label>
 
             <?php if ($type === 'text'): ?>
@@ -147,17 +140,17 @@ $hireDate    = !empty($person['hire_date'])
 
     <div class="form-actions">
         <button type="submit" class="btn btn-transfer">Save Changes</button>
-        <a href="/people" class="btn">Cancel</a>
+        <a href="/people" class="btn btn-secondary">Cancel</a>
     </div>
 </form>
 
 <div class="quick-actions">
-    <a href="/people" class="action-btn">← Back to People</a>
+    <a href="/people" class="action-btn">&#8592; Back to People</a>
     <?php if ($person['status'] === 'active'): ?>
         <a href="/hr/transfer?badge=<?= htmlspecialchars((string)$person['badge_number']) ?>" class="action-btn">Transfer</a>
-        <a href="/hr/termination?badge=<?= htmlspecialchars((string)$person['badge_number']) ?>" class="action-btn">Terminate</a>
+        <a href="/hr/termination?badge=<?= htmlspecialchars((string)$person['badge_number']) ?>" class="action-btn" style="background:#9f2a2a">Terminate</a>
     <?php else: ?>
-        <a href="/hr/rehire?badge=<?= htmlspecialchars((string)$person['badge_number']) ?>" class="action-btn">Rehire</a>
+        <a href="/hr/rehire?badge=<?= htmlspecialchars((string)$person['badge_number']) ?>" class="action-btn" style="background:#198754">Rehire</a>
     <?php endif; ?>
 </div>
 

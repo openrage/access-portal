@@ -2,23 +2,19 @@
 
 <h2>Connectors</h2>
 
-<p>Manage and run self-contained connectors for external systems.</p>
+<p style="color:#555;margin-bottom:20px">Manage and run self-contained connectors for external systems.</p>
 
-<div class="mb-3">
-    <a href="/admin/access-matrix" class="btn btn-transfer">Access Matrix</a>
-    <a href="/admin/systems" class="btn btn-transfer">Manage Systems</a>
-    <a href="/admin/job-codes" class="btn btn-transfer">Manage Job Codes</a>
-</div>
 
 <?php if (!empty($connectors)): ?>
-    <table class="table table-striped">
+<div class="table-wrapper">
+    <table>
         <thead>
             <tr>
                 <th>Name</th>
                 <th>Key</th>
                 <th>Description</th>
-                <th>Status</th>
-                <th>Last Run</th>
+                <th style="width:90px">Status</th>
+                <th style="width:160px">Last Run</th>
                 <th>Actions</th>
             </tr>
         </thead>
@@ -26,8 +22,8 @@
             <?php foreach ($connectors as $connector): ?>
                 <tr>
                     <td><strong><?= htmlspecialchars($connector['name']) ?></strong></td>
-                    <td><?= htmlspecialchars($connector['key']) ?></td>
-                    <td><?= htmlspecialchars($connector['description']) ?></td>
+                    <td><code><?= htmlspecialchars($connector['key']) ?></code></td>
+                    <td style="color:#555;font-size:0.88rem"><?= htmlspecialchars($connector['description']) ?></td>
                     <td>
                         <?php if ($connector['active']): ?>
                             <span class="badge badge-success">Active</span>
@@ -35,29 +31,36 @@
                             <span class="badge badge-secondary">Disabled</span>
                         <?php endif; ?>
                     </td>
-                    <td>
+                    <td style="font-size:0.85rem">
                         <?php if (!empty($connector['last_run'])): ?>
-                            <?= htmlspecialchars((new DateTimeImmutable($connector['last_run']['finished_at']))->format('Y-m-d H:i:s')) ?><br>
-                            <strong><?= htmlspecialchars($connector['last_run']['status']) ?></strong>
+                            <?= htmlspecialchars((new DateTimeImmutable($connector['last_run']['finished_at']))->format('Y-m-d H:i')) ?>
+                            <br>
+                            <?php $runStatus = $connector['last_run']['status']; ?>
+                            <span class="badge <?= $runStatus === 'success' ? 'badge-success' : 'badge-danger' ?>">
+                                <?= htmlspecialchars($runStatus) ?>
+                            </span>
                         <?php else: ?>
-                            <span class="text-muted">Never run</span>
+                            <span style="color:#aaa">Never run</span>
                         <?php endif; ?>
                     </td>
                     <td class="actions-col">
                         <a href="/admin/edit-connector?connector=<?= urlencode($connector['key']) ?>" class="btn btn-transfer">Configure</a>
-                        <a href="/admin/connector-imports?connector=<?= urlencode($connector['key']) ?>" class="btn btn-transfer">View imports</a>
-                        <form method="POST" action="/admin/run-connector" style="display: inline;">
+                        <a href="/admin/connector-imports?connector=<?= urlencode($connector['key']) ?>" class="btn btn-transfer">Imports</a>
+                        <form method="POST" action="/admin/run-connector" style="display:inline">
                             <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(\App\Security\Session::csrfToken(), ENT_QUOTES, 'UTF-8') ?>">
                             <input type="hidden" name="connector_key" value="<?= htmlspecialchars($connector['key']) ?>">
-                            <button type="submit" class="btn btn-transfer">Run now</button>
+                            <button type="submit" class="btn btn-export">&#9654; Run</button>
                         </form>
                     </td>
                 </tr>
             <?php endforeach; ?>
         </tbody>
     </table>
+</div>
 <?php else: ?>
-    <p class="text-muted">No connectors found. Add a new connector folder under <code>src/Connectors/</code>.</p>
+    <div style="background:white;border-radius:8px;padding:40px;text-align:center;color:#666;box-shadow:0 2px 8px rgba(0,0,0,0.06)">
+        No connectors found. Add a connector folder under <code>src/Connectors/</code>.
+    </div>
 <?php endif; ?>
 
 <?php include __DIR__ . '/../layout/footer.php'; ?>
