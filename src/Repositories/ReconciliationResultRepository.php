@@ -242,6 +242,27 @@ final class ReconciliationResultRepository
         return $row ?: null;
     }
 
+    public function findByIds(array $resultIds): array
+    {
+        if (empty($resultIds)) {
+            return [];
+        }
+        $placeholders = implode(',', array_fill(0, count($resultIds), '?'));
+        $stmt = $this->pdo->prepare(
+            "SELECT rr.*,
+                    ci.external_id, ci.full_name, ci.badge_number,
+                    p.first_name, p.last_name,
+                    lp.first_name AS linked_first_name, lp.last_name AS linked_last_name
+             FROM reconciliation_results rr
+             LEFT JOIN connector_imports ci ON rr.import_id = ci.import_id
+             LEFT JOIN people p             ON rr.person_id = p.person_id
+             LEFT JOIN people lp            ON rr.linked_person_id = lp.person_id
+             WHERE rr.result_id IN ({$placeholders})"
+        );
+        $stmt->execute(array_map('intval', $resultIds));
+        return $stmt->fetchAll(\PDO::FETCH_ASSOC);
+    }
+
     /**
      * Manually link a single reconciliation result to a person.
      */

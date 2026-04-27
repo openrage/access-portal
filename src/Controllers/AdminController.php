@@ -865,11 +865,16 @@ class AdminController extends BaseController
 
             $resultRepo->linkToPerson($resultId, $personId, $username);
 
+            $source  = self::formatSourceSystem($result['source_system'] ?? null);
+            $extId   = $result['external_id'] ?? "ID:{$resultId}";
+            $summary = "{$extId} ({$source}) manually linked to {$person['first_name']} {$person['last_name']} by {$username}";
+
             $auditRepo->logAction(
                 $username,
                 'reconciliation_link_manual',
                 $person['badge_number'],
                 [
+                    'summary'      => $summary,
                     'result_id'    => $resultId,
                     'person_id'    => $personId,
                     'person_name'  => $person['first_name'] . ' ' . $person['last_name'],
@@ -928,13 +933,22 @@ class AdminController extends BaseController
                     json_encode(['ok' => false, 'error' => 'Person not found']));
             }
 
-            $count = $resultRepo->bulkLinkToPerson($resultIds, $personId, $username);
+            $preResults = $resultRepo->findByIds($resultIds);
+            $count      = $resultRepo->bulkLinkToPerson($resultIds, $personId, $username);
+
+            $sources    = array_unique(array_filter(array_column($preResults, 'source_system')));
+            $sourceStr  = count($sources) === 1
+                ? self::formatSourceSystem(reset($sources))
+                : (count($sources) > 1 ? 'multiple systems' : 'Unknown');
+            $accountsStr = self::accountsLabel($preResults);
+            $summary = "{$accountsStr} ({$sourceStr}) bulk linked to {$person['first_name']} {$person['last_name']} by {$username}";
 
             $auditRepo->logAction(
                 $username,
                 'reconciliation_bulk_link_manual',
                 $person['badge_number'],
                 [
+                    'summary'     => $summary,
                     'result_ids'  => $resultIds,
                     'person_id'   => $personId,
                     'person_name' => $person['first_name'] . ' ' . $person['last_name'],
@@ -986,13 +1000,22 @@ class AdminController extends BaseController
             $user       = Session::user();
             $username   = $user['username'] ?? 'unknown';
 
-            $count = $resultRepo->bulkUnlinkResults($resultIds, $username);
+            $preResults  = $resultRepo->findByIds($resultIds);
+            $count       = $resultRepo->bulkUnlinkResults($resultIds, $username);
+
+            $accountsStr = self::accountsLabel($preResults);
+            $linkedNames = array_unique(array_filter(array_map(
+                fn($r) => trim(($r['linked_first_name'] ?? '') . ' ' . ($r['linked_last_name'] ?? '')),
+                $preResults
+            )));
+            $fromStr = count($linkedNames) === 1 ? ' from ' . reset($linkedNames) : '';
+            $summary = "{$accountsStr} unlinked{$fromStr} by {$username}";
 
             $auditRepo->logAction(
                 $username,
                 'reconciliation_unlink_manual',
                 null,
-                ['result_ids' => $resultIds, 'unlinked' => $count],
+                ['summary' => $summary, 'result_ids' => $resultIds, 'unlinked' => $count],
                 $_SERVER['REMOTE_ADDR'] ?? 'unknown'
             );
 
@@ -1037,13 +1060,18 @@ class AdminController extends BaseController
             $user       = Session::user();
             $username   = $user['username'] ?? 'unknown';
 
-            $count = $resultRepo->setServiceAccountFlag($resultIds, $flag, $username);
+            $preResults  = $resultRepo->findByIds($resultIds);
+            $count       = $resultRepo->setServiceAccountFlag($resultIds, $flag, $username);
+
+            $accountsStr = self::accountsLabel($preResults);
+            $verb        = $flag ? 'marked as service account' : 'unmarked as service account';
+            $summary     = "{$accountsStr} {$verb} by {$username}";
 
             $auditRepo->logAction(
                 $username,
                 $flag ? 'reconciliation_mark_service_account' : 'reconciliation_unmark_service_account',
                 null,
-                ['result_ids' => $resultIds, 'count' => $count],
+                ['summary' => $summary, 'result_ids' => $resultIds, 'count' => $count],
                 $_SERVER['REMOTE_ADDR'] ?? 'unknown'
             );
 
@@ -1056,6 +1084,29 @@ class AdminController extends BaseController
             return new Response(500, ['Content-Type' => 'application/json'],
                 json_encode(['ok' => false, 'error' => 'Unexpected error: ' . $e->getMessage()]));
         }
+    }
+
+    private static function formatSourceSystem(?string $source): string
+    {
+        if ($source === null || $source === '') {
+            return 'Unknown';
+        }
+        return match(strtolower($source)) {
+            'active_directory', 'ad' => 'Active Directory',
+            default => ucwords(str_replace(['_', '-'], ' ', $source)),
+        };
+    }
+
+    private static function accountsLabel(array $results, int $inline = 5): string
+    {
+        $ids = array_values(array_filter(array_column($results, 'external_id')));
+        if (count($ids) === 0) {
+            return count($results) . ' account(s)';
+        }
+        if (count($ids) <= $inline) {
+            return implode(', ', $ids);
+        }
+        return count($ids) . ' accounts';
     }
 
     public function connectorMappings(): Response

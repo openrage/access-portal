@@ -739,17 +739,20 @@ class HrController extends BaseController
         $auditRepo = new AuditLogRepository($pdo);
         $logs = $auditRepo->getRecent(10000); // Export more for audit log
 
-        $headers = ['Time', 'User', 'Action', 'Badge Number', 'Details', 'IP Address'];
+        $headers = ['Time', 'User', 'Action', 'Badge Number', 'Summary', 'Details (JSON)', 'IP Address'];
         $csvRows = [];
 
         foreach ($logs as $log) {
+            $decoded = json_decode((string)($log['details'] ?? '{}'), true) ?? [];
+            $summary = $decoded['summary'] ?? '';
             $csvRows[] = [
                 (string)$log['created_at'],
                 (string)$log['username'],
                 (string)$log['action'],
                 (string)($log['badge_number'] ?? ''),
+                $summary,
                 (string)$log['details'],
-                (string)$log['ip_address']
+                (string)$log['ip_address'],
             ];
         }
 
