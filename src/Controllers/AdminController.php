@@ -1206,4 +1206,261 @@ class AdminController extends BaseController
         header("Location: /admin/connector-mappings");
         exit;
     }
+
+    // ==========================
+    // Custom Fields Management
+    // ==========================
+
+    public function customFields(): Response
+    {
+        $this->requireAdmin();
+
+        $pdo = $this->getPdo();
+        $repo = new \App\Repositories\PeopleCustomFieldRepository($pdo);
+
+        return $this->render('admin/custom-fields', [
+            'fields' => $repo->listAll(),
+        ]);
+    }
+
+    public function newCustomFieldForm(): Response
+    {
+        $this->requireAdmin();
+        return $this->render('admin/new-custom-field', ['old' => [], 'errors' => []]);
+    }
+
+    public function createCustomField(): Response
+    {
+        $this->requireAdmin();
+        $this->checkCsrfToken('/admin/custom-fields');
+
+        $errors = [];
+        $old    = $_POST;
+
+        $label     = trim($_POST['field_label'] ?? '');
+        $type      = trim($_POST['field_type'] ?? '');
+        $required  = ($_POST['is_required'] ?? '0') === '1';
+        $showList  = ($_POST['show_in_list'] ?? '0') === '1';
+        $sortOrder = (int)($_POST['sort_order'] ?? 0);
+        $rawOptions = trim($_POST['field_options'] ?? '');
+
+        $validTypes = ['text', 'number', 'date', 'select', 'boolean'];
+
+        if ($label === '') {
+            $errors['field_label'][] = 'Label is required.';
+        }
+        if (!in_array($type, $validTypes, true)) {
+            $errors['field_type'][] = 'Please choose a valid field type.';
+        }
+
+        $fieldName = $this->labelToFieldName($label);
+
+        $fieldOptions = null;
+        if ($type === 'select') {
+            $options = array_values(array_filter(array_map('trim', explode("\n", $rawOptions))));
+            if (empty($options)) {
+                $errors['field_options'][] = 'At least one option is required for a dropdown field.';
+            } else {
+                $fieldOptions = json_encode($options);
+            }
+        }
+
+        if (empty($errors)) {
+            $pdo  = $this->getPdo();
+            $repo = new \App\Repositories\PeopleCustomFieldRepository($pdo);
+
+            if ($repo->fieldNameExists($fieldName)) {
+                $errors['field_label'][] = 'A field with that label (or a very similar one) already exists.';
+            }
+        }
+
+        if (!empty($errors)) {
+            return $this->render('admin/new-custom-field', ['old' => $old, 'errors' => $errors]);
+        }
+
+        $pdo  = $this->getPdo();
+        $repo = new \App\Repositories\PeopleCustomFieldRepository($pdo);
+
+        try {
+            $id = $repo->create($label, $fieldName, $type, $fieldOptions, $required, $showList, $sortOrder);
+
+            $this->logAction('create_custom_field', [
+                'field_id'    => $id,
+                'field_label' => $label,
+                'field_type'  => $type,
+            ]);
+
+            \App\Http\Flash::set('success', "Custom field \"{$label}\" created.");
+            header("Location: /admin/custom-fields");
+            exit;
+        } catch (\Throwable $e) {
+            \App\Http\Flash::set('error', 'Failed to create field: ' . $e->getMessage());
+            return $this->render('admin/new-custom-field', ['old' => $old, 'errors' => []]);
+        }
+    }
+
+    public function editCustomFieldForm(): Response
+    {
+        $this->requireAdmin();
+
+        $id = (int)($_GET['field_id'] ?? 0);
+        if ($id <= 0) {
+            \App\Http\Flash::set('error', 'Invalid field ID.');
+            header("Location: /admin/custom-fields");
+            exit;
+        }
+
+        $pdo  = $this->getPdo();
+        $repo = new \App\Repositories\PeopleCustomFieldRepository($pdo);
+        $field = $repo->findById($id);
+
+        if (!$field) {
+            \App\Http\Flash::set('error', 'Field not found.');
+            header("Location: /admin/custom-fields");
+            exit;
+        }
+
+        return $this->render('admin/edit-custom-field', [
+            'field'  => $field,
+            'old'    => [],
+            'errors' => [],
+        ]);
+    }
+
+    public function updateCustomField(): Response
+    {
+        $this->requireAdmin();
+        $this->checkCsrfToken('/admin/custom-fields');
+
+        $id = (int)($_POST['field_id'] ?? 0);
+        if ($id <= 0) {
+            \App\Http\Flash::set('error', 'Invalid field ID.');
+            header("Location: /admin/custom-fields");
+            exit;
+        }
+
+        $errors = [];
+        $old    = $_POST;
+
+        $label      = trim($_POST['field_label'] ?? '');
+        $type       = trim($_POST['field_type'] ?? '');
+        $required   = ($_POST['is_required'] ?? '0') === '1';
+        $showList   = ($_POST['show_in_list'] ?? '0') === '1';
+        $sortOrder  = (int)($_POST['sort_order'] ?? 0);
+        $active     = ($_POST['active'] ?? '0') === '1';
+        $rawOptions = trim($_POST['field_options'] ?? '');
+
+        $validTypes = ['text', 'number', 'date', 'select', 'boolean'];
+
+        if ($label === '') {
+            $errors['field_label'][] = 'Label is required.';
+        }
+        if (!in_array($type, $validTypes, true)) {
+            $errors['field_type'][] = 'Please choose a valid field type.';
+        }
+
+        $fieldName = $this->labelToFieldName($label);
+
+        $fieldOptions = null;
+        if ($type === 'select') {
+            $options = array_values(array_filter(array_map('trim', explode("\n", $rawOptions))));
+            if (empty($options)) {
+                $errors['field_options'][] = 'At least one option is required for a dropdown field.';
+            } else {
+                $fieldOptions = json_encode($options);
+            }
+        }
+
+        if (empty($errors)) {
+            $pdo  = $this->getPdo();
+            $repo = new \App\Repositories\PeopleCustomFieldRepository($pdo);
+
+            if ($repo->fieldNameExists($fieldName, $id)) {
+                $errors['field_label'][] = 'Another field with that label already exists.';
+            }
+        }
+
+        if (!empty($errors)) {
+            $pdo  = $this->getPdo();
+            $repo = new \App\Repositories\PeopleCustomFieldRepository($pdo);
+            return $this->render('admin/edit-custom-field', [
+                'field'  => $repo->findById($id),
+                'old'    => $old,
+                'errors' => $errors,
+            ]);
+        }
+
+        $pdo  = $this->getPdo();
+        $repo = new \App\Repositories\PeopleCustomFieldRepository($pdo);
+
+        try {
+            $repo->update($id, $label, $fieldName, $type, $fieldOptions, $required, $showList, $sortOrder, $active);
+
+            $this->logAction('update_custom_field', [
+                'field_id'    => $id,
+                'field_label' => $label,
+                'field_type'  => $type,
+                'active'      => $active,
+            ]);
+
+            \App\Http\Flash::set('success', "Custom field \"{$label}\" updated.");
+            header("Location: /admin/custom-fields");
+            exit;
+        } catch (\Throwable $e) {
+            \App\Http\Flash::set('error', 'Failed to update field: ' . $e->getMessage());
+            return $this->render('admin/edit-custom-field', [
+                'field'  => $repo->findById($id),
+                'old'    => $old,
+                'errors' => [],
+            ]);
+        }
+    }
+
+    public function deleteCustomField(): Response
+    {
+        $this->requireAdmin();
+        $this->checkCsrfToken('/admin/custom-fields');
+
+        $id = (int)($_POST['field_id'] ?? 0);
+        if ($id <= 0) {
+            \App\Http\Flash::set('error', 'Invalid field ID.');
+            header("Location: /admin/custom-fields");
+            exit;
+        }
+
+        $pdo  = $this->getPdo();
+        $repo = new \App\Repositories\PeopleCustomFieldRepository($pdo);
+        $field = $repo->findById($id);
+
+        if (!$field) {
+            \App\Http\Flash::set('error', 'Field not found.');
+            header("Location: /admin/custom-fields");
+            exit;
+        }
+
+        try {
+            $repo->delete($id);
+
+            $this->logAction('delete_custom_field', [
+                'field_id'    => $id,
+                'field_label' => $field['field_label'],
+            ]);
+
+            \App\Http\Flash::set('success', "Custom field \"{$field['field_label']}\" deleted.");
+        } catch (\Throwable $e) {
+            \App\Http\Flash::set('error', 'Failed to delete field: ' . $e->getMessage());
+        }
+
+        header("Location: /admin/custom-fields");
+        exit;
+    }
+
+    private function labelToFieldName(string $label): string
+    {
+        $name = strtolower(trim($label));
+        $name = preg_replace('/[^a-z0-9\s_]/', '', $name);
+        $name = preg_replace('/[\s]+/', '_', $name);
+        $name = trim($name, '_');
+        return $name ?: 'field';
+    }
 }
