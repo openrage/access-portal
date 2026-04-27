@@ -150,7 +150,9 @@ final class ReconciliationService
         }
 
         // Unmatched imports → ghost
-        $matchedImportIds = array_column(array_values($personImports), 'import_id');
+        // $personImports is keyed by person_id and values are ['import' => ..., ...],
+        // so we must extract import_id from the nested 'import' array.
+        $matchedImportIds = array_map(fn($m) => $m['import']['import_id'], $personImports);
         foreach ($imports as $import) {
             if (!in_array($import['import_id'], $matchedImportIds)) {
                 $this->reconcileGhostImport($import, $sourceSystem);
@@ -175,7 +177,15 @@ final class ReconciliationService
     ): array {
         $personId = $person['person_id'];
         $issues   = [];
-        $details  = ['match_signals' => $matchSignals];
+
+        $scoreBreakdown = !empty($matchSignals)
+            ? implode(' + ', $matchSignals) . ' = ' . $confidence . '%'
+            : '';
+
+        $details  = [
+            'match_signals'   => $matchSignals,
+            'score_breakdown' => $scoreBreakdown,
+        ];
 
         $jobCodeIds  = $this->personJobCodeRepo->listActiveJobCodeIds($personId);
         $jobCodeNames = [];

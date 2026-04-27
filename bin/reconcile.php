@@ -14,7 +14,6 @@ $service = new App\Services\ReconciliationService(
     new App\Repositories\PersonRepository($pdo),
     new App\Repositories\JobCodeRepository($pdo),
     new App\Repositories\ReconciliationResultRepository($pdo),
-    new App\Repositories\ConnectorGroupSystemRepository($pdo),
     new App\Repositories\AuditLogRepository($pdo),
     new App\Repositories\PersonJobCodeRepository($pdo)
 );
