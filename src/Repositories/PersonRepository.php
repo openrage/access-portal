@@ -432,4 +432,42 @@ final class PersonRepository
     $stmt->execute();
     return $stmt->fetchAll();
   }
+
+  /**
+   * Fast search used by the "Link to Person" modal. Returns both active and
+   * terminated people so ghost assignments can be detected later.
+   */
+  public function searchForLinking(string $query, int $limit = 25): array
+  {
+    $q = trim($query);
+    if ($q === '') {
+      $stmt = $this->pdo->prepare(
+        "SELECT person_id, badge_number, first_name, last_name, status
+         FROM people
+         ORDER BY last_name, first_name
+         LIMIT :lim"
+      );
+      $stmt->bindValue(':lim', $limit, PDO::PARAM_INT);
+      $stmt->execute();
+      return $stmt->fetchAll(PDO::FETCH_ASSOC);
+    }
+
+    $stmt = $this->pdo->prepare(
+      "SELECT person_id, badge_number, first_name, last_name, status
+       FROM people
+       WHERE badge_number ILIKE :q
+          OR first_name   ILIKE :q
+          OR last_name    ILIKE :q
+          OR (first_name || ' ' || last_name) ILIKE :q
+       ORDER BY
+           CASE WHEN badge_number = :exact THEN 0 ELSE 1 END,
+           last_name, first_name
+       LIMIT :lim"
+    );
+    $stmt->bindValue(':q',     '%' . $q . '%');
+    $stmt->bindValue(':exact', $q);
+    $stmt->bindValue(':lim',   $limit, PDO::PARAM_INT);
+    $stmt->execute();
+    return $stmt->fetchAll(PDO::FETCH_ASSOC);
+  }
 }

@@ -30,6 +30,22 @@ class BaseController
         }
     }
 
+    /**
+     * CSRF check for AJAX/JSON endpoints.
+     * Returns a 403 JSON Response on failure instead of redirecting.
+     * Usage: if ($err = $this->checkCsrfTokenForAjax()) return $err;
+     */
+    protected function checkCsrfTokenForAjax(): ?Response
+    {
+        try {
+            Session::requireCsrfToken($_POST['csrf_token'] ?? null);
+            return null;
+        } catch (\RuntimeException) {
+            return new Response(403, ['Content-Type' => 'application/json'],
+                json_encode(['ok' => false, 'error' => 'Invalid session token — please reload the page and try again.']));
+        }
+    }
+
     protected function render(string $template, array $data = [], int $status = 200): Response
     {
         $html = View::render($template, $data);

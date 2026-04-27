@@ -86,6 +86,11 @@ $router->post("/admin/delete-job-code", [AdminController::class, 'deleteJobCode'
 // Reconciliation
 $router->get("/admin/reconciliation", [AdminController::class, 'reconciliation']);
 $router->post("/admin/run-reconciliation", [AdminController::class, 'runReconciliation']);
+$router->post("/admin/reconciliation/link", [AdminController::class, 'reconciliationLink']);
+$router->post("/admin/reconciliation/bulk-link", [AdminController::class, 'reconciliationBulkLink']);
+$router->post("/admin/reconciliation/unlink", [AdminController::class, 'reconciliationUnlink']);
+$router->post("/admin/reconciliation/set-service-account", [AdminController::class, 'reconciliationSetServiceAccount']);
+$router->get("/admin/people/search", [AdminController::class, 'peopleSearch']);
 
 // Connector Mappings
 $router->get("/admin/connector-mappings", [AdminController::class, 'connectorMappings']);

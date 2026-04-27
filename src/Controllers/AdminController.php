@@ -710,7 +710,7 @@ class AdminController extends BaseController
     {
         $this->requireAdmin();
 
-        $pdo = $this->getPdo();
+        $pdo        = $this->getPdo();
         $resultRepo = new ReconciliationResultRepository($pdo);
 
         $filters = [];
@@ -727,9 +727,40 @@ class AdminController extends BaseController
             $filters['search'] = $_GET['search'];
         }
 
-        $results = $resultRepo->getResults($filters);
-        $summary = $resultRepo->getSourceSystemSummary();
+        // The 'issues' filter must be applied AFTER enrichment because the DB issues
+        // column stores the reconciliation-engine status (e.g. 'ghost') and is never
+        // updated when a row is manually linked.  The enriched person_issues reflects
+        // the real computed status and is the authoritative value for filtering.
+        $issuesFilter = $filters['issues'] ?? null;
+        $repoFilters  = array_diff_key($filters, ['issues' => null]);
 
+        $rawResults = $resultRepo->getResults($repoFilters);
+
+        // Enrich every row with person-level access status (unions actual systems
+        // across all linked sources and compares against the current access matrix).
+        $reconService = new ReconciliationService(
+            $pdo,
+            new \App\Repositories\ConnectorImportRepository($pdo),
+            new \App\Repositories\PersonRepository($pdo),
+            new \App\Repositories\JobCodeRepository($pdo),
+            $resultRepo,
+            new \App\Repositories\AuditLogRepository($pdo),
+            new \App\Repositories\PersonJobCodeRepository($pdo)
+        );
+        $results = $reconService->enrichResultsWithPersonStatus($rawResults);
+
+        if ($issuesFilter !== null) {
+            $results = array_values(array_filter(
+                $results,
+                static function (array $r) use ($issuesFilter): bool {
+                    $personIssues = $r['person_issues']
+                        ?? json_decode($r['issues'] ?? '[]', true);
+                    return in_array($issuesFilter, $personIssues, true);
+                }
+            ));
+        }
+
+        $summary       = $resultRepo->getSourceSystemSummary();
         $sourceSystems = array_column($summary, 'source_system');
 
         $manager    = new \App\Connectors\ConnectorManager($pdo);
@@ -776,6 +807,255 @@ class AdminController extends BaseController
 
         header("Location: /admin/reconciliation");
         exit;
+    }
+
+    /**
+     * GET /admin/people/search?q=…
+     * Returns JSON array of people for the "Link to Person" modal.
+     */
+    public function peopleSearch(): Response
+    {
+        $this->requireAdmin();
+
+        $q    = trim($_GET['q'] ?? '');
+        $pdo  = $this->getPdo();
+        $repo = new \App\Repositories\PersonRepository($pdo);
+
+        $people = $repo->searchForLinking($q, 25);
+
+        return new Response(200, ['Content-Type' => 'application/json'], json_encode($people));
+    }
+
+    /**
+     * POST /admin/reconciliation/link
+     * Links a single reconciliation result to a chosen person.
+     */
+    public function reconciliationLink(): Response
+    {
+        $this->requireAdmin();
+        if ($err = $this->checkCsrfTokenForAjax()) return $err;
+
+        $resultId = (int)($_POST['result_id'] ?? 0);
+        $personId = (int)($_POST['person_id'] ?? 0);
+
+        if ($resultId <= 0 || $personId <= 0) {
+            return new Response(400, ['Content-Type' => 'application/json'],
+                json_encode(['ok' => false, 'error' => 'result_id and person_id are required']));
+        }
+
+        try {
+            $pdo        = $this->getPdo();
+            $resultRepo = new ReconciliationResultRepository($pdo);
+            $auditRepo  = new AuditLogRepository($pdo);
+            $user       = Session::user();
+            $username   = $user['username'] ?? 'unknown';
+
+            $result = $resultRepo->findById($resultId);
+            if ($result === null) {
+                return new Response(404, ['Content-Type' => 'application/json'],
+                    json_encode(['ok' => false, 'error' => 'Result not found']));
+            }
+
+            $personRepo = new \App\Repositories\PersonRepository($pdo);
+            $person     = $personRepo->findById($personId);
+            if ($person === null) {
+                return new Response(404, ['Content-Type' => 'application/json'],
+                    json_encode(['ok' => false, 'error' => 'Person not found']));
+            }
+
+            $resultRepo->linkToPerson($resultId, $personId, $username);
+
+            $auditRepo->logAction(
+                $username,
+                'reconciliation_link_manual',
+                $person['badge_number'],
+                [
+                    'result_id'    => $resultId,
+                    'person_id'    => $personId,
+                    'person_name'  => $person['first_name'] . ' ' . $person['last_name'],
+                    'external_id'  => $result['external_id'] ?? null,
+                    'source'       => $result['source_system'] ?? null,
+                ],
+                $_SERVER['REMOTE_ADDR'] ?? 'unknown'
+            );
+
+            return new Response(200, ['Content-Type' => 'application/json'], json_encode([
+                'ok'          => true,
+                'person_name' => $person['first_name'] . ' ' . $person['last_name'],
+                'badge'       => $person['badge_number'],
+                'status'      => $person['status'],
+                'csrf_token'  => Session::csrfToken(),
+            ]));
+        } catch (\Throwable $e) {
+            return new Response(500, ['Content-Type' => 'application/json'],
+                json_encode(['ok' => false, 'error' => 'Unexpected error: ' . $e->getMessage()]));
+        }
+    }
+
+    /**
+     * POST /admin/reconciliation/bulk-link
+     * Links multiple reconciliation results to the same person.
+     */
+    public function reconciliationBulkLink(): Response
+    {
+        $this->requireAdmin();
+        if ($err = $this->checkCsrfTokenForAjax()) return $err;
+
+        $raw      = $_POST['result_ids'] ?? '';
+        $personId = (int)($_POST['person_id'] ?? 0);
+
+        $resultIds = array_values(array_filter(
+            array_map('intval', is_array($raw) ? $raw : explode(',', $raw)),
+            fn($id) => $id > 0
+        ));
+
+        if (empty($resultIds) || $personId <= 0) {
+            return new Response(400, ['Content-Type' => 'application/json'],
+                json_encode(['ok' => false, 'error' => 'result_ids and person_id are required']));
+        }
+
+        try {
+            $pdo        = $this->getPdo();
+            $resultRepo = new ReconciliationResultRepository($pdo);
+            $auditRepo  = new AuditLogRepository($pdo);
+            $user       = Session::user();
+            $username   = $user['username'] ?? 'unknown';
+
+            $personRepo = new \App\Repositories\PersonRepository($pdo);
+            $person     = $personRepo->findById($personId);
+            if ($person === null) {
+                return new Response(404, ['Content-Type' => 'application/json'],
+                    json_encode(['ok' => false, 'error' => 'Person not found']));
+            }
+
+            $count = $resultRepo->bulkLinkToPerson($resultIds, $personId, $username);
+
+            $auditRepo->logAction(
+                $username,
+                'reconciliation_bulk_link_manual',
+                $person['badge_number'],
+                [
+                    'result_ids'  => $resultIds,
+                    'person_id'   => $personId,
+                    'person_name' => $person['first_name'] . ' ' . $person['last_name'],
+                    'count'       => $count,
+                ],
+                $_SERVER['REMOTE_ADDR'] ?? 'unknown'
+            );
+
+            return new Response(200, ['Content-Type' => 'application/json'], json_encode([
+                'ok'          => true,
+                'linked'      => $count,
+                'person_name' => $person['first_name'] . ' ' . $person['last_name'],
+                'badge'       => $person['badge_number'],
+                'status'      => $person['status'],
+                'csrf_token'  => Session::csrfToken(),
+            ]));
+        } catch (\Throwable $e) {
+            return new Response(500, ['Content-Type' => 'application/json'],
+                json_encode(['ok' => false, 'error' => 'Unexpected error: ' . $e->getMessage()]));
+        }
+    }
+
+    /**
+     * POST /admin/reconciliation/unlink
+     * Removes manual link(s) from one or more reconciliation results.
+     * Accepts result_id (single) or result_ids[] (bulk).
+     */
+    public function reconciliationUnlink(): Response
+    {
+        $this->requireAdmin();
+        if ($err = $this->checkCsrfTokenForAjax()) return $err;
+
+        // Accept both single result_id and result_ids[] for bulk
+        $raw = $_POST['result_ids'] ?? ($_POST['result_id'] ?? '');
+        $resultIds = array_values(array_filter(
+            array_map('intval', is_array($raw) ? $raw : explode(',', (string)$raw)),
+            fn($id) => $id > 0
+        ));
+
+        if (empty($resultIds)) {
+            return new Response(400, ['Content-Type' => 'application/json'],
+                json_encode(['ok' => false, 'error' => 'No valid result IDs provided']));
+        }
+
+        try {
+            $pdo        = $this->getPdo();
+            $resultRepo = new ReconciliationResultRepository($pdo);
+            $auditRepo  = new AuditLogRepository($pdo);
+            $user       = Session::user();
+            $username   = $user['username'] ?? 'unknown';
+
+            $count = $resultRepo->bulkUnlinkResults($resultIds, $username);
+
+            $auditRepo->logAction(
+                $username,
+                'reconciliation_unlink_manual',
+                null,
+                ['result_ids' => $resultIds, 'unlinked' => $count],
+                $_SERVER['REMOTE_ADDR'] ?? 'unknown'
+            );
+
+            return new Response(200, ['Content-Type' => 'application/json'], json_encode([
+                'ok'         => true,
+                'unlinked'   => $count,
+                'csrf_token' => Session::csrfToken(),
+            ]));
+        } catch (\Throwable $e) {
+            return new Response(500, ['Content-Type' => 'application/json'],
+                json_encode(['ok' => false, 'error' => 'Unexpected error: ' . $e->getMessage()]));
+        }
+    }
+
+    /**
+     * POST /admin/reconciliation/set-service-account
+     * Mark or unmark one or more reconciliation results as service accounts.
+     * Accepts result_ids[] and is_service_account (1|0).
+     */
+    public function reconciliationSetServiceAccount(): Response
+    {
+        $this->requireAdmin();
+        if ($err = $this->checkCsrfTokenForAjax()) return $err;
+
+        $raw  = $_POST['result_ids'] ?? '';
+        $flag = ($_POST['is_service_account'] ?? '0') === '1';
+
+        $resultIds = array_values(array_filter(
+            array_map('intval', is_array($raw) ? $raw : explode(',', (string)$raw)),
+            fn($id) => $id > 0
+        ));
+
+        if (empty($resultIds)) {
+            return new Response(400, ['Content-Type' => 'application/json'],
+                json_encode(['ok' => false, 'error' => 'No valid result IDs provided']));
+        }
+
+        try {
+            $pdo        = $this->getPdo();
+            $resultRepo = new ReconciliationResultRepository($pdo);
+            $auditRepo  = new AuditLogRepository($pdo);
+            $user       = Session::user();
+            $username   = $user['username'] ?? 'unknown';
+
+            $count = $resultRepo->setServiceAccountFlag($resultIds, $flag, $username);
+
+            $auditRepo->logAction(
+                $username,
+                $flag ? 'reconciliation_mark_service_account' : 'reconciliation_unmark_service_account',
+                null,
+                ['result_ids' => $resultIds, 'count' => $count],
+                $_SERVER['REMOTE_ADDR'] ?? 'unknown'
+            );
+
+            return new Response(200, ['Content-Type' => 'application/json'], json_encode([
+                'ok'         => true,
+                'count'      => $count,
+                'csrf_token' => Session::csrfToken(),
+            ]));
+        } catch (\Throwable $e) {
+            return new Response(500, ['Content-Type' => 'application/json'],
+                json_encode(['ok' => false, 'error' => 'Unexpected error: ' . $e->getMessage()]));
+        }
     }
 
     public function connectorMappings(): Response
