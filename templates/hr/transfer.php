@@ -13,6 +13,10 @@
         <strong><?= htmlspecialchars($badge) ?></strong>
     </div>
     <div class="info-strip-item">
+        <div class="info-label">Current Department</div>
+        <span style="color:#555"><?= htmlspecialchars($person['department_name'] ?? '—') ?></span>
+    </div>
+    <div class="info-strip-item">
         <div class="info-label">Current Positions</div>
         <span style="color:#555"><?= htmlspecialchars(implode(', ', $curDesc) ?: '—') ?></span>
     </div>
@@ -45,7 +49,24 @@
         </div>
     </div>
 
-    <div class="form-section-header">New Position(s)</div>
+    <div class="form-section-header">New Department &amp; Position(s)</div>
+
+    <div class="form-group">
+        <label>New Department</label>
+        <?php $selectedDeptId = (int)($old['department_id'] ?? 0); ?>
+        <select name="department_id">
+            <option value="">— unchanged —</option>
+            <?php foreach ($departments as $dept): ?>
+                <option value="<?= $dept['department_id'] ?>"
+                    <?= $selectedDeptId === (int)$dept['department_id'] ? 'selected' : '' ?>>
+                    <?= htmlspecialchars($dept['department_name']) ?>
+                </option>
+            <?php endforeach; ?>
+        </select>
+        <div class="help-text">Leave blank to keep the current department.</div>
+    </div>
+
+    <div class="form-section-header" style="margin-top:0">New Position(s)</div>
 
     <div class="form-group">
         <label>Position(s) <span style="color:#dc3545">*</span></label>

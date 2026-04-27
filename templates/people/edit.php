@@ -70,10 +70,16 @@ $hireDate    = !empty($person['hire_date'])
 
         <div class="form-group">
             <label>Department</label>
-            <input type="text" name="department" value="<?= $v('department') ?>">
-            <?php if (!empty($errors['department'])): ?>
-                <div class="field-error"><?= htmlspecialchars(implode(' ', $errors['department'])) ?></div>
-            <?php endif; ?>
+            <?php $selectedDeptId = (int)(array_key_exists('department_id', $old) ? ($old['department_id'] ?? 0) : ($person['department_id'] ?? 0)); ?>
+            <select name="department_id">
+                <option value="">— none —</option>
+                <?php foreach ($departments as $dept): ?>
+                    <option value="<?= $dept['department_id'] ?>"
+                        <?= $selectedDeptId === (int)$dept['department_id'] ? 'selected' : '' ?>>
+                        <?= htmlspecialchars($dept['department_name']) ?>
+                    </option>
+                <?php endforeach; ?>
+            </select>
         </div>
     </div>
 
@@ -127,6 +133,18 @@ $hireDate    = !empty($person['hire_date'])
                     <?php foreach ($options as $opt): ?>
                         <option value="<?= htmlspecialchars($opt) ?>"
                             <?= $value === $opt ? 'selected' : '' ?>><?= htmlspecialchars($opt) ?></option>
+                    <?php endforeach; ?>
+                </select>
+
+            <?php elseif ($type === 'person'): ?>
+                <select name="<?= $key ?>" <?= $required ? 'required' : '' ?>>
+                    <option value="">— none —</option>
+                    <?php foreach ($activePeople as $ap):
+                        $apId = (int)$ap['person_id'];
+                        $apLabel = htmlspecialchars($ap['last_name'] . ', ' . $ap['first_name'] . ' (' . $ap['badge_number'] . ')');
+                        $selected = (string)$apId === (string)$value ? ' selected' : '';
+                    ?>
+                        <option value="<?= $apId ?>"<?= $selected ?>><?= $apLabel ?></option>
                     <?php endforeach; ?>
                 </select>
             <?php endif; ?>

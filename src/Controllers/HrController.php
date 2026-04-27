@@ -8,6 +8,7 @@ use App\Http\Response;
 use App\Security\Session;
 use App\Views\View;
 use App\Database\Connection;
+use App\Repositories\DepartmentRepository;
 use App\Repositories\JobCodeRepository;
 use App\Repositories\HrRequestRepository;
 use App\Repositories\HrRequestPositionRepository;
@@ -93,10 +94,11 @@ class HrController extends BaseController
 
         $pdo = $this->getPdo();
         $jcRepo = new JobCodeRepository($pdo);
-        $jobCodes = $jcRepo->listActive();
+        $deptRepo = new DepartmentRepository($pdo);
 
         return $this->render('hr/new-hire', [
-            'jobCodes' => $jobCodes,
+            'jobCodes' => $jcRepo->listActive(),
+            'departments' => $deptRepo->listActive(),
             'old' => [],
             'errors' => []
         ]);
@@ -109,6 +111,7 @@ class HrController extends BaseController
         $this->checkCsrfToken('/hr/new-hire');
 
         $errors = [];
+        $rawDeptId = (int)($_POST['department_id'] ?? 0);
         $old = [
             'first_name' => $this->getPost('first_name'),
             'last_name' => $this->getPost('last_name'),
@@ -117,6 +120,7 @@ class HrController extends BaseController
             'effective_date' => $this->getPost('effective_date'),
             'notes' => trim($_POST['notes'] ?? ''),
             'job_codes' => $this->getPostArray('job_codes'),
+            'department_id' => $rawDeptId > 0 ? $rawDeptId : '',
         ];
 
         $jobCodeIds = $this->validateJobCodes($errors);
@@ -125,16 +129,18 @@ class HrController extends BaseController
         $badgeNumber = $this->validateRequiredDigits($errors, 'badge_number', 'Badge Number', 7);
         $proxCardNumber = $this->validateRequiredDigits($errors, 'prox_card_number', 'Prox Card Number', 8);
         $effectiveDate = $this->validateRequiredDate($errors, 'effective_date', 'Start Date');
+        $departmentId = $rawDeptId > 0 ? $rawDeptId : null;
 
         if (!empty($errors)) {
             \App\Http\Flash::set('error', 'Please fix the errors below.');
 
             $pdo = $this->getPdo();
             $jcRepo = new JobCodeRepository($pdo);
-            $jobCodes = $jcRepo->listActive();
+            $deptRepo = new DepartmentRepository($pdo);
 
             return $this->render('hr/new-hire', [
-                'jobCodes' => $jobCodes,
+                'jobCodes' => $jcRepo->listActive(),
+                'departments' => $deptRepo->listActive(),
                 'old' => $old,
                 'errors' => $errors
             ]);
@@ -166,6 +172,10 @@ class HrController extends BaseController
                 $data["last_name"],
                 $data["prox_card_number"]
             );
+
+            if ($departmentId !== null) {
+                $personRepo->setDepartment($personId, $departmentId);
+            }
 
             $pjRepo->setActiveJobCodes($personId, $jobCodeIds, $data["effective_date"]);
 
@@ -218,6 +228,7 @@ class HrController extends BaseController
         $personRepo = new PersonRepository($pdo);
         $pjRepo = new PersonJobCodeRepository($pdo);
         $jcRepo = new JobCodeRepository($pdo);
+        $deptRepo = new DepartmentRepository($pdo);
 
         $person = $personRepo->findByBadge($badge);
         if (!$person) {
@@ -237,12 +248,14 @@ class HrController extends BaseController
             'person' => $person,
             'curDesc' => $curDesc,
             'jobCodes' => $jobCodes,
+            'departments' => $deptRepo->listActive(),
             'old' => [
                 'prox_card_number' => $proxCard,
                 'badge_number' => $badge,
                 'effective_date' => '',
                 'notes' => '',
-                'job_codes' => []
+                'job_codes' => [],
+                'department_id' => $person['department_id'] ?? '',
             ],
             'errors' => [],
             'badge' => $badge,
@@ -258,12 +271,14 @@ class HrController extends BaseController
         $this->checkCsrfToken('/hr/transfer?badge=' . urlencode($badge));
 
         $errors = [];
+        $rawDeptId = (int)($_POST['department_id'] ?? 0);
         $old = [
             'badge_number' => $badge,
             'effective_date' => $this->getPost('effective_date'),
             'prox_card_number' => $this->getPost('prox_card_number'),
             'notes' => trim($_POST['notes'] ?? ''),
             'job_codes' => $this->getPostArray('job_codes'),
+            'department_id' => $rawDeptId > 0 ? $rawDeptId : '',
         ];
 
         $badgeNumber = $this->validateRequiredDigits($errors, 'badge_number', 'Badge Number', 7);
@@ -275,6 +290,7 @@ class HrController extends BaseController
         $personRepo = new PersonRepository($pdo);
         $pjRepo = new PersonJobCodeRepository($pdo);
         $jcRepo = new JobCodeRepository($pdo);
+        $deptRepo = new DepartmentRepository($pdo);
 
         $person = $personRepo->findByBadge($badge);
         if (!$person) {
@@ -282,6 +298,9 @@ class HrController extends BaseController
             header("Location: /people");
             exit;
         }
+
+        // If no new department selected, keep the person's current one
+        $departmentId = $rawDeptId > 0 ? $rawDeptId : ($person['department_id'] ? (int)$person['department_id'] : null);
 
         if (!empty($errors)) {
             \App\Http\Flash::set('error', 'Please fix the errors below.');
@@ -294,6 +313,7 @@ class HrController extends BaseController
                 'person' => $person,
                 'curDesc' => $curDesc,
                 'jobCodes' => $jobCodes,
+                'departments' => $deptRepo->listActive(),
                 'old' => $old,
                 'errors' => $errors,
                 'badge' => (string)$person['badge_number'],
@@ -328,6 +348,7 @@ class HrController extends BaseController
             $posRepo->insertPositions($reqId, $remove, "remove");
 
             $personRepo->upsertActive($badgeNumber, $person["first_name"], $person["last_name"], $proxCardNumber);
+            $personRepo->setDepartment($personId, $departmentId);
             $pjRepo->setActiveJobCodes($personId, $newIds, $effectiveDate);
 
             $pdo->commit();

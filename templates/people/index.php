@@ -25,6 +25,7 @@
             <tr>
                 <th>Badge</th>
                 <th>Name</th>
+                <th>Department</th>
                 <th>Prox Card</th>
                 <th>Positions</th>
                 <?php foreach ($listFields as $lf): ?>
@@ -37,23 +38,32 @@
             <?php foreach ($rows as $r):
                 $badge = htmlspecialchars((string)$r['badge_number']);
                 $name  = htmlspecialchars($r['first_name'] . ' ' . $r['last_name']);
+                $dept  = htmlspecialchars((string)($r['department_name'] ?? ''));
                 $prox  = htmlspecialchars((string)($r['prox_card_number'] ?? ''));
                 $pos   = htmlspecialchars((string)($r['positions_display'] ?? ''));
             ?>
                 <tr>
                     <td><code style="background:none;border:none;padding:0;font-size:0.9em;color:#555"><?= $badge ?></code></td>
                     <td><strong><?= $name ?></strong></td>
+                    <td><?= $dept ?></td>
                     <td><?= $prox ?></td>
                     <td><?= $pos ?></td>
                     <?php foreach ($listFields as $lf):
                         $fid = (int)$lf['field_id'];
-                        $val = $r['_custom'][$fid] ?? '';
+                        $val = (string)($r['_custom'][$fid] ?? '');
                         if ($lf['field_type'] === 'boolean') {
-                            $val = ($val === '1') ? 'Yes' : (($val === '0') ? 'No' : '');
+                            echo '<td>' . htmlspecialchars(($val === '1') ? 'Yes' : (($val === '0') ? 'No' : '')) . '</td>';
+                        } elseif ($lf['field_type'] === 'person' && $val !== '') {
+                            $refName = $personRefNamesById[(int)$val] ?? '';
+                            if ($refName !== '') {
+                                echo '<td><a href="/people/edit?person_id=' . (int)$val . '">' . htmlspecialchars($refName) . '</a></td>';
+                            } else {
+                                echo '<td></td>';
+                            }
+                        } else {
+                            echo '<td>' . htmlspecialchars($val) . '</td>';
                         }
-                    ?>
-                        <td><?= htmlspecialchars((string)$val) ?></td>
-                    <?php endforeach; ?>
+                    endforeach; ?>
                     <td class="actions-col">
                         <a href="/people/edit?person_id=<?= (int)$r['person_id'] ?>" class="btn btn-transfer">Edit</a>
                         <a href="/hr/transfer?badge=<?= $badge ?>" class="btn btn-transfer">Transfer</a>

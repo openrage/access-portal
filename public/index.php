@@ -83,6 +83,14 @@ $router->get("/admin/edit-job-code", [AdminController::class, 'editJobCodeForm']
 $router->post("/admin/update-job-code", [AdminController::class, 'updateJobCode']);
 $router->post("/admin/delete-job-code", [AdminController::class, 'deleteJobCode']);
 
+// Departments
+$router->get("/admin/departments", [AdminController::class, 'departments']);
+$router->get("/admin/new-department", [AdminController::class, 'newDepartmentForm']);
+$router->post("/admin/create-department", [AdminController::class, 'createDepartment']);
+$router->get("/admin/edit-department", [AdminController::class, 'editDepartmentForm']);
+$router->post("/admin/update-department", [AdminController::class, 'updateDepartment']);
+$router->post("/admin/delete-department", [AdminController::class, 'deleteDepartment']);
+
 // Reconciliation
 $router->get("/admin/reconciliation", [AdminController::class, 'reconciliation']);
 $router->post("/admin/run-reconciliation", [AdminController::class, 'runReconciliation']);

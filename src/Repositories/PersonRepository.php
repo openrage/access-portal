@@ -13,13 +13,26 @@ final class PersonRepository
   public function findByBadge(string $badge): ?array
   {
     $stmt = $this->pdo->prepare(
-      "SELECT person_id, badge_number, first_name, last_name, prox_card_number, status
-             FROM people
-             WHERE badge_number = :b"
+      "SELECT p.person_id, p.badge_number, p.first_name, p.last_name,
+              p.prox_card_number, p.status, p.department_id,
+              d.department_name
+         FROM people p
+         LEFT JOIN departments d ON d.department_id = p.department_id
+        WHERE p.badge_number = :b"
     );
     $stmt->execute([":b" => $badge]);
     $row = $stmt->fetch();
     return $row ?: null;
+  }
+
+  public function setDepartment(int $personId, ?int $departmentId): void
+  {
+    $stmt = $this->pdo->prepare(
+      "UPDATE people SET department_id = :dept_id, updated_at = now() WHERE person_id = :id"
+    );
+    $stmt->bindValue(':dept_id', $departmentId, $departmentId !== null ? PDO::PARAM_INT : PDO::PARAM_NULL);
+    $stmt->bindValue(':id', $personId, PDO::PARAM_INT);
+    $stmt->execute();
   }
 
   /**
@@ -79,6 +92,8 @@ final class PersonRepository
                p.last_name,
                p.prox_card_number,
                p.status,
+               p.department_id,
+               d.department_name,
                COALESCE(
                  string_agg(
                    COALESCE(NULLIF(TRIM(jc.description), ''), '(No description)'),
@@ -93,12 +108,13 @@ final class PersonRepository
                   AND hr.start_or_effective_date IS NOT NULL
                ) AS hire_date
              FROM people p
+             LEFT JOIN departments d ON p.department_id = d.department_id
              LEFT JOIN person_job_codes pj
                ON pj.person_id = p.person_id
              LEFT JOIN job_codes jc
                ON jc.job_code_id = pj.job_code_id
              WHERE p.status = 'active'
-             GROUP BY p.person_id, p.badge_number, p.first_name, p.last_name, p.prox_card_number, p.status
+             GROUP BY p.person_id, p.badge_number, p.first_name, p.last_name, p.prox_card_number, p.status, p.department_id, d.department_name
              ORDER BY p.last_name, p.first_name
              LIMIT :lim"
     );
@@ -129,6 +145,8 @@ final class PersonRepository
                p.last_name,
                p.prox_card_number,
                p.status,
+               p.department_id,
+               d.department_name,
                COALESCE(
                  string_agg(
                    COALESCE(NULLIF(TRIM(jc.description), ''), '(No description)'),
@@ -142,12 +160,13 @@ final class PersonRepository
                 WHERE hr.badge_number = p.badge_number
                 AND hr.request_type = 'new_hire'::hr_request_type) AS hire_date
              FROM people p
+             LEFT JOIN departments d ON p.department_id = d.department_id
              LEFT JOIN person_job_codes pj
                ON pj.person_id = p.person_id
              LEFT JOIN job_codes jc
                ON jc.job_code_id = pj.job_code_id
              $where
-             GROUP BY p.person_id, p.badge_number, p.first_name, p.last_name, p.prox_card_number, p.status
+             GROUP BY p.person_id, p.badge_number, p.first_name, p.last_name, p.prox_card_number, p.status, p.department_id, d.department_name
              ORDER BY p.last_name, p.first_name
              LIMIT :lim OFFSET :off"
     );
@@ -204,6 +223,8 @@ final class PersonRepository
                p.last_name,
                p.prox_card_number,
                p.status,
+               p.department_id,
+               d.department_name,
                COALESCE(
                  string_agg(
                    COALESCE(NULLIF(TRIM(jc.description), ''), '(No description)'),
@@ -218,12 +239,13 @@ final class PersonRepository
                   AND hr.start_or_effective_date IS NOT NULL
                ) AS hire_date
              FROM people p
+             LEFT JOIN departments d ON p.department_id = d.department_id
              LEFT JOIN person_job_codes pj
                ON pj.person_id = p.person_id
              LEFT JOIN job_codes jc
                ON jc.job_code_id = pj.job_code_id
              $where
-             GROUP BY p.person_id, p.badge_number, p.first_name, p.last_name, p.prox_card_number, p.status
+             GROUP BY p.person_id, p.badge_number, p.first_name, p.last_name, p.prox_card_number, p.status, p.department_id, d.department_name
              ORDER BY p.last_name, p.first_name"
     );
     foreach ($params as $key => $value) {
@@ -365,7 +387,8 @@ final class PersonRepository
          p.first_name,
          p.last_name,
          p.prox_card_number,
-         p.department,
+         p.department_id,
+         d.department_name,
          p.status,
          p.created_at,
          p.updated_at,
@@ -374,6 +397,7 @@ final class PersonRepository
           WHERE hr.badge_number = p.badge_number
             AND hr.request_type = 'new_hire'::hr_request_type) AS hire_date
        FROM people p
+       LEFT JOIN departments d ON p.department_id = d.department_id
        WHERE p.person_id = :id"
     );
     $stmt->execute([':id' => $personId]);
@@ -385,24 +409,23 @@ final class PersonRepository
     string $firstName,
     string $lastName,
     ?string $proxCard,
-    ?string $department
+    ?int $departmentId
   ): void {
     $stmt = $this->pdo->prepare(
       "UPDATE people SET
          first_name       = :first,
          last_name        = :last,
          prox_card_number = :prox,
-         department       = :dept,
+         department_id    = :dept_id,
          updated_at       = now()
        WHERE person_id = :id"
     );
-    $stmt->execute([
-      ':first' => $firstName,
-      ':last'  => $lastName,
-      ':prox'  => ($proxCard !== null && trim($proxCard) !== '') ? trim($proxCard) : null,
-      ':dept'  => ($department !== null && trim($department) !== '') ? trim($department) : null,
-      ':id'    => $personId,
-    ]);
+    $stmt->bindValue(':first',   $firstName,    PDO::PARAM_STR);
+    $stmt->bindValue(':last',    $lastName,     PDO::PARAM_STR);
+    $stmt->bindValue(':prox',    ($proxCard !== null && trim($proxCard) !== '') ? trim($proxCard) : null, PDO::PARAM_STR);
+    $stmt->bindValue(':dept_id', $departmentId, $departmentId !== null ? PDO::PARAM_INT : PDO::PARAM_NULL);
+    $stmt->bindValue(':id',      $personId,     PDO::PARAM_INT);
+    $stmt->execute();
   }
 
   public function findByNameSimilarity(string $fullName): array
@@ -508,5 +531,42 @@ final class PersonRepository
     $stmt->bindValue(':lim',   $limit, PDO::PARAM_INT);
     $stmt->execute();
     return $stmt->fetchAll(PDO::FETCH_ASSOC);
+  }
+
+  /**
+   * Lightweight list of active people for person-reference dropdowns.
+   * Returns [person_id, badge_number, first_name, last_name].
+   */
+  public function listActiveForDropdown(): array
+  {
+    $stmt = $this->pdo->prepare(
+      "SELECT person_id, badge_number, first_name, last_name
+       FROM people
+       WHERE status = 'active'
+       ORDER BY last_name, first_name"
+    );
+    $stmt->execute();
+    return $stmt->fetchAll();
+  }
+
+  /**
+   * Returns [person_id => 'First Last'] for the given IDs.
+   * Used to resolve stored person-reference field values to display names.
+   */
+  public function getNamesByIds(array $ids): array
+  {
+    if (empty($ids)) {
+      return [];
+    }
+    $placeholders = implode(',', array_fill(0, count($ids), '?'));
+    $stmt = $this->pdo->prepare(
+      "SELECT person_id, first_name, last_name FROM people WHERE person_id IN ($placeholders)"
+    );
+    $stmt->execute(array_values($ids));
+    $map = [];
+    foreach ($stmt->fetchAll() as $row) {
+      $map[(int)$row['person_id']] = $row['first_name'] . ' ' . $row['last_name'];
+    }
+    return $map;
   }
 }

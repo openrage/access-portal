@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Controllers;
 
 use App\Http\Response;
+use App\Repositories\DepartmentRepository;
 use App\Repositories\PersonRepository;
 use App\Repositories\PeopleCustomFieldRepository;
 
@@ -30,6 +31,7 @@ class PersonController extends BaseController
         $listFields = $cfRepo->listActiveVisibleInList();
 
         // Attach custom field values to each row
+        $personRefNamesById = [];
         if (!empty($listFields) && !empty($rows)) {
             $personIds  = array_column($rows, 'person_id');
             $valueMap   = $cfRepo->getValuesForPersonIds($personIds);
@@ -37,17 +39,38 @@ class PersonController extends BaseController
                 $row['_custom'] = $valueMap[(int)$row['person_id']] ?? [];
             }
             unset($row);
+
+            // Resolve person-type field values to display names
+            $personTypeFieldIds = array_column(
+                array_filter($listFields, fn($f) => $f['field_type'] === 'person'),
+                'field_id'
+            );
+            if (!empty($personTypeFieldIds)) {
+                $referencedIds = [];
+                foreach ($rows as $row) {
+                    foreach ($personTypeFieldIds as $fid) {
+                        $val = $row['_custom'][(int)$fid] ?? '';
+                        if ($val !== '' && is_numeric($val)) {
+                            $referencedIds[] = (int)$val;
+                        }
+                    }
+                }
+                if (!empty($referencedIds)) {
+                    $personRefNamesById = $repo->getNamesByIds(array_unique($referencedIds));
+                }
+            }
         }
 
         return $this->render('people/index', [
-            'rows'        => $rows,
-            'search'      => $search,
-            'page'        => $page,
-            'totalPages'  => (int)ceil($total / $perPage),
-            'total'       => $total,
-            'perPage'     => $perPage,
-            'offset'      => $offset,
-            'listFields'  => $listFields,
+            'rows'               => $rows,
+            'search'             => $search,
+            'page'               => $page,
+            'totalPages'         => (int)ceil($total / $perPage),
+            'total'              => $total,
+            'perPage'            => $perPage,
+            'offset'             => $offset,
+            'listFields'         => $listFields,
+            'personRefNamesById' => $personRefNamesById,
         ]);
     }
 
@@ -62,9 +85,10 @@ class PersonController extends BaseController
             exit;
         }
 
-        $pdo    = $this->getPdo();
-        $repo   = new PersonRepository($pdo);
-        $cfRepo = new PeopleCustomFieldRepository($pdo);
+        $pdo      = $this->getPdo();
+        $repo     = new PersonRepository($pdo);
+        $cfRepo   = new PeopleCustomFieldRepository($pdo);
+        $deptRepo = new DepartmentRepository($pdo);
 
         $person = $repo->findById($personId);
         if (!$person) {
@@ -74,10 +98,12 @@ class PersonController extends BaseController
         }
 
         return $this->render('people/edit', [
-            'person' => $person,
-            'fields' => $cfRepo->getActiveFieldsWithValuesForPerson($personId),
-            'old'    => [],
-            'errors' => [],
+            'person'        => $person,
+            'fields'        => $cfRepo->getActiveFieldsWithValuesForPerson($personId),
+            'departments'   => $deptRepo->listActive(),
+            'activePeople'  => $repo->listActiveForDropdown(),
+            'old'           => [],
+            'errors'        => [],
         ]);
     }
 
@@ -93,9 +119,10 @@ class PersonController extends BaseController
             exit;
         }
 
-        $pdo    = $this->getPdo();
-        $repo   = new PersonRepository($pdo);
-        $cfRepo = new PeopleCustomFieldRepository($pdo);
+        $pdo      = $this->getPdo();
+        $repo     = new PersonRepository($pdo);
+        $cfRepo   = new PeopleCustomFieldRepository($pdo);
+        $deptRepo = new DepartmentRepository($pdo);
 
         $person = $repo->findById($personId);
         if (!$person) {
@@ -107,10 +134,11 @@ class PersonController extends BaseController
         $errors = [];
 
         // ── Core field validation ────────────────────────────────────────────
-        $firstName  = $this->validateRequiredString($errors, 'first_name', 'First Name');
-        $lastName   = $this->validateRequiredString($errors, 'last_name',  'Last Name');
-        $proxCard   = $this->validateOptionalDigits($errors, 'prox_card_number', 'Prox Card Number', 8);
-        $department = trim($this->getPost('department'));
+        $firstName    = $this->validateRequiredString($errors, 'first_name', 'First Name');
+        $lastName     = $this->validateRequiredString($errors, 'last_name',  'Last Name');
+        $proxCard     = $this->validateOptionalDigits($errors, 'prox_card_number', 'Prox Card Number', 8);
+        $rawDeptId    = (int)($_POST['department_id'] ?? 0);
+        $departmentId = $rawDeptId > 0 ? $rawDeptId : null;
 
         // ── Custom field validation ──────────────────────────────────────────
         $activeFields = $cfRepo->listActive();
@@ -142,6 +170,11 @@ class PersonController extends BaseController
                             $raw = '0';
                         }
                         break;
+                    case 'person':
+                        if (!ctype_digit($raw) || (int)$raw <= 0) {
+                            $this->addValidationError($errors, $key, $field['field_label'] . ' must be a valid person selection.');
+                        }
+                        break;
                 }
             }
 
@@ -150,27 +183,27 @@ class PersonController extends BaseController
 
         if (!empty($errors)) {
             return $this->render('people/edit', [
-                'person' => $person,
-                'fields' => $cfRepo->getActiveFieldsWithValuesForPerson($personId),
-                'old'    => $_POST,
-                'errors' => $errors,
+                'person'       => $person,
+                'fields'       => $cfRepo->getActiveFieldsWithValuesForPerson($personId),
+                'departments'  => $deptRepo->listActive(),
+                'activePeople' => $repo->listActiveForDropdown(),
+                'old'          => $_POST,
+                'errors'       => $errors,
             ], 422);
         }
 
         // ── Persist ──────────────────────────────────────────────────────────
-        $repo->updateCoreFields($personId, $firstName, $lastName,
-            $proxCard,
-            $department !== '' ? $department : null);
+        $repo->updateCoreFields($personId, $firstName, $lastName, $proxCard, $departmentId);
 
         $cfRepo->setAllValuesForPerson($personId, $cfValues);
 
         $this->logAction('edit_person', [
-            'badge_number' => $person['badge_number'],
-            'first_name'   => $firstName,
-            'last_name'    => $lastName,
-            'department'   => $department,
-            'prox_card'    => $proxCard,
-            'summary'      => "Edited {$firstName} {$lastName} (badge {$person['badge_number']})",
+            'badge_number'  => $person['badge_number'],
+            'first_name'    => $firstName,
+            'last_name'     => $lastName,
+            'department_id' => $departmentId,
+            'prox_card'     => $proxCard,
+            'summary'       => "Edited {$firstName} {$lastName} (badge {$person['badge_number']})",
         ]);
 
         \App\Http\Flash::set('success', "Saved changes for {$firstName} {$lastName}.");
@@ -191,7 +224,7 @@ class PersonController extends BaseController
 
         $activeFields = $cfRepo->listActive();
 
-        $headers = ['Badge Number', 'First Name', 'Last Name', 'Prox Card', 'Hire Date', 'Positions'];
+        $headers = ['Badge Number', 'First Name', 'Last Name', 'Department', 'Prox Card', 'Hire Date', 'Positions'];
         foreach ($activeFields as $f) {
             $headers[] = $f['field_label'];
         }
@@ -199,6 +232,27 @@ class PersonController extends BaseController
         // Batch-load custom values
         $personIds = array_column($rows, 'person_id');
         $valueMap  = !empty($personIds) ? $cfRepo->getValuesForPersonIds($personIds) : [];
+
+        // Resolve person-type field values to names for export
+        $personTypeFieldIds = array_column(
+            array_filter($activeFields, fn($f) => $f['field_type'] === 'person'),
+            'field_id'
+        );
+        $exportPersonNamesById = [];
+        if (!empty($personTypeFieldIds)) {
+            $referencedIds = [];
+            foreach ($valueMap as $pValues) {
+                foreach ($personTypeFieldIds as $fid) {
+                    $val = $pValues[(int)$fid] ?? '';
+                    if ($val !== '' && is_numeric($val)) {
+                        $referencedIds[] = (int)$val;
+                    }
+                }
+            }
+            if (!empty($referencedIds)) {
+                $exportPersonNamesById = $repo->getNamesByIds(array_unique($referencedIds));
+            }
+        }
 
         $csvRows = [];
         foreach ($rows as $row) {
@@ -211,6 +265,7 @@ class PersonController extends BaseController
                 (string)$row['badge_number'],
                 (string)$row['first_name'],
                 (string)$row['last_name'],
+                (string)($row['department_name'] ?? ''),
                 (string)($row['prox_card_number'] ?? ''),
                 $hireDate,
                 (string)($row['positions_display'] ?? ''),
@@ -218,7 +273,12 @@ class PersonController extends BaseController
 
             $pValues = $valueMap[(int)$row['person_id']] ?? [];
             foreach ($activeFields as $f) {
-                $csvRow[] = (string)($pValues[(int)$f['field_id']] ?? '');
+                $raw = (string)($pValues[(int)$f['field_id']] ?? '');
+                if ($f['field_type'] === 'person' && $raw !== '' && isset($exportPersonNamesById[(int)$raw])) {
+                    $csvRow[] = $exportPersonNamesById[(int)$raw];
+                } else {
+                    $csvRow[] = $raw;
+                }
             }
 
             $csvRows[] = $csvRow;

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Controllers;
 
 use App\Http\Response;
+use App\Repositories\DepartmentRepository;
 use App\Repositories\JobCodeRepository;
 use App\Repositories\SystemRepository;
 use App\Repositories\AuditLogRepository;
@@ -706,6 +707,208 @@ class AdminController extends BaseController
         exit;
     }
 
+    // ====================
+    // Departments Management
+    // ====================
+
+    public function departments(): Response
+    {
+        $this->requireAdmin();
+
+        $pdo  = $this->getPdo();
+        $repo = new DepartmentRepository($pdo);
+
+        return $this->render('admin/departments', ['departments' => $repo->listAll()]);
+    }
+
+    public function newDepartmentForm(): Response
+    {
+        $this->requireAdmin();
+        return $this->render('admin/new-department', ['old' => [], 'errors' => []]);
+    }
+
+    public function createDepartment(): Response
+    {
+        $this->requireAdmin();
+        $this->checkCsrfToken('/admin/departments');
+
+        $departmentName = trim($_POST['department_name'] ?? '');
+        $description    = trim($_POST['description'] ?? '');
+
+        $errors = [];
+        if (empty($departmentName)) {
+            $errors['department_name'] = ['Department name is required'];
+        }
+
+        if (!empty($errors)) {
+            return $this->render('admin/new-department', [
+                'old'    => $_POST,
+                'errors' => $errors,
+            ]);
+        }
+
+        $pdo       = $this->getPdo();
+        $repo      = new DepartmentRepository($pdo);
+        $auditRepo = new AuditLogRepository($pdo);
+
+        try {
+            $departmentId = $repo->create($departmentName, $description);
+
+            $user = Session::user();
+            $auditRepo->logAction(
+                $user['username'] ?? 'unknown',
+                'create_department',
+                null,
+                ['department_id' => $departmentId, 'department_name' => $departmentName],
+                $_SERVER['REMOTE_ADDR'] ?? 'unknown'
+            );
+
+            \App\Http\Flash::set('success', 'Department created successfully.');
+            header("Location: /admin/departments");
+            exit;
+        } catch (\Exception $e) {
+            \App\Http\Flash::set('error', 'Failed to create department: ' . $e->getMessage());
+            return $this->render('admin/new-department', [
+                'old'    => $_POST,
+                'errors' => [],
+            ]);
+        }
+    }
+
+    public function editDepartmentForm(): Response
+    {
+        $this->requireAdmin();
+
+        $departmentId = (int)($_GET['department_id'] ?? 0);
+        if ($departmentId <= 0) {
+            \App\Http\Flash::set('error', 'Invalid department ID.');
+            header("Location: /admin/departments");
+            exit;
+        }
+
+        $pdo  = $this->getPdo();
+        $repo = new DepartmentRepository($pdo);
+
+        $department = $repo->findById($departmentId);
+        if (!$department) {
+            \App\Http\Flash::set('error', 'Department not found.');
+            header("Location: /admin/departments");
+            exit;
+        }
+
+        return $this->render('admin/edit-department', [
+            'department' => $department,
+            'old'        => [],
+            'errors'     => [],
+        ]);
+    }
+
+    public function updateDepartment(): Response
+    {
+        $this->requireAdmin();
+        $this->checkCsrfToken('/admin/departments');
+
+        $departmentId = (int)($_POST['department_id'] ?? 0);
+        if ($departmentId <= 0) {
+            \App\Http\Flash::set('error', 'Invalid department ID.');
+            header("Location: /admin/departments");
+            exit;
+        }
+
+        $departmentName = trim($_POST['department_name'] ?? '');
+        $description    = trim($_POST['description'] ?? '');
+        $active         = ($_POST['active'] ?? '0') === '1';
+
+        $errors = [];
+        if (empty($departmentName)) {
+            $errors['department_name'] = ['Department name is required'];
+        }
+
+        if (!empty($errors)) {
+            $pdo        = $this->getPdo();
+            $repo       = new DepartmentRepository($pdo);
+            $department = $repo->findById($departmentId);
+            return $this->render('admin/edit-department', [
+                'department' => $department,
+                'old'        => $_POST,
+                'errors'     => $errors,
+            ]);
+        }
+
+        $pdo       = $this->getPdo();
+        $repo      = new DepartmentRepository($pdo);
+        $auditRepo = new AuditLogRepository($pdo);
+
+        try {
+            $repo->update($departmentId, $departmentName, $description, $active);
+
+            $user = Session::user();
+            $auditRepo->logAction(
+                $user['username'] ?? 'unknown',
+                'update_department',
+                null,
+                ['department_id' => $departmentId, 'department_name' => $departmentName, 'active' => $active],
+                $_SERVER['REMOTE_ADDR'] ?? 'unknown'
+            );
+
+            \App\Http\Flash::set('success', 'Department updated successfully.');
+            header("Location: /admin/departments");
+            exit;
+        } catch (\Exception $e) {
+            \App\Http\Flash::set('error', 'Failed to update department: ' . $e->getMessage());
+            $department = $repo->findById($departmentId);
+            return $this->render('admin/edit-department', [
+                'department' => $department,
+                'old'        => $_POST,
+                'errors'     => [],
+            ]);
+        }
+    }
+
+    public function deleteDepartment(): Response
+    {
+        $this->requireAdmin();
+        $this->checkCsrfToken('/admin/departments');
+
+        $departmentId = (int)($_POST['department_id'] ?? 0);
+        if ($departmentId <= 0) {
+            \App\Http\Flash::set('error', 'Invalid department ID.');
+            header("Location: /admin/departments");
+            exit;
+        }
+
+        $pdo       = $this->getPdo();
+        $repo      = new DepartmentRepository($pdo);
+        $auditRepo = new AuditLogRepository($pdo);
+
+        $department = $repo->findById($departmentId);
+        if (!$department) {
+            \App\Http\Flash::set('error', 'Department not found.');
+            header("Location: /admin/departments");
+            exit;
+        }
+
+        try {
+            $repo->delete($departmentId);
+
+            $user = Session::user();
+            $auditRepo->logAction(
+                $user['username'] ?? 'unknown',
+                'delete_department',
+                null,
+                ['department_id' => $departmentId, 'department_name' => $department['department_name']],
+                $_SERVER['REMOTE_ADDR'] ?? 'unknown'
+            );
+
+            \App\Http\Flash::set('success', 'Department deleted successfully.');
+        } catch (\Exception $e) {
+            \App\Http\Flash::set('error', 'Failed to delete department: ' . $e->getMessage());
+        }
+
+        header("Location: /admin/departments");
+        exit;
+    }
+
     public function reconciliation(): Response
     {
         $this->requireAdmin();
@@ -1244,7 +1447,7 @@ class AdminController extends BaseController
         $sortOrder = (int)($_POST['sort_order'] ?? 0);
         $rawOptions = trim($_POST['field_options'] ?? '');
 
-        $validTypes = ['text', 'number', 'date', 'select', 'boolean'];
+        $validTypes = ['text', 'number', 'date', 'select', 'boolean', 'person'];
 
         if ($label === '') {
             $errors['field_label'][] = 'Label is required.';
@@ -1350,7 +1553,7 @@ class AdminController extends BaseController
         $active     = ($_POST['active'] ?? '0') === '1';
         $rawOptions = trim($_POST['field_options'] ?? '');
 
-        $validTypes = ['text', 'number', 'date', 'select', 'boolean'];
+        $validTypes = ['text', 'number', 'date', 'select', 'boolean', 'person'];
 
         if ($label === '') {
             $errors['field_label'][] = 'Label is required.';

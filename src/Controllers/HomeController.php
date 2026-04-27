@@ -11,7 +11,7 @@ use App\Repositories\PersonRepository;
 use App\Repositories\HrRequestRepository;
 use App\Repositories\ReconciliationResultRepository;
 use App\Repositories\AuditLogRepository;
-use App\Repositories\PeopleCustomFieldRepository;
+use App\Repositories\DepartmentRepository;
 use App\Connectors\ConnectorManager;
 use PDO;
 
@@ -36,8 +36,9 @@ class HomeController extends BaseController
         )->fetchColumn();
 
         // ── HR data ───────────────────────────────────────────────────────
-        $recentRequests    = [];
-        $requestTypeCounts = ['new_hire' => 0, 'transfer' => 0, 'termination' => 0, 'rehire' => 0];
+        $recentRequests      = [];
+        $requestTypeCounts   = ['new_hire' => 0, 'transfer' => 0, 'termination' => 0, 'rehire' => 0];
+        $departmentBreakdown = [];
 
         if ($isHr) {
             $recentRequests = $requestRepo->listRecent(8);
@@ -50,6 +51,25 @@ class HomeController extends BaseController
             ");
             foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $row) {
                 $requestTypeCounts[$row['request_type']] = (int) $row['cnt'];
+            }
+
+            // People per active department, plus unassigned bucket
+            $stmt = $pdo->query("
+                SELECT d.department_name, COUNT(p.person_id) AS people_count
+                FROM departments d
+                LEFT JOIN people p ON p.department_id = d.department_id AND p.status = 'active'
+                WHERE d.active = TRUE
+                GROUP BY d.department_id, d.department_name
+                ORDER BY people_count DESC, d.department_name
+            ");
+            $departmentBreakdown = $stmt->fetchAll(PDO::FETCH_ASSOC);
+
+            $unassigned = (int) $pdo->query("
+                SELECT COUNT(*) FROM people WHERE status = 'active' AND department_id IS NULL
+            ")->fetchColumn();
+
+            if ($unassigned > 0) {
+                $departmentBreakdown[] = ['department_name' => '(Unassigned)', 'people_count' => $unassigned];
             }
         }
 
@@ -85,6 +105,7 @@ class HomeController extends BaseController
             $adminCounts = [
                 'systems'       => (int) $pdo->query("SELECT COUNT(*) FROM systems WHERE active = TRUE")->fetchColumn(),
                 'job_codes'     => (int) $pdo->query("SELECT COUNT(*) FROM job_codes WHERE active = TRUE")->fetchColumn(),
+                'departments'   => (int) $pdo->query("SELECT COUNT(*) FROM departments WHERE active = TRUE")->fetchColumn(),
                 'custom_fields' => (int) $pdo->query("SELECT COUNT(*) FROM people_custom_fields WHERE active = TRUE")->fetchColumn(),
                 'recon_total'   => $totalRecon,
                 'recon_correct' => $totalCorrect,
@@ -95,18 +116,19 @@ class HomeController extends BaseController
         }
 
         $html = View::render('home/index', [
-            'user'              => $u,
-            'roles'             => $roles,
-            'isAdmin'           => $isAdmin,
-            'isHr'              => $isHr,
-            'activePeopleCount' => $activePeopleCount,
-            'terminatedCount'   => $terminatedCount,
-            'recentRequests'    => $recentRequests,
-            'requestTypeCounts' => $requestTypeCounts,
-            'reconSummary'      => $reconSummary,
-            'connectors'        => $connectors,
-            'recentAudit'       => $recentAudit,
-            'adminCounts'       => $adminCounts,
+            'user'                => $u,
+            'roles'               => $roles,
+            'isAdmin'             => $isAdmin,
+            'isHr'                => $isHr,
+            'activePeopleCount'   => $activePeopleCount,
+            'terminatedCount'     => $terminatedCount,
+            'recentRequests'      => $recentRequests,
+            'requestTypeCounts'   => $requestTypeCounts,
+            'departmentBreakdown' => $departmentBreakdown,
+            'reconSummary'        => $reconSummary,
+            'connectors'          => $connectors,
+            'recentAudit'         => $recentAudit,
+            'adminCounts'         => $adminCounts,
         ]);
 
         return new Response(200, ['Content-Type' => 'text/html; charset=utf-8'], $html);

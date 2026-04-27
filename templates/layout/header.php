@@ -34,6 +34,7 @@
                         <div class="dropdown-divider"></div>
                         <a href="/admin/systems">Manage Systems</a>
                         <a href="/admin/job-codes">Manage Job Codes</a>
+                        <a href="/admin/departments">Manage Departments</a>
                         <a href="/admin/connectors">Connectors</a>
                         <a href="/admin/custom-fields">Custom Fields</a>
                         <div class="dropdown-divider"></div>

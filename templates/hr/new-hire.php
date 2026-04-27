@@ -53,7 +53,23 @@
         <?php endif; ?>
     </div>
 
-    <div class="form-section-header">Position Assignment</div>
+    <div class="form-section-header">Department &amp; Position</div>
+
+    <div class="form-group">
+        <label>Department</label>
+        <?php $selectedDeptId = (int)($old['department_id'] ?? 0); ?>
+        <select name="department_id">
+            <option value="">— none —</option>
+            <?php foreach ($departments as $dept): ?>
+                <option value="<?= $dept['department_id'] ?>"
+                    <?= $selectedDeptId === (int)$dept['department_id'] ? 'selected' : '' ?>>
+                    <?= htmlspecialchars($dept['department_name']) ?>
+                </option>
+            <?php endforeach; ?>
+        </select>
+    </div>
+
+    <div class="form-section-header" style="margin-top:0">Position Assignment</div>
 
     <div class="form-group">
         <label>Position(s) <span style="color:#dc3545">*</span></label>

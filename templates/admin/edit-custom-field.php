@@ -38,7 +38,7 @@ if (!empty($old['field_options'])) {
         <label>Field Type <span style="color:red">*</span></label>
         <select name="field_type" id="field_type" onchange="toggleOptions()" required>
             <?php
-            $typeOptions = ['text' => 'Text', 'number' => 'Number', 'date' => 'Date', 'select' => 'Dropdown (select)', 'boolean' => 'Yes / No'];
+            $typeOptions = ['text' => 'Text', 'number' => 'Number', 'date' => 'Date', 'select' => 'Dropdown (select)', 'boolean' => 'Yes / No', 'person' => 'Person (link to another person)'];
             foreach ($typeOptions as $val => $lbl):
                 $sel = $currentType === $val ? ' selected' : '';
             ?>

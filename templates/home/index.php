@@ -31,6 +31,9 @@ $auditActionLabels = [
     'create_job_code'                       => ['Job Code Created',     'action-system'],
     'update_job_code'                       => ['Job Code Updated',     'action-system'],
     'delete_job_code'                       => ['Job Code Deleted',     'action-system'],
+    'create_department'                     => ['Dept Created',         'action-system'],
+    'update_department'                     => ['Dept Updated',         'action-system'],
+    'delete_department'                     => ['Dept Deleted',         'action-system'],
     'reconciliation_link_manual'            => ['Manual Link',          'action-recon'],
     'reconciliation_bulk_link_manual'       => ['Bulk Link',            'action-recon'],
     'reconciliation_unlink_manual'          => ['Unlink',               'action-recon'],
@@ -85,6 +88,29 @@ $auditActionLabels = [
         <?php endif; ?>
         <?php endif; ?>
     </div>
+
+    <?php if ($isHr && !empty($departmentBreakdown)): ?>
+    <div style="margin-top:16px">
+        <div style="font-size:0.8rem;font-weight:600;color:#6c757d;text-transform:uppercase;letter-spacing:0.05em;margin-bottom:8px">
+            Active Employees by Department
+        </div>
+        <div style="display:flex;flex-wrap:wrap;gap:8px">
+            <?php foreach ($departmentBreakdown as $drow):
+                $isUnassigned = ($drow['department_name'] === '(Unassigned)');
+            ?>
+            <a href="<?= $isUnassigned ? '/people' : '/admin/departments' ?>"
+               style="background:white;border-radius:6px;padding:7px 14px;box-shadow:0 1px 4px rgba(0,0,0,0.07);
+                      text-decoration:none;color:inherit;display:flex;align-items:center;gap:10px;
+                      border-left:3px solid <?= $isUnassigned ? '#adb5bd' : '#1a3c6e' ?>">
+                <span style="font-weight:700;font-size:1.05rem;color:<?= $isUnassigned ? '#6c757d' : '#1a3c6e' ?>">
+                    <?= (int)$drow['people_count'] ?>
+                </span>
+                <span style="font-size:0.85rem;color:#555"><?= htmlspecialchars($drow['department_name']) ?></span>
+            </a>
+            <?php endforeach; ?>
+        </div>
+    </div>
+    <?php endif; ?>
 </section>
 
 <!-- ── HR Activity ────────────────────────────────────────────────────── -->
@@ -295,6 +321,10 @@ $auditActionLabels = [
             <div class="kpi-value"><?= $adminCounts['job_codes'] ?></div>
             <div class="kpi-label">Job Codes</div>
         </a>
+        <a href="/admin/departments" class="kpi-card">
+            <div class="kpi-value"><?= $adminCounts['departments'] ?></div>
+            <div class="kpi-label">Departments</div>
+        </a>
         <a href="/admin/custom-fields" class="kpi-card">
             <div class="kpi-value"><?= $adminCounts['custom_fields'] ?></div>
             <div class="kpi-label">Custom Fields</div>
@@ -306,6 +336,7 @@ $auditActionLabels = [
         <a href="/admin/connectors"     class="btn btn-transfer">Connectors</a>
         <a href="/admin/systems"        class="btn btn-secondary">Systems</a>
         <a href="/admin/job-codes"      class="btn btn-secondary">Job Codes</a>
+        <a href="/admin/departments"    class="btn btn-secondary">Departments</a>
         <a href="/admin/custom-fields"  class="btn btn-secondary">Custom Fields</a>
         <a href="/hr/audit-log"         class="btn btn-secondary">Audit Log</a>
     </div>

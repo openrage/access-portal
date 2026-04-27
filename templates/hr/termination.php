@@ -13,6 +13,10 @@
         <strong><?= htmlspecialchars($badge) ?></strong>
     </div>
     <div class="info-strip-item">
+        <div class="info-label">Department</div>
+        <span style="color:#555"><?= htmlspecialchars($person['department_name'] ?? '—') ?></span>
+    </div>
+    <div class="info-strip-item">
         <div class="info-label">Positions to be Removed</div>
         <span style="color:#7a1a22"><?= htmlspecialchars(implode(', ', $curDesc) ?: '—') ?></span>
     </div>
