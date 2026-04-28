@@ -36,14 +36,30 @@
 
     <div class="form-section-header">Termination Details</div>
 
+    <!-- Compliance deadline callout -->
+    <div style="background:#fff5f5;border:1px solid #fed7d7;border-left:4px solid #e53e3e;border-radius:6px;padding:14px 18px;margin-bottom:18px">
+        <div style="font-size:0.78rem;font-weight:700;color:#c53030;text-transform:uppercase;letter-spacing:.5px;margin-bottom:4px">
+            &#9888; Compliance Window
+        </div>
+        <div style="font-size:0.88rem;color:#742a2a">
+            IT must remove all system access within <strong><?= (int)($complianceHours ?? 72) ?> hours</strong> of the
+            termination effective date. Requests not completed within this window are automatically flagged
+            <strong>Out of Compliance</strong>.
+        </div>
+    </div>
+
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:0 24px">
         <div class="form-group">
-            <label>Termination Date <span style="color:#dc3545">*</span></label>
+            <label style="font-weight:700">Last Day / Effective Date <span style="color:#dc3545">*</span></label>
             <input type="date" name="effective_date"
-                   value="<?= htmlspecialchars($old['effective_date'] ?? '') ?>" required>
+                   value="<?= htmlspecialchars($old['effective_date'] ?? '') ?>" required
+                   style="font-size:1rem;font-weight:600">
             <?php if (!empty($errors['effective_date'])): ?>
                 <div class="field-error"><?= htmlspecialchars(implode(' ', $errors['effective_date'])) ?></div>
             <?php endif; ?>
+            <div style="font-size:0.78rem;color:#718096;margin-top:4px">
+                IT deadline = this date + <?= (int)($complianceHours ?? 72) ?>h
+            </div>
         </div>
 
         <div class="form-group">

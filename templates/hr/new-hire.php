@@ -62,12 +62,23 @@ $preselectedJcIds = array_map('intval', $old['job_codes'] ?? []);
         </div>
     </div>
 
-    <div class="form-group">
-        <label>Start Date <span style="color:#dc3545">*</span></label>
-        <input type="date" name="effective_date" value="<?= htmlspecialchars($old['effective_date'] ?? '') ?>" required>
-        <?php if (!empty($errors['effective_date'])): ?>
-            <div class="field-error"><?= htmlspecialchars(implode(' ', $errors['effective_date'])) ?></div>
-        <?php endif; ?>
+    <!-- Effective Date — prominent callout -->
+    <div style="background:#ebf8ff;border:1px solid #bee3f8;border-left:4px solid #3182ce;border-radius:6px;padding:14px 18px;margin-bottom:18px">
+        <div style="font-size:0.78rem;font-weight:700;color:#2b6cb0;text-transform:uppercase;letter-spacing:.5px;margin-bottom:6px">
+            &#128197; Start / Effective Date
+        </div>
+        <div class="form-group" style="margin-bottom:0">
+            <label style="font-weight:700">Start Date <span style="color:#dc3545">*</span></label>
+            <input type="date" name="effective_date" value="<?= htmlspecialchars($old['effective_date'] ?? '') ?>" required
+                   style="max-width:220px;font-size:1rem;font-weight:600">
+            <?php if (!empty($errors['effective_date'])): ?>
+                <div class="field-error"><?= htmlspecialchars(implode(' ', $errors['effective_date'])) ?></div>
+            <?php endif; ?>
+        </div>
+        <div style="font-size:0.82rem;color:#2b6cb0;margin-top:6px">
+            Access provisioning should be completed by this date. HR can mark the request
+            <strong>Never Started</strong> from the request detail page if the employee does not report.
+        </div>
     </div>
 
     <div class="form-section-header">Department &amp; Position</div>

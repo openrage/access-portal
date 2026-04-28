@@ -125,23 +125,31 @@ $router->post("/people/edit", [PersonController::class, 'editSubmit']);
 // ========================
 // HR Routes
 // ========================
-$router->get("/hr/requests", [HrController::class, 'requests']);
-$router->get("/hr/requests/export", [HrController::class, 'exportRequests']);
-$router->get("/hr/new-hire", [HrController::class, 'newHireForm']);
+$router->get("/hr/requests",          [HrController::class, 'requests']);
+$router->get("/hr/requests/export",   [HrController::class, 'exportRequests']);
+
+// Request detail & IT workflow
+$router->get("/hr/request",                [HrController::class, 'requestDetail']);
+$router->post("/hr/request/action",        [HrController::class, 'logRequestAction']);
+$router->post("/hr/request/status",        [HrController::class, 'updateRequestStatus']);
+$router->post("/hr/request/never-started",  [HrController::class, 'markNeverStarted']);
+$router->post("/hr/request/system-action",  [HrController::class, 'logSystemAction']);
+
+$router->get("/hr/new-hire",  [HrController::class, 'newHireForm']);
 $router->post("/hr/new-hire", [HrController::class, 'newHireSubmit']);
 
-$router->get("/hr/transfer", [HrController::class, 'transferForm']);
+$router->get("/hr/transfer",  [HrController::class, 'transferForm']);
 $router->post("/hr/transfer", [HrController::class, 'transferSubmit']);
 
-$router->get("/hr/termination", [HrController::class, 'terminationForm']);
+$router->get("/hr/termination",  [HrController::class, 'terminationForm']);
 $router->post("/hr/termination", [HrController::class, 'terminationSubmit']);
 
 $router->get("/hr/terminated-people", [HrController::class, 'terminatedPeople']);
 
-$router->get("/hr/rehire", [HrController::class, 'rehireForm']);
+$router->get("/hr/rehire",  [HrController::class, 'rehireForm']);
 $router->post("/hr/rehire", [HrController::class, 'rehireSubmit']);
 
-$router->get("/hr/audit-log", [HrController::class, 'auditLog']);
+$router->get("/hr/audit-log",        [HrController::class, 'auditLog']);
 $router->get("/hr/audit-log/export", [HrController::class, 'exportAuditLog']);
 
 // ========================

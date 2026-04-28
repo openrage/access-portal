@@ -934,12 +934,70 @@ final class ReportingRepository
             WHERE status IN ('submitted','in_progress')
         ")->fetchColumn();
 
+        $outOfCompliance = (int) $this->pdo->query("
+            SELECT COUNT(*) FROM hr_requests
+            WHERE status = 'out_of_compliance'
+        ")->fetchColumn();
+
+        $neverStarted = (int) $this->pdo->query("
+            SELECT COUNT(*) FROM hr_requests
+            WHERE status = 'never_started'
+        ")->fetchColumn();
+
         return [
-            'no_job_codes' => $noJobCodes,
-            'no_prox_card' => $noProxCard,
-            'no_department'=> $noDept,
-            'pending_requests' => $pending,
-            'total_issues' => $noJobCodes + $noProxCard + $noDept,
+            'no_job_codes'      => $noJobCodes,
+            'no_prox_card'      => $noProxCard,
+            'no_department'     => $noDept,
+            'pending_requests'  => $pending,
+            'out_of_compliance' => $outOfCompliance,
+            'never_started'     => $neverStarted,
+            'total_issues'      => $noJobCodes + $noProxCard + $noDept + $outOfCompliance,
         ];
+    }
+
+    // =========================================================
+    // Out-of-Compliance Requests
+    // =========================================================
+
+    public function getOutOfComplianceRequests(): array
+    {
+        return $this->pdo->query("
+            SELECT
+                r.request_id,
+                r.request_type,
+                r.status,
+                r.first_name,
+                r.last_name,
+                r.badge_number,
+                r.start_or_effective_date,
+                r.submitted_by,
+                r.submitted_at,
+                r.it_action_due_at,
+                r.compliance_flagged_at,
+                EXTRACT(EPOCH FROM (NOW() - r.it_action_due_at)) / 3600 AS hours_overdue
+            FROM hr_requests r
+            WHERE r.status = 'out_of_compliance'
+            ORDER BY r.it_action_due_at ASC
+        ")->fetchAll();
+    }
+
+    public function getNeverStartedRequests(): array
+    {
+        return $this->pdo->query("
+            SELECT
+                r.request_id,
+                r.request_type,
+                r.status,
+                r.first_name,
+                r.last_name,
+                r.badge_number,
+                r.start_or_effective_date,
+                r.submitted_by,
+                r.it_action_due_at,
+                EXTRACT(EPOCH FROM (r.it_action_due_at - NOW())) / 3600 AS hours_remaining
+            FROM hr_requests r
+            WHERE r.status = 'never_started'
+            ORDER BY r.it_action_due_at ASC NULLS LAST
+        ")->fetchAll();
     }
 }

@@ -108,7 +108,13 @@ $actionLabels = [
             <?php foreach ($logs as $log):
                 $raw     = $log['details'] ?? '{}';
                 $decoded = json_decode($raw, true) ?? [];
-                $summary = $decoded['summary'] ?? null;
+                // Prefer the dedicated column; fall back to AuditSummary for old rows
+                $summary = $log['summary'] ?? $decoded['summary'] ?? null;
+                if ($summary === null || $summary === '') {
+                    $summary = \App\Services\AuditSummary::generate((string)$log['action'], $decoded);
+                }
+                $displayDecoded = $decoded;
+                unset($displayDecoded['summary']);
                 $action  = (string)$log['action'];
                 [$label, $cls] = $actionLabels[$action] ?? [ucwords(str_replace('_', ' ', $action)), 'action-admin'];
             ?>
@@ -128,19 +134,12 @@ $actionLabels = [
                     <?= htmlspecialchars((string)($log['badge_number'] ?? '')) ?>
                 </td>
                 <td>
-                    <?php if ($summary !== null): ?>
-                        <span style="font-size:0.9rem"><?= htmlspecialchars($summary) ?></span>
-                        <details style="margin-top:4px">
-                            <summary style="font-size:0.78rem;color:#888;cursor:pointer;user-select:none">Raw JSON</summary>
-                            <pre style="max-width:420px;overflow-x:auto;white-space:pre-wrap;font-size:0.75rem;color:#444;background:#f8f8f8;padding:6px 10px;border-radius:4px;margin-top:4px"><?= htmlspecialchars(json_encode($decoded, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE)) ?></pre>
-                        </details>
-                    <?php elseif (!empty($decoded)): ?>
-                        <details>
-                            <summary style="font-size:0.78rem;color:#888;cursor:pointer;user-select:none">View JSON</summary>
-                            <pre style="max-width:420px;overflow-x:auto;white-space:pre-wrap;font-size:0.75rem;color:#444;background:#f8f8f8;padding:6px 10px;border-radius:4px;margin-top:4px"><?= htmlspecialchars(json_encode($decoded, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE)) ?></pre>
-                        </details>
-                    <?php else: ?>
-                        <span style="color:#ccc;font-size:0.82rem">—</span>
+                    <span style="font-size:0.9rem;font-weight:500"><?= htmlspecialchars($summary) ?></span>
+                    <?php if (!empty($displayDecoded)): ?>
+                    <details style="margin-top:4px">
+                        <summary style="font-size:0.75rem;color:#a0aec0;cursor:pointer;user-select:none">&#9660; Raw details</summary>
+                        <pre style="max-width:420px;overflow-x:auto;white-space:pre-wrap;font-size:0.73rem;color:#444;background:#f8f8f8;padding:6px 10px;border-radius:4px;margin-top:4px"><?= htmlspecialchars(json_encode($displayDecoded, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE)) ?></pre>
+                    </details>
                     <?php endif; ?>
                 </td>
             </tr>

@@ -323,13 +323,18 @@ class ReportingController extends BaseController
         $pdo  = $this->getPdo();
         $repo = new ReportingRepository($pdo);
 
-        $tab = $this->getQuery('tab') ?: 'no_job_codes';
+        $tab = $this->getQuery('tab') ?: 'out_of_compliance';
 
-        $summary        = $repo->getHrComplianceSummary();
-        $noJobCodes     = $tab === 'no_job_codes'  ? $repo->getPeopleWithoutJobCodes()  : [];
-        $noProxCard     = $tab === 'no_prox_card'  ? $repo->getPeopleWithoutProxCards() : [];
-        $noDepartment   = $tab === 'no_department' ? $repo->getPeopleWithoutDepartment(): [];
-        $pendingRequests= $tab === 'pending'       ? $repo->getPendingRequests()         : [];
+        // Auto-flag any newly overdue requests before rendering
+        (new \App\Repositories\HrRequestRepository($pdo))->checkAndFlagOverdue();
+
+        $summary          = $repo->getHrComplianceSummary();
+        $noJobCodes       = $tab === 'no_job_codes'       ? $repo->getPeopleWithoutJobCodes()      : [];
+        $noProxCard       = $tab === 'no_prox_card'       ? $repo->getPeopleWithoutProxCards()     : [];
+        $noDepartment     = $tab === 'no_department'      ? $repo->getPeopleWithoutDepartment()    : [];
+        $pendingRequests  = $tab === 'pending'            ? $repo->getPendingRequests()            : [];
+        $outOfCompliance  = $tab === 'out_of_compliance'  ? $repo->getOutOfComplianceRequests()   : [];
+        $neverStarted     = $tab === 'never_started'      ? $repo->getNeverStartedRequests()      : [];
 
         return $this->render('reporting/hr-compliance', [
             'summary'         => $summary,
@@ -337,6 +342,8 @@ class ReportingController extends BaseController
             'noProxCard'      => $noProxCard,
             'noDepartment'    => $noDepartment,
             'pendingRequests' => $pendingRequests,
+            'outOfCompliance' => $outOfCompliance,
+            'neverStarted'    => $neverStarted,
             'tab'             => $tab,
         ]);
     }
@@ -371,6 +378,28 @@ class ReportingController extends BaseController
                 $r['submitted_at'], $r['days_open'],
             ], $data);
             $this->exportCsv('pending-requests-' . date('Y-m-d') . '.csv', $headers, $rows);
+        } elseif ($tab === 'out_of_compliance') {
+            $data = $repo->getOutOfComplianceRequests();
+            $this->logAction('report_export', ['summary' => 'Out-of-compliance requests exported', 'row_count' => count($data)]);
+            $headers = ['ID', 'Type', 'First Name', 'Last Name', 'Badge', 'Effective Date', 'IT Deadline', 'Hours Overdue', 'Flagged At', 'Submitted By'];
+            $rows = array_map(fn($r) => [
+                $r['request_id'], $r['request_type'], $r['first_name'], $r['last_name'],
+                $r['badge_number'] ?? '', $r['start_or_effective_date'] ?? '',
+                $r['it_action_due_at'] ?? '', round((float)$r['hours_overdue'], 1),
+                $r['compliance_flagged_at'] ?? '', $r['submitted_by'],
+            ], $data);
+            $this->exportCsv('out-of-compliance-' . date('Y-m-d') . '.csv', $headers, $rows);
+        } elseif ($tab === 'never_started') {
+            $data = $repo->getNeverStartedRequests();
+            $this->logAction('report_export', ['summary' => 'Never-started requests exported', 'row_count' => count($data)]);
+            $headers = ['ID', 'First Name', 'Last Name', 'Badge', 'Start Date', 'IT Deadline', 'Hours Remaining', 'Submitted By'];
+            $rows = array_map(fn($r) => [
+                $r['request_id'], $r['first_name'], $r['last_name'],
+                $r['badge_number'] ?? '', $r['start_or_effective_date'] ?? '',
+                $r['it_action_due_at'] ?? '', round((float)$r['hours_remaining'], 1),
+                $r['submitted_by'],
+            ], $data);
+            $this->exportCsv('never-started-' . date('Y-m-d') . '.csv', $headers, $rows);
         } else {
             $data = $repo->getPeopleWithoutJobCodes();
             $this->logAction('report_export', ['summary' => 'People without job codes exported', 'row_count' => count($data)]);

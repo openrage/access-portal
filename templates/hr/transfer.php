@@ -46,12 +46,16 @@ $preselectedJcIds = array_map('intval', $old['job_codes'] ?? []);
 
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:0 24px">
         <div class="form-group">
-            <label>Effective Date <span style="color:#dc3545">*</span></label>
+            <label style="font-weight:700">&#128197; Effective Date <span style="color:#dc3545">*</span></label>
             <input type="date" name="effective_date"
-                   value="<?= htmlspecialchars($old['effective_date'] ?? '') ?>" required>
+                   value="<?= htmlspecialchars($old['effective_date'] ?? '') ?>" required
+                   style="font-size:1rem;font-weight:600">
             <?php if (!empty($errors['effective_date'])): ?>
                 <div class="field-error"><?= htmlspecialchars(implode(' ', $errors['effective_date'])) ?></div>
             <?php endif; ?>
+            <div style="font-size:0.78rem;color:#718096;margin-top:4px">
+                Date the position change takes effect.
+            </div>
         </div>
 
         <div class="form-group">
