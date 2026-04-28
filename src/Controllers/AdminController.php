@@ -103,7 +103,7 @@ class AdminController extends BaseController
                 $username,
                 'update_access_matrix',
                 null,
-                ['updates' => $updates],
+                ['updates' => $updates, 'job_code_count' => count($updates)],
                 $_SERVER['REMOTE_ADDR'] ?? 'unknown'
             );
 
@@ -1369,11 +1369,16 @@ class AdminController extends BaseController
             $mappingRepo->addConnectorSystemMapping($connectorKey, $systemId);
 
             $user = Session::user();
+            $sysRow = (new \App\Repositories\SystemRepository($pdo))->findById($systemId);
             $auditRepo->logAction(
                 $user['username'] ?? 'system',
                 'connector_mapping_added',
                 null,
-                ['connector_key' => $connectorKey, 'system_id' => $systemId],
+                [
+                    'connector_key' => $connectorKey,
+                    'system_id'     => $systemId,
+                    'system_name'   => $sysRow['system_name'] ?? null,
+                ],
                 $_SERVER['REMOTE_ADDR'] ?? 'unknown'
             );
 
@@ -1408,11 +1413,16 @@ class AdminController extends BaseController
             $mappingRepo->removeConnectorSystemMapping($connectorKey, $systemId);
 
             $user = Session::user();
+            $sysRow = (new \App\Repositories\SystemRepository($pdo))->findById($systemId);
             $auditRepo->logAction(
                 $user['username'] ?? 'system',
                 'connector_mapping_removed',
                 null,
-                ['connector_key' => $connectorKey, 'system_id' => $systemId],
+                [
+                    'connector_key' => $connectorKey,
+                    'system_id'     => $systemId,
+                    'system_name'   => $sysRow['system_name'] ?? null,
+                ],
                 $_SERVER['REMOTE_ADDR'] ?? 'unknown'
             );
 

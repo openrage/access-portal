@@ -133,7 +133,8 @@ $router->get("/hr/request",                [HrController::class, 'requestDetail'
 $router->post("/hr/request/action",        [HrController::class, 'logRequestAction']);
 $router->post("/hr/request/status",        [HrController::class, 'updateRequestStatus']);
 $router->post("/hr/request/never-started",  [HrController::class, 'markNeverStarted']);
-$router->post("/hr/request/system-action",  [HrController::class, 'logSystemAction']);
+$router->post("/hr/request/system-action",      [HrController::class, 'logSystemAction']);
+$router->post("/hr/request/bulk-system-action", [HrController::class, 'logBulkSystemAction']);
 
 $router->get("/hr/new-hire",  [HrController::class, 'newHireForm']);
 $router->post("/hr/new-hire", [HrController::class, 'newHireSubmit']);

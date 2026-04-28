@@ -46,10 +46,9 @@ $catColor = ['hr' => '#38a169', 'it' => '#3182ce', 'recon' => '#744210', 'admin'
 $currentFilters = $filters ?? [];
 $exportQs = http_build_query($currentFilters);
 
-function auditQs(array $extra): string {
-    global $currentFilters;
+$auditQs = static function (array $extra) use (&$currentFilters): string {
     return http_build_query(array_merge($currentFilters, $extra));
-}
+};
 ?>
 <?php include __DIR__ . '/../layout/header.php'; ?>
 
@@ -125,12 +124,12 @@ function auditQs(array $extra): string {
 
 <!-- Category quick-filter pills -->
 <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px">
-    <a href="/hr/audit-log?<?= auditQs(['category' => '', 'page' => 1]) ?>"
+    <a href="/hr/audit-log?<?= $auditQs(['category' => '', 'page' => 1]) ?>"
        style="font-size:0.75rem;padding:3px 10px;border-radius:10px;text-decoration:none;
               background:<?= empty($currentFilters['category']) ? '#2d3748' : '#edf2f7' ?>;
               color:<?= empty($currentFilters['category']) ? '#fff' : '#718096' ?>">All</a>
     <?php foreach ($catLabel as $k => $lbl): ?>
-    <a href="/hr/audit-log?<?= auditQs(['category' => $k, 'page' => 1]) ?>"
+    <a href="/hr/audit-log?<?= $auditQs(['category' => $k, 'page' => 1]) ?>"
        style="font-size:0.75rem;padding:3px 10px;border-radius:10px;text-decoration:none;
               background:<?= ($currentFilters['category'] ?? '') === $k ? $catColor[$k] : $catColor[$k].'18' ?>;
               color:<?= ($currentFilters['category'] ?? '') === $k ? '#fff' : $catColor[$k] ?>;
@@ -210,19 +209,19 @@ function auditQs(array $extra): string {
 <?php if (($totalPages ?? 1) > 1): ?>
 <div style="display:flex;align-items:center;justify-content:center;gap:6px;margin-bottom:12px;flex-wrap:wrap">
     <?php if ($page > 1): ?>
-    <a href="/hr/audit-log?<?= auditQs(['page' => $page - 1]) ?>" class="btn btn-secondary" style="padding:5px 12px;font-size:0.85rem">&#8592; Prev</a>
+    <a href="/hr/audit-log?<?= $auditQs(['page' => $page - 1]) ?>" class="btn btn-secondary" style="padding:5px 12px;font-size:0.85rem">&#8592; Prev</a>
     <?php endif; ?>
 
     <?php for ($i = max(1, $page - 3); $i <= min($totalPages, $page + 3); $i++): ?>
         <?php if ($i === $page): ?>
         <span style="font-weight:700;color:#2d3748;padding:5px 10px"><?= $i ?></span>
         <?php else: ?>
-        <a href="/hr/audit-log?<?= auditQs(['page' => $i]) ?>" style="color:#3182ce;padding:5px 10px"><?= $i ?></a>
+        <a href="/hr/audit-log?<?= $auditQs(['page' => $i]) ?>" style="color:#3182ce;padding:5px 10px"><?= $i ?></a>
         <?php endif; ?>
     <?php endfor; ?>
 
     <?php if ($page < $totalPages): ?>
-    <a href="/hr/audit-log?<?= auditQs(['page' => $page + 1]) ?>" class="btn btn-secondary" style="padding:5px 12px;font-size:0.85rem">Next &#8594;</a>
+    <a href="/hr/audit-log?<?= $auditQs(['page' => $page + 1]) ?>" class="btn btn-secondary" style="padding:5px 12px;font-size:0.85rem">Next &#8594;</a>
     <?php endif; ?>
 </div>
 <div style="text-align:center;font-size:0.8rem;color:#a0aec0;margin-bottom:16px">

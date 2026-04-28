@@ -175,6 +175,186 @@ $eventMeta = [
 <?php endif; ?>
 
 <!-- ════════════════════════════════════════════════════════════
+     MODAL BACKDROP — shared by all popups
+     ════════════════════════════════════════════════════════════ -->
+<div id="modal-backdrop" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:900"></div>
+
+<?php if (!$isDone): ?>
+
+<?php if ($totalSystems > 0): ?>
+<!-- ── Per-system action modals ──────────────────────────────── -->
+<?php foreach ($systemProgress as $sys):
+    $sysExpected = (string)$sys['expected_action'];
+    [$seColor, $seBg, $seLabel] = $expectedLabel[$sysExpected]
+        ?? ['#718096', '#f7fafc', ucwords(str_replace('_', ' ', $sysExpected))];
+?>
+<div id="modal-sys-<?= (int)$sys['system_id'] ?>" class="ap-modal" onclick="closeAllModals()"
+    style="display:none;position:fixed;inset:0;z-index:910;align-items:center;justify-content:center;padding:16px">
+    <div onclick="event.stopPropagation()"
+        style="background:#fff;border-radius:10px;width:300px;max-height:85vh;overflow-y:auto;box-shadow:0 20px 60px rgba(0,0,0,.3)">
+        <div style="display:flex;align-items:center;justify-content:space-between;padding:14px 16px 10px">
+            <div>
+                <div style="font-weight:700;font-size:0.9rem;color:#2d3748"><?= htmlspecialchars($sys['system_name']) ?></div>
+                <span style="font-size:0.7rem;font-weight:700;color:<?= $seColor ?>;background:<?= $seBg ?>;border:1px solid <?= $seColor ?>44;padding:1px 7px;border-radius:10px"><?= $seLabel ?></span>
+            </div>
+            <button onclick="closeAllModals()" style="background:none;border:none;cursor:pointer;font-size:1.4rem;color:#a0aec0;line-height:1;padding:2px 4px">&times;</button>
+        </div>
+        <form method="POST" action="/hr/request/system-action" style="padding:0 16px 16px">
+            <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(\App\Security\Session::csrfToken(), ENT_QUOTES, 'UTF-8') ?>">
+            <input type="hidden" name="request_id" value="<?= (int)$req['request_id'] ?>">
+            <input type="hidden" name="system_id" value="<?= (int)$sys['system_id'] ?>">
+            <div style="margin-bottom:10px">
+                <label style="font-size:0.78rem;font-weight:600;display:block;margin-bottom:4px;color:#4a5568">Action Taken</label>
+                <select name="action" required style="width:100%;padding:6px 8px;border:1px solid #cbd5e0;border-radius:4px;font-size:0.85rem">
+                    <?php if ($sysExpected === 'access_added'): ?>
+                    <option value="access_added" selected>&#10003; Access Added</option>
+                    <option value="no_access_needed">&#8212; No Access Needed</option>
+                    <option value="other">&#8505; Other</option>
+                    <?php else: ?>
+                    <option value="access_removed" selected>&#128274; Access Removed</option>
+                    <option value="no_access_needed">&#8212; No Account / Already Gone</option>
+                    <option value="other">&#8505; Other</option>
+                    <?php endif; ?>
+                </select>
+            </div>
+            <div style="margin-bottom:12px">
+                <label style="font-size:0.78rem;font-weight:600;display:block;margin-bottom:4px;color:#4a5568">Notes <span style="font-weight:400;color:#a0aec0">(optional)</span></label>
+                <textarea name="notes" rows="2" placeholder="e.g. Disabled in AD, account #12345..."
+                    style="width:100%;padding:6px 8px;border:1px solid #cbd5e0;border-radius:4px;font-size:0.82rem;box-sizing:border-box;resize:vertical"></textarea>
+            </div>
+            <button type="submit" style="width:100%;padding:8px;background:#3182ce;color:#fff;border:none;border-radius:5px;font-weight:600;cursor:pointer;font-size:0.88rem">Save</button>
+        </form>
+    </div>
+</div>
+<?php endforeach; ?>
+
+<!-- ── Bulk action modal ──────────────────────────────────────── -->
+<div id="modal-bulk" class="ap-modal" onclick="closeAllModals()"
+    style="display:none;position:fixed;inset:0;z-index:910;align-items:center;justify-content:center;padding:16px">
+    <div onclick="event.stopPropagation()"
+        style="background:#fff;border-radius:10px;width:340px;max-height:85vh;overflow-y:auto;box-shadow:0 20px 60px rgba(0,0,0,.3)">
+        <div style="display:flex;align-items:center;justify-content:space-between;padding:14px 16px 10px">
+            <div style="font-weight:700;font-size:0.9rem;color:#2d3748">
+                Bulk Action &mdash; <span id="bulk-modal-count">0</span> systems
+            </div>
+            <button onclick="closeAllModals()" style="background:none;border:none;cursor:pointer;font-size:1.4rem;color:#a0aec0;line-height:1;padding:2px 4px">&times;</button>
+        </div>
+        <div id="bulk-modal-systems" style="padding:0 16px 10px;display:flex;flex-wrap:wrap;gap:4px"></div>
+        <form id="bulk-form" method="POST" action="/hr/request/bulk-system-action" style="padding:0 16px 16px">
+            <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(\App\Security\Session::csrfToken(), ENT_QUOTES, 'UTF-8') ?>">
+            <input type="hidden" name="request_id" value="<?= (int)$req['request_id'] ?>">
+            <div id="bulk-system-inputs"></div>
+            <div style="margin-bottom:10px">
+                <label style="font-size:0.78rem;font-weight:600;display:block;margin-bottom:4px;color:#4a5568">Action Taken</label>
+                <select id="bulk-action-select" name="action" required style="width:100%;padding:6px 8px;border:1px solid #cbd5e0;border-radius:4px;font-size:0.85rem">
+                    <option value="access_added">&#10003; Access Added</option>
+                    <option value="access_removed">&#128274; Access Removed</option>
+                    <option value="no_access_needed">&#8212; No Access Needed</option>
+                    <option value="other">&#8505; Other</option>
+                </select>
+            </div>
+            <div style="margin-bottom:12px">
+                <label style="font-size:0.78rem;font-weight:600;display:block;margin-bottom:4px;color:#4a5568">Notes <span style="font-weight:400;color:#a0aec0">(optional — applied to all)</span></label>
+                <textarea name="notes" rows="2" placeholder="Applied to all selected systems..."
+                    style="width:100%;padding:6px 8px;border:1px solid #cbd5e0;border-radius:4px;font-size:0.82rem;box-sizing:border-box;resize:vertical"></textarea>
+            </div>
+            <button type="submit" style="width:100%;padding:8px;background:#3182ce;color:#fff;border:none;border-radius:5px;font-weight:700;cursor:pointer;font-size:0.88rem">
+                Save for All Selected
+            </button>
+        </form>
+    </div>
+</div>
+<?php endif; ?><!-- /$totalSystems > 0 modals -->
+
+<!-- ── Note modal ────────────────────────────────────────────── -->
+<div id="modal-note" class="ap-modal" onclick="closeAllModals()"
+    style="display:none;position:fixed;inset:0;z-index:910;align-items:center;justify-content:center;padding:16px">
+    <div onclick="event.stopPropagation()"
+        style="background:#fff;border-radius:10px;width:340px;max-height:85vh;overflow-y:auto;box-shadow:0 20px 60px rgba(0,0,0,.3)">
+        <div style="display:flex;align-items:center;justify-content:space-between;padding:14px 16px 10px">
+            <div style="font-weight:700;font-size:0.9rem;color:#2d3748">&#128221; Add Note</div>
+            <button onclick="closeAllModals()" style="background:none;border:none;cursor:pointer;font-size:1.4rem;color:#a0aec0;line-height:1;padding:2px 4px">&times;</button>
+        </div>
+        <form method="POST" action="/hr/request/action" style="padding:0 16px 16px">
+            <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(\App\Security\Session::csrfToken(), ENT_QUOTES, 'UTF-8') ?>">
+            <input type="hidden" name="request_id" value="<?= (int)$req['request_id'] ?>">
+            <input type="hidden" name="action_type" value="note">
+            <div style="margin-bottom:10px">
+                <label style="font-size:0.8rem;font-weight:600;display:block;margin-bottom:4px">Note</label>
+                <textarea name="notes" rows="3" placeholder="General progress note..."
+                    style="width:100%;padding:7px 10px;border:1px solid #cbd5e0;border-radius:4px;font-size:0.88rem;box-sizing:border-box;resize:vertical"></textarea>
+            </div>
+            <button type="submit" class="btn btn-secondary" style="width:100%">Save Note</button>
+        </form>
+    </div>
+</div>
+
+<!-- ── Status modal ──────────────────────────────────────────── -->
+<div id="modal-status" class="ap-modal" onclick="closeAllModals()"
+    style="display:none;position:fixed;inset:0;z-index:910;align-items:center;justify-content:center;padding:16px">
+    <div onclick="event.stopPropagation()"
+        style="background:#fff;border-radius:10px;width:300px;max-height:85vh;overflow-y:auto;box-shadow:0 20px 60px rgba(0,0,0,.3)">
+        <div style="display:flex;align-items:center;justify-content:space-between;padding:14px 16px 10px">
+            <div style="font-weight:700;font-size:0.9rem;color:#2d3748">&#8635; Update Status</div>
+            <button onclick="closeAllModals()" style="background:none;border:none;cursor:pointer;font-size:1.4rem;color:#a0aec0;line-height:1;padding:2px 4px">&times;</button>
+        </div>
+        <form method="POST" action="/hr/request/status" style="padding:0 16px 16px">
+            <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(\App\Security\Session::csrfToken(), ENT_QUOTES, 'UTF-8') ?>">
+            <input type="hidden" name="request_id" value="<?= (int)$req['request_id'] ?>">
+            <div style="margin-bottom:10px">
+                <label style="font-size:0.8rem;font-weight:600;display:block;margin-bottom:4px">New Status</label>
+                <select name="status" required style="width:100%;padding:7px 10px;border:1px solid #cbd5e0;border-radius:4px;font-size:0.85rem">
+                    <option value="in_progress" <?= $status === 'in_progress' ? 'selected' : '' ?>>In Progress</option>
+                    <option value="completed">Completed (override)</option>
+                    <option value="cancelled">Cancelled</option>
+                    <option value="submitted" <?= $status === 'submitted' ? 'selected' : '' ?>>Submitted (revert)</option>
+                </select>
+            </div>
+            <div style="margin-bottom:12px">
+                <label style="font-size:0.8rem;font-weight:600;display:block;margin-bottom:4px">Reason <span style="font-weight:400;color:#a0aec0">(optional)</span></label>
+                <input type="text" name="notes" placeholder="Reason..."
+                    style="width:100%;padding:7px 10px;border:1px solid #cbd5e0;border-radius:4px;font-size:0.85rem;box-sizing:border-box">
+            </div>
+            <button type="submit" class="btn btn-secondary" style="width:100%">Update Status</button>
+        </form>
+    </div>
+</div>
+
+<?php if ($isNewHire && in_array($status, ['submitted', 'in_progress'], true)): ?>
+<!-- ── Never Started modal ───────────────────────────────────── -->
+<div id="modal-ns" class="ap-modal" onclick="closeAllModals()"
+    style="display:none;position:fixed;inset:0;z-index:910;align-items:center;justify-content:center;padding:16px">
+    <div onclick="event.stopPropagation()"
+        style="background:#fff;border-radius:10px;width:340px;max-height:85vh;overflow-y:auto;box-shadow:0 20px 60px rgba(0,0,0,.3)">
+        <div style="display:flex;align-items:center;justify-content:space-between;padding:14px 16px 10px">
+            <div style="font-weight:700;font-size:0.9rem;color:#c53030">&#10006; Never Started</div>
+            <button onclick="closeAllModals()" style="background:none;border:none;cursor:pointer;font-size:1.4rem;color:#a0aec0;line-height:1;padding:2px 4px">&times;</button>
+        </div>
+        <div style="margin:0 16px 10px;background:#fff5f5;border:1px solid #fed7d7;border-radius:4px;padding:10px;font-size:0.82rem;color:#c53030">
+            <strong>This will:</strong>
+            <ul style="margin:4px 0 0 16px;padding:0;line-height:1.6">
+                <li>Set status to <strong>Never Started</strong></li>
+                <li>Mark employee as <strong>terminated</strong></li>
+                <li>Start a <strong><?= $nsWindow ?>h</strong> IT access-removal window</li>
+            </ul>
+        </div>
+        <form method="POST" action="/hr/request/never-started" style="padding:0 16px 16px">
+            <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(\App\Security\Session::csrfToken(), ENT_QUOTES, 'UTF-8') ?>">
+            <input type="hidden" name="request_id" value="<?= (int)$req['request_id'] ?>">
+            <div style="margin-bottom:12px">
+                <label style="font-size:0.8rem;font-weight:600;display:block;margin-bottom:4px">HR Notes <span style="font-weight:400;color:#a0aec0">(optional)</span></label>
+                <textarea name="notes" rows="2" placeholder="Reason, e.g. did not report, failed background check..."
+                    style="width:100%;padding:7px 10px;border:1px solid #fed7d7;border-radius:4px;font-size:0.85rem;box-sizing:border-box;resize:vertical"></textarea>
+            </div>
+            <button type="submit" class="btn btn-terminate" style="width:100%">Confirm — Never Started</button>
+        </form>
+    </div>
+</div>
+<?php endif; ?>
+
+<?php endif; ?><!-- /!$isDone modals -->
+
+<!-- ════════════════════════════════════════════════════════════
      SYSTEM ACCESS CHECKLIST
      ════════════════════════════════════════════════════════════ -->
 <div style="margin-bottom:28px">
@@ -226,11 +406,17 @@ $eventMeta = [
         <table style="width:100%;border-collapse:collapse">
             <thead>
                 <tr style="background:#f7fafc;border-bottom:1px solid #e2e8f0">
+                    <?php if (!$isDone): ?>
+                    <th style="padding:8px 8px 8px 14px;width:36px">
+                        <input type="checkbox" id="select-all" title="Select all" onchange="selectAll(this)"
+                            style="cursor:pointer;width:15px;height:15px;accent-color:#3182ce">
+                    </th>
+                    <?php endif; ?>
                     <th style="text-align:left;padding:8px 14px;font-size:0.72rem;color:#718096;font-weight:700;text-transform:uppercase;letter-spacing:.4px;width:200px">System</th>
                     <th style="text-align:left;padding:8px 14px;font-size:0.72rem;color:#718096;font-weight:700;text-transform:uppercase;letter-spacing:.4px;width:130px">Required Action</th>
                     <th style="text-align:left;padding:8px 14px;font-size:0.72rem;color:#718096;font-weight:700;text-transform:uppercase;letter-spacing:.4px">Status / Logged</th>
                     <?php if (!$isDone): ?>
-                    <th style="text-align:right;padding:8px 14px;width:100px"></th>
+                    <th style="text-align:right;padding:8px 14px;width:80px"></th>
                     <?php endif; ?>
                 </tr>
             </thead>
@@ -253,6 +439,18 @@ $eventMeta = [
                     : (($i % 2 === 0) ? 'background:#fff' : 'background:#fafafa');
             ?>
             <tr style="<?= $rowBg ?>;border-bottom:1px solid #f0f4f8">
+                <!-- Checkbox (only when request is open) -->
+                <?php if (!$isDone): ?>
+                <td style="padding:10px 8px 10px 14px;vertical-align:middle">
+                    <input type="checkbox" class="sys-check"
+                        value="<?= (int)$sys['system_id'] ?>"
+                        data-name="<?= htmlspecialchars($sys['system_name'], ENT_QUOTES) ?>"
+                        data-expected="<?= htmlspecialchars($expectedAct, ENT_QUOTES) ?>"
+                        onchange="updateBulkBar()"
+                        style="cursor:pointer;width:15px;height:15px;accent-color:#3182ce">
+                </td>
+                <?php endif; ?>
+
                 <!-- System name -->
                 <td style="padding:10px 14px">
                     <div style="font-weight:600;color:#2d3748;font-size:0.88rem"><?= htmlspecialchars($sys['system_name']) ?></div>
@@ -287,72 +485,13 @@ $eventMeta = [
                     <?php endif; ?>
                 </td>
 
-                <!-- Inline log form (only when request is open) -->
+                <!-- Log button (opens individual modal) -->
                 <?php if (!$isDone): ?>
                 <td style="padding:6px 10px;text-align:right;vertical-align:middle">
-                    <details style="position:relative;display:inline-block">
-                        <summary style="
-                            list-style:none;
-                            cursor:pointer;
-                            font-size:0.75rem;
-                            font-weight:600;
-                            padding:5px 10px;
-                            border-radius:4px;
-                            border:1px solid <?= $isComplete ? '#e2e8f0' : '#3182ce' ?>;
-                            background:<?= $isComplete ? '#f7fafc' : '#ebf8ff' ?>;
-                            color:<?= $isComplete ? '#718096' : '#2b6cb0' ?>;
-                            white-space:nowrap;
-                            user-select:none
-                        ">
-                            <?= $isComplete ? '&#8635; Update' : '&#43; Log' ?>
-                        </summary>
-
-                        <div style="
-                            position:absolute;right:0;top:calc(100% + 4px);
-                            z-index:200;
-                            background:#fff;
-                            border:1px solid #e2e8f0;
-                            border-radius:8px;
-                            box-shadow:0 8px 24px rgba(0,0,0,.14);
-                            padding:14px 16px;
-                            width:280px;
-                        ">
-                            <div style="font-weight:700;font-size:0.82rem;color:#2d3748;margin-bottom:10px">
-                                <?= htmlspecialchars($sys['system_name']) ?>
-                            </div>
-                            <form method="POST" action="/hr/request/system-action">
-                                <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(\App\Security\Session::csrfToken(), ENT_QUOTES, 'UTF-8') ?>">
-                                <input type="hidden" name="request_id" value="<?= (int)$req['request_id'] ?>">
-                                <input type="hidden" name="system_id" value="<?= (int)$sys['system_id'] ?>">
-
-                                <div style="margin-bottom:10px">
-                                    <label style="font-size:0.78rem;font-weight:600;display:block;margin-bottom:4px;color:#4a5568">Action Taken</label>
-                                    <select name="action" required style="width:100%;padding:6px 8px;border:1px solid #cbd5e0;border-radius:4px;font-size:0.85rem">
-                                        <?php if ($expectedAct === 'access_added'): ?>
-                                        <option value="access_added" selected>&#10003; Access Added</option>
-                                        <option value="no_access_needed">&#8212; No Access Needed</option>
-                                        <option value="other">&#8505; Other</option>
-                                        <?php else: ?>
-                                        <option value="access_removed" selected>&#128274; Access Removed</option>
-                                        <option value="no_access_needed">&#8212; No Account / Already Gone</option>
-                                        <option value="other">&#8505; Other</option>
-                                        <?php endif; ?>
-                                    </select>
-                                </div>
-
-                                <div style="margin-bottom:10px">
-                                    <label style="font-size:0.78rem;font-weight:600;display:block;margin-bottom:4px;color:#4a5568">Notes <span style="font-weight:400;color:#a0aec0">(optional)</span></label>
-                                    <textarea name="notes" rows="2"
-                                        placeholder="e.g. Disabled in AD, account #12345..."
-                                        style="width:100%;padding:6px 8px;border:1px solid #cbd5e0;border-radius:4px;font-size:0.82rem;box-sizing:border-box;resize:vertical"></textarea>
-                                </div>
-
-                                <button type="submit" style="width:100%;padding:7px;background:#3182ce;color:#fff;border:none;border-radius:4px;font-weight:600;cursor:pointer;font-size:0.85rem">
-                                    Save
-                                </button>
-                            </form>
-                        </div>
-                    </details>
+                    <button onclick="openModal('modal-sys-<?= (int)$sys['system_id'] ?>')"
+                        style="font-size:0.75rem;font-weight:600;padding:5px 10px;border-radius:4px;cursor:pointer;white-space:nowrap;border:1px solid <?= $isComplete ? '#e2e8f0' : '#3182ce' ?>;background:<?= $isComplete ? '#f7fafc' : '#ebf8ff' ?>;color:<?= $isComplete ? '#718096' : '#2b6cb0' ?>">
+                        <?= $isComplete ? '&#8635; Update' : '&#43; Log' ?>
+                    </button>
                 </td>
                 <?php endif; ?>
             </tr>
@@ -364,89 +503,33 @@ $eventMeta = [
 </div><!-- /checklist -->
 
 <!-- ════════════════════════════════════════════════════════════
-     HR ACTIONS (never-started, status override, general note)
+     HR ACTIONS
      ════════════════════════════════════════════════════════════ -->
 <?php if (!$isDone): ?>
 <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:28px;align-items:flex-start">
-
-    <!-- General note -->
-    <details style="position:relative">
-        <summary class="btn btn-secondary" style="cursor:pointer;list-style:none;font-size:0.85rem">
-            &#128221; Add Note
-        </summary>
-        <div style="position:absolute;top:100%;left:0;z-index:150;background:#fff;border:1px solid #e2e8f0;border-radius:8px;box-shadow:0 4px 16px rgba(0,0,0,.12);padding:14px;width:320px;margin-top:4px">
-            <form method="POST" action="/hr/request/action">
-                <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(\App\Security\Session::csrfToken(), ENT_QUOTES, 'UTF-8') ?>">
-                <input type="hidden" name="request_id" value="<?= (int)$req['request_id'] ?>">
-                <input type="hidden" name="action_type" value="note">
-                <div style="margin-bottom:10px">
-                    <label style="font-size:0.8rem;font-weight:600;display:block;margin-bottom:4px">Note</label>
-                    <textarea name="notes" rows="3" placeholder="General progress note..."
-                        style="width:100%;padding:7px 10px;border:1px solid #cbd5e0;border-radius:4px;font-size:0.88rem;box-sizing:border-box;resize:vertical"></textarea>
-                </div>
-                <button type="submit" class="btn btn-secondary" style="width:100%">Save Note</button>
-            </form>
-        </div>
-    </details>
-
-    <!-- Status override -->
-    <details style="position:relative">
-        <summary class="btn btn-secondary" style="cursor:pointer;list-style:none;font-size:0.85rem">
-            &#8635; Update Status
-        </summary>
-        <div style="position:absolute;top:100%;left:0;z-index:150;background:#fff;border:1px solid #e2e8f0;border-radius:8px;box-shadow:0 4px 16px rgba(0,0,0,.12);padding:14px;width:280px;margin-top:4px">
-            <form method="POST" action="/hr/request/status">
-                <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(\App\Security\Session::csrfToken(), ENT_QUOTES, 'UTF-8') ?>">
-                <input type="hidden" name="request_id" value="<?= (int)$req['request_id'] ?>">
-                <div style="margin-bottom:10px">
-                    <label style="font-size:0.8rem;font-weight:600;display:block;margin-bottom:4px">New Status</label>
-                    <select name="status" required style="width:100%;padding:7px 10px;border:1px solid #cbd5e0;border-radius:4px;font-size:0.85rem">
-                        <option value="in_progress" <?= $status === 'in_progress' ? 'selected' : '' ?>>In Progress</option>
-                        <option value="completed">Completed (override)</option>
-                        <option value="cancelled">Cancelled</option>
-                        <option value="submitted" <?= $status === 'submitted' ? 'selected' : '' ?>>Submitted (revert)</option>
-                    </select>
-                </div>
-                <div style="margin-bottom:10px">
-                    <label style="font-size:0.8rem;font-weight:600;display:block;margin-bottom:4px">Reason <span style="font-weight:400;color:#a0aec0">(optional)</span></label>
-                    <input type="text" name="notes" placeholder="Reason..."
-                        style="width:100%;padding:7px 10px;border:1px solid #cbd5e0;border-radius:4px;font-size:0.85rem;box-sizing:border-box">
-                </div>
-                <button type="submit" class="btn btn-secondary" style="width:100%">Update Status</button>
-            </form>
-        </div>
-    </details>
-
-    <!-- Never Started (New Hire only) -->
+    <button onclick="openModal('modal-note')" class="btn btn-secondary" style="font-size:0.85rem;cursor:pointer">&#128221; Add Note</button>
+    <button onclick="openModal('modal-status')" class="btn btn-secondary" style="font-size:0.85rem;cursor:pointer">&#8635; Update Status</button>
     <?php if ($isNewHire && in_array($status, ['submitted', 'in_progress'], true)): ?>
-    <details style="position:relative">
-        <summary class="btn btn-terminate" style="cursor:pointer;list-style:none;font-size:0.85rem">
-            &#10006; Never Started
-        </summary>
-        <div style="position:absolute;top:100%;left:0;z-index:150;background:#fff;border:1px solid #fed7d7;border-radius:8px;box-shadow:0 4px 16px rgba(0,0,0,.12);padding:14px;width:320px;margin-top:4px">
-            <div style="background:#fff5f5;border:1px solid #fed7d7;border-radius:4px;padding:10px;margin-bottom:10px;font-size:0.82rem;color:#c53030">
-                <strong>This will:</strong>
-                <ul style="margin:4px 0 0 16px;padding:0;line-height:1.6">
-                    <li>Set status to <strong>Never Started</strong></li>
-                    <li>Mark employee as <strong>terminated</strong></li>
-                    <li>Start a <strong><?= $nsWindow ?>h</strong> IT access-removal window</li>
-                </ul>
-            </div>
-            <form method="POST" action="/hr/request/never-started">
-                <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(\App\Security\Session::csrfToken(), ENT_QUOTES, 'UTF-8') ?>">
-                <input type="hidden" name="request_id" value="<?= (int)$req['request_id'] ?>">
-                <div style="margin-bottom:10px">
-                    <label style="font-size:0.8rem;font-weight:600;display:block;margin-bottom:4px">HR Notes <span style="font-weight:400;color:#a0aec0">(optional)</span></label>
-                    <textarea name="notes" rows="2" placeholder="Reason, e.g. did not report, failed background check..."
-                        style="width:100%;padding:7px 10px;border:1px solid #fed7d7;border-radius:4px;font-size:0.85rem;box-sizing:border-box;resize:vertical"></textarea>
-                </div>
-                <button type="submit" class="btn btn-terminate" style="width:100%">Confirm — Never Started</button>
-            </form>
-        </div>
-    </details>
+    <button onclick="openModal('modal-ns')" class="btn btn-terminate" style="font-size:0.85rem;cursor:pointer">&#10006; Never Started</button>
     <?php endif; ?>
+</div>
+<?php endif; ?>
 
-</div><!-- /action controls -->
+<!-- ════════════════════════════════════════════════════════════
+     BULK ACTION BAR — fixed bottom, shown when items selected
+     ════════════════════════════════════════════════════════════ -->
+<?php if (!$isDone && $totalSystems > 0): ?>
+<div id="bulk-bar" style="display:none;position:fixed;bottom:0;left:0;right:0;z-index:800;background:#1a202c;color:#fff;padding:12px 24px;align-items:center;gap:14px;box-shadow:0 -4px 24px rgba(0,0,0,.3)">
+    <span style="font-size:0.9rem;font-weight:600">
+        <span id="bulk-count">0</span> system<span id="bulk-plural">s</span> selected
+    </span>
+    <button onclick="openBulkModal()" style="background:#3182ce;color:#fff;border:none;padding:7px 18px;border-radius:5px;font-weight:700;cursor:pointer;font-size:0.85rem">
+        Log Action for Selected
+    </button>
+    <button onclick="clearSelection()" style="background:transparent;color:#a0aec0;border:1px solid #4a5568;padding:7px 12px;border-radius:5px;cursor:pointer;font-size:0.85rem">
+        Clear
+    </button>
+</div>
 <?php endif; ?>
 
 <!-- ════════════════════════════════════════════════════════════
@@ -497,7 +580,7 @@ usort($allEvents, fn($a, $b) => strcmp($a['sort_key'], $b['sort_key']));
     <?php endif; ?>
 </div>
 <?php else: ?>
-<div style="position:relative;padding-left:26px">
+<div style="position:relative;padding-left:26px;margin-bottom:60px">
     <div style="position:absolute;left:7px;top:0;bottom:0;width:2px;background:#e2e8f0"></div>
 
     <?php foreach ($allEvents as $i => $ev):
@@ -537,5 +620,112 @@ usort($allEvents, fn($a, $b) => strcmp($a['sort_key'], $b['sort_key']));
     <?php endforeach; ?>
 </div>
 <?php endif; ?>
+
+<script>
+(function () {
+    // ── Modal management ──────────────────────────────────────────
+    window.openModal = function (id) {
+        document.querySelectorAll('.ap-modal').forEach(function (m) {
+            m.style.display = 'none';
+        });
+        var el = document.getElementById(id);
+        if (!el) return;
+        el.style.display = 'flex';
+        var bd = document.getElementById('modal-backdrop');
+        if (bd) bd.style.display = 'block';
+        setTimeout(function () {
+            var first = el.querySelector('select, textarea, input:not([type=hidden])');
+            if (first) first.focus();
+        }, 50);
+    };
+
+    window.closeAllModals = function () {
+        document.querySelectorAll('.ap-modal').forEach(function (m) {
+            m.style.display = 'none';
+        });
+        var bd = document.getElementById('modal-backdrop');
+        if (bd) bd.style.display = 'none';
+    };
+
+    document.addEventListener('keydown', function (e) {
+        if (e.key === 'Escape') window.closeAllModals();
+    });
+
+    // ── Multi-select / bulk ───────────────────────────────────────
+    window.updateBulkBar = function () {
+        var checked = document.querySelectorAll('.sys-check:checked');
+        var bar = document.getElementById('bulk-bar');
+        if (!bar) return;
+        if (checked.length > 0) {
+            bar.style.display = 'flex';
+            document.getElementById('bulk-count').textContent = checked.length;
+            var pl = document.getElementById('bulk-plural');
+            if (pl) pl.textContent = checked.length === 1 ? '' : 's';
+        } else {
+            bar.style.display = 'none';
+        }
+        var all = document.querySelectorAll('.sys-check');
+        var sa = document.getElementById('select-all');
+        if (sa) {
+            sa.indeterminate = checked.length > 0 && checked.length < all.length;
+            sa.checked = all.length > 0 && checked.length === all.length;
+        }
+    };
+
+    window.selectAll = function (cb) {
+        document.querySelectorAll('.sys-check').forEach(function (c) { c.checked = cb.checked; });
+        window.updateBulkBar();
+    };
+
+    window.clearSelection = function () {
+        document.querySelectorAll('.sys-check').forEach(function (c) { c.checked = false; });
+        var sa = document.getElementById('select-all');
+        if (sa) { sa.checked = false; sa.indeterminate = false; }
+        window.updateBulkBar();
+    };
+
+    window.openBulkModal = function () {
+        var checked = Array.from(document.querySelectorAll('.sys-check:checked'));
+        if (!checked.length) return;
+
+        // Populate hidden system_id inputs
+        var container = document.getElementById('bulk-system-inputs');
+        if (container) {
+            container.innerHTML = '';
+            checked.forEach(function (cb) {
+                var inp = document.createElement('input');
+                inp.type = 'hidden';
+                inp.name = 'system_ids[]';
+                inp.value = cb.value;
+                container.appendChild(inp);
+            });
+        }
+
+        // Show system name tags
+        var preview = document.getElementById('bulk-modal-systems');
+        if (preview) {
+            preview.innerHTML = checked.map(function (cb) {
+                var name = (cb.dataset.name || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+                return '<span style="font-size:0.75rem;background:#ebf8ff;color:#2b6cb0;border:1px solid #bee3f8;border-radius:10px;padding:2px 9px;white-space:nowrap">' + name + '</span>';
+            }).join('');
+        }
+
+        // Update count
+        var countEl = document.getElementById('bulk-modal-count');
+        if (countEl) countEl.textContent = checked.length;
+
+        // Pre-select action if all selected systems share the same expected action
+        var expected = checked.map(function (cb) { return cb.dataset.expected || ''; });
+        var allSame = expected.length > 0 && expected.every(function (e) { return e === expected[0]; });
+        var sel = document.getElementById('bulk-action-select');
+        if (sel && allSame) {
+            if (expected[0] === 'access_added') sel.value = 'access_added';
+            else if (expected[0] === 'access_removed') sel.value = 'access_removed';
+        }
+
+        window.openModal('modal-bulk');
+    };
+}());
+</script>
 
 <?php include __DIR__ . '/../layout/footer.php'; ?>

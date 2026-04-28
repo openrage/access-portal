@@ -94,6 +94,17 @@ code {
     position: relative;
 }
 
+/* Invisible bridge that keeps :hover alive while the cursor
+   crosses the gap between the trigger button and the menu */
+.dropdown::after {
+    content: '';
+    position: absolute;
+    top: 100%;
+    left: 0;
+    right: 0;
+    height: 10px;
+}
+
 .dropdown .btn-nav {
     background: none;
     border: none;
@@ -118,9 +129,8 @@ code {
 }
 
 .dropdown-menu {
-    display: none;
     position: absolute;
-    top: calc(100% + 4px);
+    top: calc(100% + 6px);
     left: 0;
     background: white;
     border: 1px solid #d8dde8;
@@ -129,11 +139,21 @@ code {
     box-shadow: 0 6px 20px rgba(0,0,0,0.14);
     z-index: 1000;
     padding: 4px 0;
+    /* visibility-based hide keeps it in the accessibility tree and
+       allows CSS transitions; pointer-events:none prevents ghost clicks */
+    visibility: hidden;
+    opacity: 0;
+    pointer-events: none;
+    transform: translateY(-4px);
+    transition: opacity 0.14s ease, visibility 0.14s ease, transform 0.14s ease;
 }
 
 .dropdown:hover .dropdown-menu,
 .dropdown:focus-within .dropdown-menu {
-    display: block;
+    visibility: visible;
+    opacity: 1;
+    pointer-events: auto;
+    transform: translateY(0);
 }
 
 .dropdown-menu a {

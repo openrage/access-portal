@@ -8,8 +8,8 @@ namespace App\Services;
  * Generates a single human-readable sentence for every audit log entry.
  *
  * Rules:
- *  - If $details already contains a 'summary' key it is returned verbatim
- *    (backward-compat for callers that craft their own text).
+ *  - If $details already contains a non-empty 'summary' key it is returned
+ *    verbatim (backward-compat for callers that craft their own text).
  *  - Otherwise a sentence is composed from the action type + details fields.
  *  - Unknown actions fall back to title-casing the action string.
  */
@@ -18,7 +18,7 @@ final class AuditSummary
     public static function generate(string $action, array $details): string
     {
         // Honour an existing hand-crafted summary
-        if (isset($details['summary']) && $details['summary'] !== '') {
+        if (!empty($details['summary'])) {
             return (string)$details['summary'];
         }
 
@@ -26,7 +26,7 @@ final class AuditSummary
         $badge = (string)($details['badge_number'] ?? '');
         $who   = $name !== ''
             ? $name . ($badge !== '' ? " (Badge: {$badge})" : '')
-            : ($badge !== '' ? "Badge {$badge}" : 'Unknown');
+            : ($badge !== '' ? "Badge {$badge}" : '');
 
         return match ($action) {
 
@@ -63,79 +63,182 @@ final class AuditSummary
             })(),
 
             'system_action' => (function () use ($details, $who): string {
-                $reqId  = $details['request_id'] ?? '?';
-                $sys    = (string)($details['system_name'] ?? "System #{$details['system_id']}");
-                $act    = match ($details['action'] ?? '') {
+                $reqId = $details['request_id'] ?? '?';
+                $sys   = (string)($details['system_name'] ?? (
+                    isset($details['system_id']) ? "System #{$details['system_id']}" : 'Unknown System'
+                ));
+                $act   = match ($details['action'] ?? '') {
                     'access_added'     => 'Access Added',
                     'access_removed'   => 'Access Removed',
                     'no_access_needed' => 'No Access Needed',
                     default            => 'Action Logged',
                 };
-                return "Request #{$reqId}: {$sys} — {$act} for {$who}";
+                $tail = $who !== '' ? " for {$who}" : '';
+                return "Request #{$reqId}: {$sys} — {$act}{$tail}";
+            })(),
+
+            // ── People management ────────────────────────────────
+            'edit_person' => (function () use ($details, $who): string {
+                return $who !== ''
+                    ? "Person record updated: {$who}"
+                    : "Person record updated";
+            })(),
+
+            'update_person_custom_fields' => (function () use ($details, $who): string {
+                return $who !== ''
+                    ? "Custom fields updated for {$who}"
+                    : "Custom fields updated";
             })(),
 
             // ── Reconciliation ───────────────────────────────────
             'reconciliation_link_manual' => (function () use ($details): string {
-                $extId  = $details['external_id'] ?? 'account';
-                $src    = $details['source'] ?? '';
-                $person = $details['person_name'] ?? 'person';
-                return "{$extId}" . ($src !== '' ? " ({$src})" : '') . " manually linked to {$person}";
+                $extId  = (string)($details['external_id'] ?? $details['external_id'] ?? 'account');
+                $src    = (string)($details['source'] ?? '');
+                $person = (string)($details['person_name'] ?? '');
+                $srcStr = $src !== '' ? " ({$src})" : '';
+                $toStr  = $person !== '' ? " to {$person}" : '';
+                return "{$extId}{$srcStr} manually linked{$toStr}";
             })(),
 
             'reconciliation_bulk_link_manual' => (function () use ($details): string {
-                $person = $details['person_name'] ?? 'person';
+                $person = (string)($details['person_name'] ?? '');
                 $count  = $details['count'] ?? count((array)($details['result_ids'] ?? []));
-                return "{$count} account(s) bulk-linked to {$person}";
+                $toStr  = $person !== '' ? " to {$person}" : '';
+                return "{$count} account(s) bulk-linked{$toStr}";
             })(),
 
             'reconciliation_unlink_manual' => (function () use ($details): string {
                 $count = $details['unlinked'] ?? count((array)($details['result_ids'] ?? []));
-                $from  = $details['person_name'] ?? '';
+                $from  = (string)($details['person_name'] ?? '');
                 return "{$count} account(s) unlinked" . ($from !== '' ? " from {$from}" : '');
             })(),
 
             'reconciliation_mark_service_account' => (function () use ($details): string {
-                $accts = $details['accounts_label'] ?? ($details['external_id'] ?? 'account(s)');
+                $accts = (string)($details['accounts_label']
+                    ?? $details['external_id']
+                    ?? (count((array)($details['result_ids'] ?? [])) . ' account(s)'));
                 return "Marked {$accts} as Service Account";
             })(),
 
             'reconciliation_unmark_service_account' => (function () use ($details): string {
-                $accts = $details['accounts_label'] ?? ($details['external_id'] ?? 'account(s)');
+                $accts = (string)($details['accounts_label']
+                    ?? $details['external_id']
+                    ?? (count((array)($details['result_ids'] ?? [])) . ' account(s)'));
                 return "Unmarked {$accts} as Service Account";
             })(),
 
-            'reconciliation_started'   => 'Reconciliation run started',
-            'reconciliation_completed' => (function () use ($details): string {
-                $rows = $details['rows'] ?? $details['processed'] ?? '';
-                return 'Reconciliation completed' . ($rows !== '' ? " ({$rows} rows)" : '');
+            'reconciliation_started' => (function () use ($details): string {
+                $src = (string)($details['source_system'] ?? '');
+                return $src !== '' && $src !== 'all'
+                    ? "Reconciliation started: {$src}"
+                    : 'Reconciliation started (all sources)';
             })(),
 
-            // ── Admin ────────────────────────────────────────────
-            'update_access_matrix' => 'Access Matrix updated',
+            'reconciliation_completed' => (function () use ($details): string {
+                $stats  = is_array($details['stats'] ?? null) ? $details['stats'] : [];
+                $total  = $stats['total_processed'] ?? ($details['total_processed'] ?? null);
+                $src    = (string)($details['source_system'] ?? '');
+                $srcStr = $src !== '' && $src !== 'all' ? " [{$src}]" : '';
+                $matched = $stats['matched'] ?? null;
+                $ghost   = $stats['ghost'] ?? null;
+                $parts   = [];
+                if ($total !== null) $parts[] = "{$total} processed";
+                if ($matched !== null) $parts[] = "{$matched} matched";
+                if ($ghost !== null) $parts[] = "{$ghost} ghost";
+                $detail = !empty($parts) ? ': ' . implode(', ', $parts) : '';
+                return "Reconciliation completed{$srcStr}{$detail}";
+            })(),
 
+            // ── Connector / connector mappings ───────────────────
+            'run_connector' => (function () use ($details): string {
+                $key     = (string)($details['connector_key'] ?? '');
+                $status  = (string)($details['status'] ?? '');
+                $imported = $details['imported'] ?? null;
+                $nameStr = $key !== '' ? ": {$key}" : '';
+                $stStr   = $status !== '' ? " ({$status})" : '';
+                $impStr  = $imported !== null ? " — {$imported} records imported" : '';
+                return "Connector run{$nameStr}{$stStr}{$impStr}";
+            })(),
+
+            'connector_mapping_added' => (function () use ($details): string {
+                $key     = (string)($details['connector_key'] ?? '');
+                $sysName = (string)($details['system_name'] ?? '');
+                $sysId   = isset($details['system_id']) ? "#{$details['system_id']}" : '';
+                $sys     = $sysName !== '' ? $sysName : ($sysId !== '' ? "System {$sysId}" : 'unknown system');
+                return $key !== ''
+                    ? "Connector '{$key}' mapped to {$sys}"
+                    : "Connector mapped to {$sys}";
+            })(),
+
+            'connector_mapping_removed' => (function () use ($details): string {
+                $key      = (string)($details['connector_key'] ?? '');
+                $sysName  = (string)($details['system_name'] ?? '');
+                $sysId    = isset($details['system_id']) ? "#{$details['system_id']}" : '';
+                $sys      = $sysName !== '' ? $sysName : ($sysId !== '' ? "System {$sysId}" : 'unknown system');
+                $group    = (string)($details['group_name'] ?? '');
+                $grpStr   = $group !== '' ? " (group: {$group})" : '';
+                return $key !== ''
+                    ? "Connector '{$key}' mapping to {$sys}{$grpStr} removed"
+                    : "Connector mapping to {$sys}{$grpStr} removed";
+            })(),
+
+            // ── Admin: Access Matrix ──────────────────────────────
+            'update_access_matrix' => (function () use ($details): string {
+                $updates = is_array($details['updates'] ?? null) ? $details['updates'] : [];
+                $count   = count($updates);
+                return $count > 0
+                    ? "Access Matrix updated ({$count} job code" . ($count !== 1 ? 's' : '') . ')'
+                    : 'Access Matrix updated';
+            })(),
+
+            // ── Admin: Systems ────────────────────────────────────
             'create_system' => 'System created: ' . self::d($details, 'system_name'),
-            'update_system' => 'System updated: ' . self::d($details, 'system_name'),
+            'update_system' => (function () use ($details): string {
+                $name   = self::d($details, 'system_name');
+                $active = isset($details['active']) ? ($details['active'] ? ', active' : ', inactive') : '';
+                return "System updated: {$name}{$active}";
+            })(),
             'delete_system' => 'System deleted: ' . self::d($details, 'system_name'),
 
+            // ── Admin: Job Codes ──────────────────────────────────
             'create_job_code' => 'Job Code created: ' . self::d($details, 'job_code'),
-            'update_job_code' => 'Job Code updated: ' . self::d($details, 'job_code'),
+            'update_job_code' => (function () use ($details): string {
+                $code   = self::d($details, 'job_code');
+                $active = isset($details['active']) ? ($details['active'] ? ', active' : ', inactive') : '';
+                return "Job Code updated: {$code}{$active}";
+            })(),
             'delete_job_code' => 'Job Code deleted: ' . self::d($details, 'job_code'),
 
+            // ── Admin: Departments ────────────────────────────────
             'create_department' => 'Department created: ' . self::d($details, 'department_name'),
-            'update_department' => 'Department updated: ' . self::d($details, 'department_name'),
+            'update_department' => (function () use ($details): string {
+                $name   = self::d($details, 'department_name');
+                $active = isset($details['active']) ? ($details['active'] ? ', active' : ', inactive') : '';
+                return "Department updated: {$name}{$active}";
+            })(),
             'delete_department' => 'Department deleted: ' . self::d($details, 'department_name'),
 
-            'run_connector'            => 'Connector run: ' . self::d($details, 'connector_name'),
-            'connector_mapping_added'  => 'Connector mapping added',
-            'connector_mapping_removed'=> 'Connector mapping removed',
+            // ── Admin: Custom Fields ──────────────────────────────
+            'create_custom_field' => (function () use ($details): string {
+                // callers use 'field_label' key; AuditSummary also checks 'label'
+                $lbl  = (string)($details['field_label'] ?? $details['label'] ?? '?');
+                $type = (string)($details['field_type'] ?? '');
+                return "Custom Field created: {$lbl}" . ($type !== '' ? " ({$type})" : '');
+            })(),
+            'update_custom_field' => (function () use ($details): string {
+                $lbl    = (string)($details['field_label'] ?? $details['label'] ?? '?');
+                $active = isset($details['active']) ? ($details['active'] ? ', active' : ', inactive') : '';
+                return "Custom Field updated: {$lbl}{$active}";
+            })(),
+            'delete_custom_field' => (function () use ($details): string {
+                $lbl = (string)($details['field_label'] ?? $details['label'] ?? '?');
+                return "Custom Field deleted: {$lbl}";
+            })(),
 
-            'create_custom_field' => 'Custom Field created: ' . self::d($details, 'label'),
-            'update_custom_field' => 'Custom Field updated: ' . self::d($details, 'label'),
-            'delete_custom_field' => 'Custom Field deleted: ' . self::d($details, 'label'),
-
+            // ── Reports ───────────────────────────────────────────
             'report_export' => (function () use ($details): string {
-                $s = $details['summary'] ?? $details['report'] ?? '';
-                return 'Report exported' . ($s !== '' ? ": {$s}" : '');
+                $rpt = (string)($details['report'] ?? $details['export_type'] ?? '');
+                return 'Report exported' . ($rpt !== '' ? ": {$rpt}" : '');
             })(),
 
             default => ucwords(str_replace('_', ' ', $action)),
@@ -151,9 +254,10 @@ final class AuditSummary
         return trim("{$first} {$last}");
     }
 
+    /** Return a details field as string, or '?' if missing/empty. */
     private static function d(array $d, string $key): string
     {
         $v = $d[$key] ?? '';
-        return $v !== '' ? (string)$v : '?';
+        return (string)$v !== '' ? (string)$v : '?';
     }
 }

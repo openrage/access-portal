@@ -247,6 +247,100 @@ class HrController extends BaseController
         exit;
     }
 
+    public function logBulkSystemAction(): Response
+    {
+        $u = $this->requireHr();
+
+        $requestId = (int)$this->getPost('request_id');
+        $this->checkCsrfToken('/hr/request?id=' . $requestId);
+
+        if ($requestId <= 0) {
+            \App\Http\Flash::set('error', 'Invalid request.');
+            header('Location: /hr/requests');
+            exit;
+        }
+
+        $pdo     = $this->getPdo();
+        $repo    = new HrRequestRepository($pdo);
+        $request = $repo->findById($requestId);
+        if (!$request) {
+            \App\Http\Flash::set('error', 'Request not found.');
+            header('Location: /hr/requests');
+            exit;
+        }
+
+        $rawIds    = (array)($_POST['system_ids'] ?? []);
+        $systemIds = array_values(array_unique(
+            array_filter(array_map('intval', $rawIds), fn($id) => $id > 0)
+        ));
+        $action    = $this->getPost('action');
+        $notes     = trim($this->getPost('notes') ?? '');
+        $actor     = $u['username'] ?? 'unknown';
+
+        $validActions = ['access_added', 'access_removed', 'no_access_needed', 'other'];
+        if (!in_array($action, $validActions, true) || empty($systemIds)) {
+            \App\Http\Flash::set('error', 'Invalid action or no systems selected.');
+            header('Location: /hr/request?id=' . $requestId);
+            exit;
+        }
+
+        $sysActionRepo = new HrRequestSystemActionRepository($pdo);
+        $actionRepo    = new HrRequestActionRepository($pdo);
+
+        $actionLabel = match ($action) {
+            'access_added'     => 'Access Added',
+            'access_removed'   => 'Access Removed',
+            'no_access_needed' => 'No Access Needed',
+            default            => 'Other',
+        };
+
+        $currentStatus = (string)$request['status'];
+        if ($currentStatus === 'submitted') {
+            $repo->updateStatus($requestId, 'in_progress');
+        }
+
+        foreach ($systemIds as $systemId) {
+            $sysActionRepo->log($requestId, $systemId, $actor, $action, $notes);
+
+            $sysRow = $pdo->prepare("SELECT system_name FROM systems WHERE system_id = ?");
+            $sysRow->execute([$systemId]);
+            $sysName = (string)($sysRow->fetchColumn() ?: 'System #' . $systemId);
+
+            $logNote = "[{$sysName}] {$actionLabel}" . ($notes !== '' ? " — {$notes}" : '');
+            $actionRepo->create($requestId, $actor, 'system_action', $logNote);
+
+            $this->logAction('system_action', [
+                'badge_number' => $request['badge_number'] ?? '',
+                'first_name'   => $request['first_name'] ?? '',
+                'last_name'    => $request['last_name'] ?? '',
+                'request_id'   => $requestId,
+                'system_id'    => $systemId,
+                'system_name'  => $sysName,
+                'action'       => $action,
+            ]);
+        }
+
+        [$kinds, $forceExpected] = HrRequestSystemActionRepository::kindsFor(
+            (string)$request['request_type'],
+            $currentStatus
+        );
+        $progress = $sysActionRepo->getProgress($requestId, $kinds, $forceExpected);
+        $total    = count($progress);
+        $done     = count(array_filter($progress, fn($s) => $s['is_complete']));
+        $allDone  = $total > 0 && $done === $total;
+        $count    = count($systemIds);
+
+        if ($allDone) {
+            \App\Http\Flash::set('success', "✓ {$count} system" . ($count !== 1 ? 's' : '') . " logged: {$actionLabel}. All {$total} systems addressed — you can now mark the request complete.");
+        } else {
+            $remaining = $total - $done;
+            \App\Http\Flash::set('success', "{$count} system" . ($count !== 1 ? 's' : '') . " logged: {$actionLabel}. {$remaining} system" . ($remaining !== 1 ? 's' : '') . " still pending.");
+        }
+
+        header('Location: /hr/request?id=' . $requestId);
+        exit;
+    }
+
     public function logRequestAction(): Response
     {
         $u = $this->requireHr();
