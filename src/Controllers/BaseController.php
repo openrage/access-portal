@@ -95,6 +95,33 @@ class BaseController
         return $u;
     }
 
+    protected function requireAuditor(): array
+    {
+        $u = $this->requireLogin();
+        if (!Session::hasRole("auditor")) {
+            $this->accessDenied();
+        }
+        return $u;
+    }
+
+    protected function requireViewer(): array
+    {
+        $u = $this->requireLogin();
+        if (!Session::hasRole("viewer")) {
+            $this->accessDenied();
+        }
+        return $u;
+    }
+
+    protected function requireReportsAccess(): array
+    {
+        $u = $this->requireLogin();
+        if (!Session::hasRole("hr") && !Session::hasRole("reports") && !Session::hasRole("auditor")) {
+            $this->accessDenied();
+        }
+        return $u;
+    }
+
     protected function canManageRequests(): bool
     {
         return Session::hasRole("hr");
@@ -113,6 +140,11 @@ class BaseController
     protected function canViewAuditLog(): bool
     {
         return Session::hasRole("hr");
+    }
+
+    protected function canViewReports(): bool
+    {
+        return Session::hasRole("hr") || Session::hasRole("reports") || Session::hasRole("auditor");
     }
 
     protected function accessDenied(): void
@@ -240,27 +272,56 @@ class BaseController
 
     protected function exportCsv(string $filename, array $headers, array $rows): void
     {
-        // Set headers for CSV download
         header('Content-Type: text/csv; charset=utf-8');
         header('Content-Disposition: attachment; filename="' . $filename . '"');
         header('Cache-Control: must-revalidate, post-check=0, pre-check=0');
         header('Pragma: public');
 
-        // Open output stream
         $output = fopen('php://output', 'w');
-
-        // Write BOM for UTF-8
         fprintf($output, chr(0xEF) . chr(0xBB) . chr(0xBF));
-
-        // Write headers
         fputcsv($output, $headers);
 
-        // Write rows
         foreach ($rows as $row) {
             fputcsv($output, $row);
         }
 
-        // Close stream
+        fclose($output);
+        exit;
+    }
+
+    protected function exportCsvWithMeta(
+        string $filename,
+        string $title,
+        array  $params,
+        array  $headers,
+        array  $rows
+    ): void {
+        $user        = Session::user();
+        $exportedBy  = $user['username'] ?? 'unknown';
+        $generatedAt = date('Y-m-d H:i:s') . ' UTC';
+
+        $paramStr = empty($params)
+            ? 'All records (no filters applied)'
+            : implode('; ', array_map(fn($k, $v) => "{$k}: {$v}", array_keys($params), $params));
+
+        header('Content-Type: text/csv; charset=utf-8');
+        header('Content-Disposition: attachment; filename="' . $filename . '"');
+        header('Cache-Control: must-revalidate, post-check=0, pre-check=0');
+        header('Pragma: public');
+
+        $output = fopen('php://output', 'w');
+        fprintf($output, chr(0xEF) . chr(0xBB) . chr(0xBF));
+
+        fputcsv($output, [$title]);
+        fputcsv($output, ['Generated:', $generatedAt, 'Exported By:', $exportedBy]);
+        fputcsv($output, ['Parameters:', $paramStr]);
+        fputcsv($output, []);
+        fputcsv($output, $headers);
+
+        foreach ($rows as $row) {
+            fputcsv($output, $row);
+        }
+
         fclose($output);
         exit;
     }

@@ -91,16 +91,29 @@ class ReportingController extends BaseController
         if ($tab === 'dept') {
             $data = $repo->getTurnoverByDepartment($dateFrom, $dateTo);
             $this->logAction('report_export', ['summary' => "Turnover by dept exported ({$periodLabel})", 'row_count' => count($data)]);
-            $headers = ['Department', 'Hires', 'Terminations', 'Transfers', 'Net Change'];
+            $headers = ['Department', 'New Hires', 'Rehires', 'Total Hires', 'Terminations', 'Transfers', 'Net Change', 'Turnover %'];
             $rows = array_map(fn($r) => [
-                $r['department'], $r['hires'], $r['terminations'], $r['transfers'], $r['net_change'],
+                $r['department'],
+                $r['new_hires'],
+                $r['rehires'],
+                $r['hires'],
+                $r['terminations'],
+                $r['transfers'],
+                $r['net_change'],
+                $r['turnover_pct'] . '%',
             ], $data);
-            $this->exportCsv("turnover-by-dept-{$dateFrom}-{$dateTo}.csv", $headers, $rows);
+            $params = ['Period' => $periodLabel, 'Date Range' => "{$dateFrom} to {$dateTo}"];
+            $this->exportCsvWithMeta(
+                "turnover-by-dept-{$dateFrom}-{$dateTo}.csv",
+                'Turnover by Department Report',
+                $params, $headers, $rows
+            );
         } else {
             $data = $repo->getTurnoverDetails($dateFrom, $dateTo, $requestType);
             $this->logAction('report_export', ['summary' => "Turnover details exported ({$periodLabel})", 'row_count' => count($data)]);
-            $headers = ['Type', 'First Name', 'Last Name', 'Badge', 'Department', 'Title', 'Effective Date', 'Submitted By'];
+            $headers = ['Request ID', 'Type', 'First Name', 'Last Name', 'Badge #', 'Department', 'Title', 'Effective Date', 'Submitted By', 'Submitted At', 'Lead Days (Notice)'];
             $rows = array_map(fn($r) => [
+                $r['request_id'],
                 $r['request_type'],
                 $r['first_name'],
                 $r['last_name'],
@@ -109,8 +122,16 @@ class ReportingController extends BaseController
                 $r['title'] ?? '',
                 $r['start_or_effective_date'],
                 $r['submitted_by'],
+                $r['submitted_at'],
+                $r['lead_days'] ?? '',
             ], $data);
-            $this->exportCsv("turnover-{$dateFrom}-{$dateTo}.csv", $headers, $rows);
+            $params = ['Period' => $periodLabel, 'Date Range' => "{$dateFrom} to {$dateTo}"];
+            if ($requestType) $params['Type Filter'] = $requestType;
+            $this->exportCsvWithMeta(
+                "turnover-{$dateFrom}-{$dateTo}.csv",
+                'Turnover Details Report',
+                $params, $headers, $rows
+            );
         }
     }
 
@@ -182,19 +203,45 @@ class ReportingController extends BaseController
         $people = $repo->getAnniversaries($filters);
         $this->logAction('report_export', ['summary' => "Anniversaries report exported (view={$view})", 'row_count' => count($people)]);
 
-        $headers = ['First Name', 'Last Name', 'Badge', 'Department', 'Hire Date', 'Years of Service', 'Next Anniversary', 'Days Until'];
-        $rows = array_map(fn($p) => [
-            $p['first_name'],
-            $p['last_name'],
-            $p['badge_number'],
-            $p['department_name'] ?? '',
-            $p['hire_date'],
-            $p['years_of_service'],
-            $p['next_anniversary'],
-            $p['days_until_anniversary'],
-        ], $people);
+        $headers = ['First Name', 'Last Name', 'Badge #', 'Department', 'Hire Date', 'Years of Service', 'Milestone', 'Next Anniversary', 'Days Until Anniversary'];
+        $rows = array_map(function (array $p): array {
+            $years = (int)$p['years_of_service'];
+            $milestones = [];
+            foreach ([1, 5, 10, 15, 20, 25, 30] as $m) {
+                if ($years >= $m) $milestones[] = "{$m}-Year";
+            }
+            $milestone = empty($milestones) ? '' : end($milestones);
+            return [
+                $p['first_name'],
+                $p['last_name'],
+                $p['badge_number'],
+                $p['department_name'] ?? '',
+                $p['hire_date'],
+                $years,
+                $milestone,
+                $p['next_anniversary'],
+                $p['days_until_anniversary'],
+            ];
+        }, $people);
 
-        $this->exportCsv('anniversaries-' . date('Y-m-d') . '.csv', $headers, $rows);
+        $viewLabels = [
+            'upcoming'   => 'All (sorted by next anniversary)',
+            'upcoming30' => 'Upcoming within 30 days',
+            'upcoming60' => 'Upcoming within 60 days',
+            'upcoming90' => 'Upcoming within 90 days',
+            '5plus'      => '5+ Years of Service',
+            '10plus'     => '10+ Years of Service',
+            '15plus'     => '15+ Years of Service',
+            '20plus'     => '20+ Years of Service',
+        ];
+        $params = ['View' => $viewLabels[$view] ?? $view];
+        if ($deptId) $params['Department ID'] = $deptId;
+
+        $this->exportCsvWithMeta(
+            'anniversaries-' . date('Y-m-d') . '.csv',
+            'Service Anniversaries Report',
+            $params, $headers, $rows
+        );
     }
 
     // =========================================================
@@ -242,25 +289,38 @@ class ReportingController extends BaseController
         if ($tab === 'pending') {
             $data = $repo->getPendingRequests();
             $this->logAction('report_export', ['summary' => 'Pending HR requests exported', 'row_count' => count($data)]);
-            $headers = ['Type', 'Status', 'First Name', 'Last Name', 'Badge', 'Department', 'Effective Date', 'Submitted By', 'Submitted At', 'Days Open'];
+            $headers = ['Request ID', 'Type', 'Status', 'First Name', 'Last Name', 'Badge #', 'Department', 'Title', 'Effective Date', 'IT Action Due', 'Submitted By', 'Submitted At', 'Days Open'];
             $rows = array_map(fn($r) => [
+                $r['request_id'],
                 $r['request_type'], $r['status'], $r['first_name'], $r['last_name'],
-                $r['badge_number'] ?? '', $r['department'] ?? '',
-                $r['start_or_effective_date'] ?? '', $r['submitted_by'],
-                $r['submitted_at'], $r['days_open'],
+                $r['badge_number'] ?? '', $r['department'] ?? '', $r['title'] ?? '',
+                $r['start_or_effective_date'] ?? '', $r['it_action_due_at'] ?? '',
+                $r['submitted_by'], $r['submitted_at'], $r['days_open'],
             ], $data);
-            $this->exportCsv('pending-requests-' . date('Y-m-d') . '.csv', $headers, $rows);
+            $this->exportCsvWithMeta(
+                'pending-requests-' . date('Y-m-d') . '.csv',
+                'Pending HR Requests Report',
+                [], $headers, $rows
+            );
         } else {
             $data = $repo->getHrActivityDetails($dateFrom, $dateTo, $requestType, $status);
             $this->logAction('report_export', ['summary' => "HR activity exported ({$periodLabel})", 'row_count' => count($data)]);
-            $headers = ['Type', 'Status', 'First Name', 'Last Name', 'Badge', 'Department', 'Title', 'Effective Date', 'Lead Days', 'Submitted By', 'Submitted At'];
+            $headers = ['Request ID', 'Type', 'Status', 'First Name', 'Last Name', 'Badge #', 'Department', 'Title', 'Effective Date', 'Lead Days (Notice)', 'Submitted By', 'Submitted At'];
             $rows = array_map(fn($r) => [
+                $r['request_id'],
                 $r['request_type'], $r['status'], $r['first_name'], $r['last_name'],
                 $r['badge_number'] ?? '', $r['department'] ?? '', $r['title'] ?? '',
                 $r['start_or_effective_date'] ?? '', $r['lead_days'] ?? '',
                 $r['submitted_by'], $r['submitted_at'],
             ], $data);
-            $this->exportCsv("hr-activity-{$dateFrom}-{$dateTo}.csv", $headers, $rows);
+            $params = ['Period' => $periodLabel, 'Date Range' => "{$dateFrom} to {$dateTo}"];
+            if ($requestType) $params['Type'] = $requestType;
+            if ($status)      $params['Status'] = $status;
+            $this->exportCsvWithMeta(
+                "hr-activity-{$dateFrom}-{$dateTo}.csv",
+                'HR Activity Report',
+                $params, $headers, $rows
+            );
         }
     }
 
@@ -303,14 +363,26 @@ class ReportingController extends BaseController
         $data = $repo->getEmployeeMovements($filters, 10000, 0);
         $this->logAction('report_export', ['summary' => 'Employee movement exported', 'row_count' => count($data)]);
 
-        $headers = ['Type', 'Status', 'First Name', 'Last Name', 'Badge', 'Department', 'Title', 'Effective Date', 'Submitted By'];
+        $headers = ['Request ID', 'Type', 'Status', 'First Name', 'Last Name', 'Badge #', 'Department', 'Title', 'Effective Date', 'Submitted By', 'Submitted At'];
         $rows = array_map(fn($r) => [
+            $r['request_id'],
             $r['request_type'], $r['status'], $r['first_name'], $r['last_name'],
             $r['badge_number'] ?? '', $r['department'] ?? '', $r['title'] ?? '',
-            $r['start_or_effective_date'] ?? '', $r['submitted_by'],
+            $r['start_or_effective_date'] ?? '', $r['submitted_by'], $r['submitted_at'],
         ], $data);
 
-        $this->exportCsv('employee-movement-' . date('Y-m-d') . '.csv', $headers, $rows);
+        $params = [];
+        if (!empty($filters['request_type'])) $params['Type']       = $filters['request_type'];
+        if (!empty($filters['department']))    $params['Department'] = $filters['department'];
+        if (!empty($filters['date_from']))     $params['From']       = $filters['date_from'];
+        if (!empty($filters['date_to']))       $params['To']         = $filters['date_to'];
+        if (!empty($filters['search']))        $params['Search']     = $filters['search'];
+
+        $this->exportCsvWithMeta(
+            'employee-movement-' . date('Y-m-d') . '.csv',
+            'Employee Movement Report',
+            $params, $headers, $rows
+        );
     }
 
     // =========================================================
@@ -358,54 +430,68 @@ class ReportingController extends BaseController
         if ($tab === 'no_prox_card') {
             $data = $repo->getPeopleWithoutProxCards();
             $this->logAction('report_export', ['summary' => 'People without prox cards exported', 'row_count' => count($data)]);
-            $headers = ['First Name', 'Last Name', 'Badge', 'Department', 'Added'];
-            $rows = array_map(fn($r) => [$r['first_name'], $r['last_name'], $r['badge_number'], $r['department_name'] ?? '', $r['created_at']], $data);
-            $this->exportCsv('no-prox-card-' . date('Y-m-d') . '.csv', $headers, $rows);
+            $headers = ['First Name', 'Last Name', 'Badge #', 'Department', 'Status', 'Record Added'];
+            $rows = array_map(fn($r) => [
+                $r['first_name'], $r['last_name'], $r['badge_number'],
+                $r['department_name'] ?? '', $r['status'], $r['created_at'],
+            ], $data);
+            $this->exportCsvWithMeta('no-prox-card-' . date('Y-m-d') . '.csv', 'HR Compliance: No Prox Card', [], $headers, $rows);
         } elseif ($tab === 'no_department') {
             $data = $repo->getPeopleWithoutDepartment();
             $this->logAction('report_export', ['summary' => 'People without department exported', 'row_count' => count($data)]);
-            $headers = ['First Name', 'Last Name', 'Badge', 'Added'];
-            $rows = array_map(fn($r) => [$r['first_name'], $r['last_name'], $r['badge_number'], $r['created_at']], $data);
-            $this->exportCsv('no-department-' . date('Y-m-d') . '.csv', $headers, $rows);
+            $headers = ['First Name', 'Last Name', 'Badge #', 'Status', 'Record Added'];
+            $rows = array_map(fn($r) => [
+                $r['first_name'], $r['last_name'], $r['badge_number'],
+                $r['status'], $r['created_at'],
+            ], $data);
+            $this->exportCsvWithMeta('no-department-' . date('Y-m-d') . '.csv', 'HR Compliance: No Department Assigned', [], $headers, $rows);
         } elseif ($tab === 'pending') {
             $data = $repo->getPendingRequests();
             $this->logAction('report_export', ['summary' => 'Pending requests exported', 'row_count' => count($data)]);
-            $headers = ['Type', 'Status', 'First Name', 'Last Name', 'Badge', 'Department', 'Effective Date', 'Submitted By', 'Submitted At', 'Days Open'];
+            $headers = ['Request ID', 'Type', 'Status', 'First Name', 'Last Name', 'Badge #', 'Department', 'Title', 'Effective Date', 'IT Action Due', 'Submitted By', 'Submitted At', 'Days Open'];
             $rows = array_map(fn($r) => [
+                $r['request_id'],
                 $r['request_type'], $r['status'], $r['first_name'], $r['last_name'],
-                $r['badge_number'] ?? '', $r['department'] ?? '',
-                $r['start_or_effective_date'] ?? '', $r['submitted_by'],
-                $r['submitted_at'], $r['days_open'],
+                $r['badge_number'] ?? '', $r['department'] ?? '', $r['title'] ?? '',
+                $r['start_or_effective_date'] ?? '', $r['it_action_due_at'] ?? '',
+                $r['submitted_by'], $r['submitted_at'], $r['days_open'],
             ], $data);
-            $this->exportCsv('pending-requests-' . date('Y-m-d') . '.csv', $headers, $rows);
+            $this->exportCsvWithMeta('pending-requests-' . date('Y-m-d') . '.csv', 'HR Compliance: Pending Requests', [], $headers, $rows);
         } elseif ($tab === 'out_of_compliance') {
             $data = $repo->getOutOfComplianceRequests();
             $this->logAction('report_export', ['summary' => 'Out-of-compliance requests exported', 'row_count' => count($data)]);
-            $headers = ['ID', 'Type', 'First Name', 'Last Name', 'Badge', 'Effective Date', 'IT Deadline', 'Hours Overdue', 'Flagged At', 'Submitted By'];
+            $headers = ['Request ID', 'Type', 'Status', 'First Name', 'Last Name', 'Badge #', 'Department', 'Title', 'Effective Date', 'IT Deadline', 'Hours Overdue', 'Flagged At', 'Submitted By', 'Submitted At'];
             $rows = array_map(fn($r) => [
-                $r['request_id'], $r['request_type'], $r['first_name'], $r['last_name'],
-                $r['badge_number'] ?? '', $r['start_or_effective_date'] ?? '',
-                $r['it_action_due_at'] ?? '', round((float)$r['hours_overdue'], 1),
-                $r['compliance_flagged_at'] ?? '', $r['submitted_by'],
+                $r['request_id'], $r['request_type'], $r['status'],
+                $r['first_name'], $r['last_name'], $r['badge_number'] ?? '',
+                $r['department'] ?? '', $r['title'] ?? '',
+                $r['start_or_effective_date'] ?? '', $r['it_action_due_at'] ?? '',
+                round((float)$r['hours_overdue'], 1), $r['compliance_flagged_at'] ?? '',
+                $r['submitted_by'], $r['submitted_at'],
             ], $data);
-            $this->exportCsv('out-of-compliance-' . date('Y-m-d') . '.csv', $headers, $rows);
+            $this->exportCsvWithMeta('out-of-compliance-' . date('Y-m-d') . '.csv', 'HR Compliance: Out-of-Compliance Requests', [], $headers, $rows);
         } elseif ($tab === 'never_started') {
             $data = $repo->getNeverStartedRequests();
             $this->logAction('report_export', ['summary' => 'Never-started requests exported', 'row_count' => count($data)]);
-            $headers = ['ID', 'First Name', 'Last Name', 'Badge', 'Start Date', 'IT Deadline', 'Hours Remaining', 'Submitted By'];
+            $headers = ['Request ID', 'Type', 'First Name', 'Last Name', 'Badge #', 'Department', 'Title', 'Start Date', 'IT Deadline', 'Hours Until Deadline', 'Submitted By', 'Submitted At'];
             $rows = array_map(fn($r) => [
-                $r['request_id'], $r['first_name'], $r['last_name'],
-                $r['badge_number'] ?? '', $r['start_or_effective_date'] ?? '',
-                $r['it_action_due_at'] ?? '', round((float)$r['hours_remaining'], 1),
-                $r['submitted_by'],
+                $r['request_id'], $r['request_type'],
+                $r['first_name'], $r['last_name'], $r['badge_number'] ?? '',
+                $r['department'] ?? '', $r['title'] ?? '',
+                $r['start_or_effective_date'] ?? '', $r['it_action_due_at'] ?? '',
+                round((float)$r['hours_remaining'], 1),
+                $r['submitted_by'], $r['submitted_at'],
             ], $data);
-            $this->exportCsv('never-started-' . date('Y-m-d') . '.csv', $headers, $rows);
+            $this->exportCsvWithMeta('never-started-' . date('Y-m-d') . '.csv', 'HR Compliance: Never-Started Requests', [], $headers, $rows);
         } else {
             $data = $repo->getPeopleWithoutJobCodes();
             $this->logAction('report_export', ['summary' => 'People without job codes exported', 'row_count' => count($data)]);
-            $headers = ['First Name', 'Last Name', 'Badge', 'Department', 'Added'];
-            $rows = array_map(fn($r) => [$r['first_name'], $r['last_name'], $r['badge_number'], $r['department_name'] ?? '', $r['created_at']], $data);
-            $this->exportCsv('no-job-codes-' . date('Y-m-d') . '.csv', $headers, $rows);
+            $headers = ['First Name', 'Last Name', 'Badge #', 'Department', 'Status', 'Record Added'];
+            $rows = array_map(fn($r) => [
+                $r['first_name'], $r['last_name'], $r['badge_number'],
+                $r['department_name'] ?? '', $r['status'], $r['created_at'],
+            ], $data);
+            $this->exportCsvWithMeta('no-job-codes-' . date('Y-m-d') . '.csv', 'HR Compliance: No Job Codes Assigned', [], $headers, $rows);
         }
     }
 
@@ -482,11 +568,18 @@ class ReportingController extends BaseController
         ]);
 
         $headers = [
-            'Source System', 'Connector ID', 'Connector Name', 'Connector Badge',
-            'Person First', 'Person Last', 'Person Badge', 'Person Status',
-            'Linked First', 'Linked Last', 'Linked Badge',
-            'Link Status', 'Confidence', 'Status (Effective)', 'Service Account', 'Matched At',
+            'Source System', 'Connector ID (External)', 'Connector Name', 'Connector Badge #',
+            'Matched Person: First', 'Matched Person: Last', 'Matched Person: Badge #', 'Matched Person: Status',
+            'Manually Linked: First', 'Manually Linked: Last', 'Manually Linked: Badge #',
+            'Link Status', 'Confidence Score', 'Issues / Flags', 'Service Account',
+            'Linked By', 'Linked At', 'Last Scanned (Matched At)',
         ];
+
+        $params = [];
+        if (!empty($filters['source_system'])) $params['Source System'] = $filters['source_system'];
+        if (!empty($filters['link_status']))   $params['Link Status']   = $filters['link_status'];
+        if (!empty($filters['issue']))         $params['Issue Filter']  = $filters['issue'];
+        if (!empty($filters['search']))        $params['Search']        = $filters['search'];
 
         $rows = array_map(function (array $r): array {
             $effectiveIssues = $r['person_issues'] ?? (json_decode($r['issues'] ?? '[]', true) ?? []);
@@ -506,11 +599,17 @@ class ReportingController extends BaseController
                 $r['confidence_score'] ?? '',
                 implode(', ', $effectiveIssues),
                 $r['is_service_account'] ? 'Yes' : 'No',
+                $r['linked_by'] ?? '',
+                $r['linked_at'] ?? '',
                 $r['matched_at'] ?? '',
             ];
         }, $results);
 
-        $this->exportCsv('reconciliation-report-' . date('Y-m-d') . '.csv', $headers, $rows);
+        $this->exportCsvWithMeta(
+            'reconciliation-report-' . date('Y-m-d') . '.csv',
+            'Access Reconciliation Report',
+            $params, $headers, $rows
+        );
     }
 
     // =========================================================
@@ -557,20 +656,32 @@ class ReportingController extends BaseController
             'row_count' => count($results),
         ]);
 
-        $headers = ['Source System', 'Connector ID', 'Connector Name', 'Connector Badge', 'Issues', 'Matched At'];
+        $headers = ['Source System', 'Connector ID (External)', 'Connector Name', 'Connector Badge #', 'Issues / Flags', 'Raw Data: Email', 'Raw Data: Department', 'Last Scanned (Matched At)'];
+
+        $params = [];
+        if (!empty($filters['source_system'])) $params['Source System'] = $filters['source_system'];
+        if (!empty($filters['search']))        $params['Search']        = $filters['search'];
+
         $rows = array_map(function (array $r): array {
-            $issues = json_decode($r['issues'] ?? '[]', true) ?? [];
+            $issues  = json_decode($r['issues'] ?? '[]', true) ?? [];
+            $rawData = json_decode($r['raw_data'] ?? '{}', true) ?? [];
             return [
                 $r['source_system'] ?? '',
                 $r['external_id'] ?? '',
                 $r['connector_name'] ?? '',
                 $r['connector_badge'] ?? '',
                 implode(', ', $issues),
+                $rawData['email'] ?? $rawData['Email'] ?? $rawData['mail'] ?? '',
+                $rawData['department'] ?? $rawData['Department'] ?? $rawData['dept'] ?? '',
                 $r['matched_at'] ?? '',
             ];
         }, $results);
 
-        $this->exportCsv('ghost-access-report-' . date('Y-m-d') . '.csv', $headers, $rows);
+        $this->exportCsvWithMeta(
+            'ghost-access-report-' . date('Y-m-d') . '.csv',
+            'Ghost Access Report',
+            $params, $headers, $rows
+        );
     }
 
     // =========================================================
@@ -606,34 +717,49 @@ class ReportingController extends BaseController
         if ($tab === 'systems') {
             $data = $repo->getSystemCoverage();
             $this->logAction('report_export', ['summary' => 'System coverage exported', 'row_count' => count($data)]);
-            $headers = ['System Name', 'Active', 'Total Job Codes', 'Active Job Codes'];
+            $headers = ['System Name', 'Active', 'Total Job Codes Mapped', 'Active Job Codes', 'Has Coverage'];
             $rows = array_map(fn($r) => [
-                $r['system_name'], $r['active'] ? 'Yes' : 'No',
-                $r['job_code_count'], $r['active_job_code_count'],
+                $r['system_name'],
+                $r['active'] ? 'Yes' : 'No',
+                $r['job_code_count'],
+                $r['active_job_code_count'],
+                (int)$r['active_job_code_count'] > 0 ? 'Yes' : 'No',
             ], $data);
-            $this->exportCsv('system-coverage-' . date('Y-m-d') . '.csv', $headers, $rows);
+            $this->exportCsvWithMeta('system-coverage-' . date('Y-m-d') . '.csv', 'Access Matrix: System Coverage', [], $headers, $rows);
         } elseif ($tab === 'departments') {
             $data = $repo->getDepartmentCompliance();
             $this->logAction('report_export', ['summary' => 'Department compliance exported', 'row_count' => count($data)]);
-            $headers = ['Department', 'Active', 'Active People', 'Mapped Job Codes', 'Covered People'];
-            $rows = array_map(fn($r) => [
-                $r['department_name'], $r['active'] ? 'Yes' : 'No',
-                $r['active_people'], $r['mapped_job_codes'], $r['covered_people'],
-            ], $data);
-            $this->exportCsv('department-compliance-' . date('Y-m-d') . '.csv', $headers, $rows);
+            $headers = ['Department', 'Active', 'Active People', 'Mapped Job Codes', 'Covered People', 'Coverage %'];
+            $rows = array_map(function (array $r): array {
+                $activePeople = (int)$r['active_people'];
+                $covered      = (int)$r['covered_people'];
+                $coveragePct  = $activePeople > 0 ? round($covered / $activePeople * 100, 1) : 0;
+                return [
+                    $r['department_name'],
+                    $r['active'] ? 'Yes' : 'No',
+                    $activePeople,
+                    $r['mapped_job_codes'],
+                    $covered,
+                    $coveragePct . '%',
+                ];
+            }, $data);
+            $this->exportCsvWithMeta('department-compliance-' . date('Y-m-d') . '.csv', 'Access Matrix: Department Compliance', [], $headers, $rows);
         } else {
             $data = $repo->getJobCodeCoverage();
             $this->logAction('report_export', ['summary' => 'Job code coverage exported', 'row_count' => count($data)]);
-            $headers = ['Job Code', 'Description', 'Active', 'People Assigned', 'Systems'];
+            $headers = ['Job Code', 'Description', 'Active', 'People Assigned', 'System Count', 'Systems'];
             $rows = array_map(function (array $r): array {
-                $systems  = json_decode($r['systems'] ?? '[]', true) ?? [];
+                $systems = json_decode($r['systems'] ?? '[]', true) ?? [];
                 return [
-                    $r['job_code'], $r['description'] ?? '',
-                    $r['active'] ? 'Yes' : 'No', $r['person_count'],
+                    $r['job_code'],
+                    $r['description'] ?? '',
+                    $r['active'] ? 'Yes' : 'No',
+                    $r['person_count'],
+                    count($systems),
                     implode(', ', array_column($systems, 'system_name')),
                 ];
             }, $data);
-            $this->exportCsv('job-code-coverage-' . date('Y-m-d') . '.csv', $headers, $rows);
+            $this->exportCsvWithMeta('job-code-coverage-' . date('Y-m-d') . '.csv', 'Access Matrix: Job Code Coverage', [], $headers, $rows);
         }
     }
 
@@ -681,17 +807,35 @@ class ReportingController extends BaseController
             'row_count' => count($logs),
         ]);
 
-        $headers = ['Time', 'User', 'Action', 'Badge Number', 'Summary', 'IP Address'];
+        $headers = ['Timestamp (UTC)', 'User', 'Action', 'Badge #', 'Summary', 'Details', 'IP Address'];
+
+        $params = [];
+        if (!empty($filters['action']))       $params['Action']       = $filters['action'];
+        if (!empty($filters['username']))     $params['User']         = $filters['username'];
+        if (!empty($filters['badge_number'])) $params['Badge #']      = $filters['badge_number'];
+        if (!empty($filters['date_from']))    $params['From']         = $filters['date_from'];
+        if (!empty($filters['date_to']))      $params['To']           = $filters['date_to'];
+
         $rows = array_map(function (array $log): array {
             $decoded = json_decode($log['details'] ?? '{}', true) ?? [];
+            $summary = $decoded['summary'] ?? '';
+            unset($decoded['summary']);
+            $detailStr = empty($decoded) ? '' : implode('; ', array_map(
+                fn($k, $v) => is_array($v) ? "{$k}: " . json_encode($v) : "{$k}: {$v}",
+                array_keys($decoded), $decoded
+            ));
             return [
                 $log['created_at'], $log['username'], $log['action'],
-                $log['badge_number'] ?? '', $decoded['summary'] ?? '',
+                $log['badge_number'] ?? '', $summary, $detailStr,
                 $log['ip_address'] ?? '',
             ];
         }, $logs);
 
-        $this->exportCsv('audit-trail-' . date('Y-m-d') . '.csv', $headers, $rows);
+        $this->exportCsvWithMeta(
+            'audit-trail-' . date('Y-m-d') . '.csv',
+            'Audit Trail Report',
+            $params, $headers, $rows
+        );
     }
 
     // =========================================================

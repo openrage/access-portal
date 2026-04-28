@@ -149,7 +149,10 @@ final class AuditLogRepository
                             'create_department','update_department','delete_department',
                             'run_connector','connector_mapping_added','connector_mapping_removed',
                             'create_custom_field','update_custom_field','delete_custom_field',
-                            'report_export'],
+                            'report_export',
+                            'create_portal_user','update_portal_user','delete_portal_user',
+                            'ad_mapping_created','ad_mapping_toggled','ad_mapping_deleted',
+                            'ad_sync_run','ad_sync_import_config'],
                 default => [],
             };
             if (!empty($prefixes)) {

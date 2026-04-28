@@ -12,6 +12,7 @@ use App\Controllers\HomeController;
 use App\Controllers\HrController;
 use App\Controllers\PersonController;
 use App\Controllers\ReportingController;
+use App\Controllers\UserManagementController;
 
 // Start Session
 $sessionCfg = require __DIR__ . '/../config/session.php';
@@ -113,6 +114,22 @@ $router->post("/admin/create-custom-field", [AdminController::class, 'createCust
 $router->get("/admin/edit-custom-field", [AdminController::class, 'editCustomFieldForm']);
 $router->post("/admin/update-custom-field", [AdminController::class, 'updateCustomField']);
 $router->post("/admin/delete-custom-field", [AdminController::class, 'deleteCustomField']);
+
+// User & Role Management
+$router->get("/admin/users",         [UserManagementController::class, 'users']);
+$router->get("/admin/users/new",     [UserManagementController::class, 'newUserForm']);
+$router->post("/admin/users/create", [UserManagementController::class, 'createUser']);
+$router->get("/admin/users/edit",    [UserManagementController::class, 'editUserForm']);
+$router->post("/admin/users/update", [UserManagementController::class, 'updateUser']);
+$router->post("/admin/users/delete", [UserManagementController::class, 'deleteUser']);
+
+// AD Group Sync
+$router->get("/admin/ad-sync",                       [UserManagementController::class, 'adSync']);
+$router->post("/admin/ad-sync/add-mapping",          [UserManagementController::class, 'addAdMapping']);
+$router->post("/admin/ad-sync/toggle-mapping",       [UserManagementController::class, 'toggleAdMapping']);
+$router->post("/admin/ad-sync/delete-mapping",       [UserManagementController::class, 'deleteAdMapping']);
+$router->post("/admin/ad-sync/import-from-config",   [UserManagementController::class, 'importFromConfig']);
+$router->post("/admin/ad-sync/run",                  [UserManagementController::class, 'runAdSync']);
 
 // ========================
 // People Routes

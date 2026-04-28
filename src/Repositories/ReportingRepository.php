@@ -433,9 +433,11 @@ final class ReportingRepository
         $stmt = $this->pdo->prepare("
             SELECT
                 COALESCE(NULLIF(TRIM(r.department), ''), '(No Department)') AS department,
-                COUNT(*) FILTER (WHERE r.request_type IN ('new_hire','rehire')) AS hires,
-                COUNT(*) FILTER (WHERE r.request_type = 'termination')          AS terminations,
-                COUNT(*) FILTER (WHERE r.request_type = 'transfer')             AS transfers
+                COUNT(*) FILTER (WHERE r.request_type = 'new_hire')              AS new_hires,
+                COUNT(*) FILTER (WHERE r.request_type = 'rehire')                AS rehires,
+                COUNT(*) FILTER (WHERE r.request_type IN ('new_hire','rehire'))  AS hires,
+                COUNT(*) FILTER (WHERE r.request_type = 'termination')           AS terminations,
+                COUNT(*) FILTER (WHERE r.request_type = 'transfer')              AS transfers
             FROM hr_requests r
             WHERE r.start_or_effective_date BETWEEN :date_from AND :date_to
               AND r.start_or_effective_date IS NOT NULL
@@ -448,7 +450,11 @@ final class ReportingRepository
         return array_map(function (array $r): array {
             $hires = (int)$r['hires'];
             $terms = (int)$r['terminations'];
-            return array_merge($r, ['net_change' => $hires - $terms]);
+            $headcount = $hires + $terms;
+            return array_merge($r, [
+                'net_change'   => $hires - $terms,
+                'turnover_pct' => $headcount > 0 ? round($terms / $headcount * 100, 1) : 0,
+            ]);
         }, $rows);
     }
 
@@ -470,7 +476,8 @@ final class ReportingRepository
 
         $sql = "
             SELECT request_id, request_type, first_name, last_name, badge_number,
-                   department, title, start_or_effective_date, submitted_by, submitted_at
+                   department, title, start_or_effective_date, submitted_by, submitted_at,
+                   (start_or_effective_date - submitted_at::date) AS lead_days
             FROM hr_requests
             WHERE " . implode(' AND ', $where) . "
             ORDER BY start_or_effective_date DESC, last_name, first_name
@@ -697,7 +704,7 @@ final class ReportingRepository
         return $this->pdo->query("
             SELECT request_id, request_type, status, first_name, last_name,
                    badge_number, department, title, start_or_effective_date,
-                   submitted_by, submitted_at,
+                   submitted_by, submitted_at, it_action_due_at,
                    (CURRENT_DATE - submitted_at::date) AS days_open
             FROM hr_requests
             WHERE status IN ('submitted','in_progress')
@@ -861,7 +868,7 @@ final class ReportingRepository
     {
         return $this->pdo->query("
             SELECT p.person_id, p.badge_number, p.first_name, p.last_name,
-                   d.department_name, p.created_at
+                   p.status, d.department_name, p.created_at
             FROM people p
             LEFT JOIN departments d ON d.department_id = p.department_id
             WHERE p.status = 'active'
@@ -874,14 +881,11 @@ final class ReportingRepository
         ")->fetchAll(PDO::FETCH_ASSOC);
     }
 
-    /**
-     * Active employees with no prox card number recorded.
-     */
     public function getPeopleWithoutProxCards(): array
     {
         return $this->pdo->query("
             SELECT p.person_id, p.badge_number, p.first_name, p.last_name,
-                   d.department_name, p.created_at
+                   p.status, d.department_name, p.created_at
             FROM people p
             LEFT JOIN departments d ON d.department_id = p.department_id
             WHERE p.status = 'active'
@@ -890,13 +894,11 @@ final class ReportingRepository
         ")->fetchAll(PDO::FETCH_ASSOC);
     }
 
-    /**
-     * Active employees with no department assigned.
-     */
     public function getPeopleWithoutDepartment(): array
     {
         return $this->pdo->query("
-            SELECT p.person_id, p.badge_number, p.first_name, p.last_name, p.created_at
+            SELECT p.person_id, p.badge_number, p.first_name, p.last_name,
+                   p.status, p.created_at
             FROM people p
             WHERE p.status = 'active'
               AND p.department_id IS NULL
@@ -969,6 +971,8 @@ final class ReportingRepository
                 r.first_name,
                 r.last_name,
                 r.badge_number,
+                r.department,
+                r.title,
                 r.start_or_effective_date,
                 r.submitted_by,
                 r.submitted_at,
@@ -991,8 +995,11 @@ final class ReportingRepository
                 r.first_name,
                 r.last_name,
                 r.badge_number,
+                r.department,
+                r.title,
                 r.start_or_effective_date,
                 r.submitted_by,
+                r.submitted_at,
                 r.it_action_due_at,
                 EXTRACT(EPOCH FROM (r.it_action_due_at - NOW())) / 3600 AS hours_remaining
             FROM hr_requests r

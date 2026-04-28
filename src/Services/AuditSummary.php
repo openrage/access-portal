@@ -241,6 +241,54 @@ final class AuditSummary
                 return 'Report exported' . ($rpt !== '' ? ": {$rpt}" : '');
             })(),
 
+            // ── Portal user management ─────────────────────────────
+            'create_portal_user' => (function () use ($details): string {
+                $u     = (string)($details['username'] ?? '?');
+                $roles = implode(', ', (array)($details['roles'] ?? []));
+                return "Portal user created: {$u}" . ($roles !== '' ? " (roles: {$roles})" : '');
+            })(),
+            'update_portal_user' => (function () use ($details): string {
+                $u      = (string)($details['username'] ?? '?');
+                $status = (string)($details['status'] ?? '');
+                $roles  = implode(', ', (array)($details['roles'] ?? []));
+                $parts  = [];
+                if ($status !== '') $parts[] = "status: {$status}";
+                if ($roles !== '') $parts[] = "roles: {$roles}";
+                return "Portal user updated: {$u}" . (!empty($parts) ? ' (' . implode(', ', $parts) . ')' : '');
+            })(),
+            'delete_portal_user' => (function () use ($details): string {
+                $u = (string)($details['username'] ?? '?');
+                return "Portal user record deleted: {$u}";
+            })(),
+
+            // ── AD group sync ──────────────────────────────────────
+            'ad_mapping_created' => (function () use ($details): string {
+                $name = (string)($details['ad_group_name'] ?? $details['ad_group_dn'] ?? '?');
+                $role = (string)($details['portal_role'] ?? '');
+                return "AD group mapping created: \"{$name}\" → {$role}";
+            })(),
+            'ad_mapping_toggled' => (function () use ($details): string {
+                $dn      = (string)($details['ad_group_dn'] ?? '?');
+                $role    = (string)($details['portal_role'] ?? '');
+                $enabled = !empty($details['enabled']) ? 'enabled' : 'disabled';
+                return "AD mapping [{$role}] {$enabled}: {$dn}";
+            })(),
+            'ad_mapping_deleted' => (function () use ($details): string {
+                $dn   = (string)($details['ad_group_dn'] ?? '?');
+                $role = (string)($details['portal_role'] ?? '');
+                return "AD group mapping deleted: [{$role}] {$dn}";
+            })(),
+            'ad_sync_run' => (function () use ($details): string {
+                $status  = (string)($details['status'] ?? '');
+                $created = (int)($details['created'] ?? 0);
+                $updated = (int)($details['updated'] ?? 0);
+                return "AD sync run ({$status}): {$created} created, {$updated} updated";
+            })(),
+            'ad_sync_import_config' => (function () use ($details): string {
+                $n = (int)($details['imported'] ?? 0);
+                return "AD mappings imported from config: {$n} new mapping(s)";
+            })(),
+
             default => ucwords(str_replace('_', ' ', $action)),
         };
     }

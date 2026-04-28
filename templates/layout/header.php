@@ -25,7 +25,12 @@
                     </div>
                 </div>
             <?php endif; ?>
-            <?php if ($user && (in_array('hr', $user['roles'] ?? [], true) || in_array('admin', $user['roles'] ?? [], true))): ?>
+            <?php
+            $roles = $user['roles'] ?? [];
+            $canReports = in_array('hr', $roles, true) || in_array('admin', $roles, true)
+                       || in_array('reports', $roles, true) || in_array('auditor', $roles, true);
+            ?>
+            <?php if ($user && $canReports): ?>
                 <div class="dropdown">
                     <button class="btn btn-nav" type="button">Reports &#9662;</button>
                     <div class="dropdown-menu">
@@ -44,7 +49,7 @@
                     </div>
                 </div>
             <?php endif; ?>
-            <?php if ($user && in_array('admin', $user['roles'] ?? [], true)): ?>
+            <?php if ($user && in_array('admin', $roles, true)): ?>
                 <div class="dropdown">
                     <button class="btn btn-nav" type="button">Admin &#9662;</button>
                     <div class="dropdown-menu">
@@ -56,6 +61,9 @@
                         <a href="/admin/departments">Manage Departments</a>
                         <a href="/admin/connectors">Connectors</a>
                         <a href="/admin/custom-fields">Custom Fields</a>
+                        <div class="dropdown-divider"></div>
+                        <a href="/admin/users">Users &amp; Roles</a>
+                        <a href="/admin/ad-sync">AD Group Sync</a>
                         <div class="dropdown-divider"></div>
                         <a href="/hr/audit-log">Audit Log</a>
                     </div>
