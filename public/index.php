@@ -11,6 +11,7 @@ use App\Controllers\AuthController;
 use App\Controllers\HomeController;
 use App\Controllers\HrController;
 use App\Controllers\PersonController;
+use App\Controllers\ReportingController;
 
 // Start Session
 $sessionCfg = require __DIR__ . '/../config/session.php';
@@ -142,6 +143,29 @@ $router->post("/hr/rehire", [HrController::class, 'rehireSubmit']);
 
 $router->get("/hr/audit-log", [HrController::class, 'auditLog']);
 $router->get("/hr/audit-log/export", [HrController::class, 'exportAuditLog']);
+
+// ========================
+// Reporting Routes
+// ========================
+$router->get("/reports",                          [ReportingController::class, 'index']);
+$router->get("/reports/turnover",                 [ReportingController::class, 'turnoverReport']);
+$router->get("/reports/turnover/export",          [ReportingController::class, 'turnoverExport']);
+$router->get("/reports/anniversaries",            [ReportingController::class, 'anniversariesReport']);
+$router->get("/reports/anniversaries/export",     [ReportingController::class, 'anniversariesExport']);
+$router->get("/reports/hr-activity",              [ReportingController::class, 'hrActivityReport']);
+$router->get("/reports/hr-activity/export",       [ReportingController::class, 'hrActivityExport']);
+$router->get("/reports/employee-movement",        [ReportingController::class, 'employeeMovementReport']);
+$router->get("/reports/employee-movement/export", [ReportingController::class, 'employeeMovementExport']);
+$router->get("/reports/hr-compliance",            [ReportingController::class, 'hrComplianceReport']);
+$router->get("/reports/hr-compliance/export",     [ReportingController::class, 'hrComplianceExport']);
+$router->get("/reports/reconciliation",           [ReportingController::class, 'reconciliationReport']);
+$router->get("/reports/reconciliation/export",    [ReportingController::class, 'reconciliationExport']);
+$router->get("/reports/ghost-access",             [ReportingController::class, 'ghostAccessReport']);
+$router->get("/reports/ghost-access/export",      [ReportingController::class, 'ghostAccessExport']);
+$router->get("/reports/access-matrix",            [ReportingController::class, 'accessMatrixReport']);
+$router->get("/reports/access-matrix/export",     [ReportingController::class, 'accessMatrixExport']);
+$router->get("/reports/audit-trail",              [ReportingController::class, 'auditTrailReport']);
+$router->get("/reports/audit-trail/export",       [ReportingController::class, 'auditTrailExport']);
 
 // Health checks
 $router->get("/health", fn() => new Response(200, ["Content-Type" => "text/plain; charset=utf-8"], "OK\n"));
