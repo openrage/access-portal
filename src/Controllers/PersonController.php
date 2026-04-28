@@ -6,6 +6,7 @@ namespace App\Controllers;
 
 use App\Http\Response;
 use App\Repositories\DepartmentRepository;
+use App\Repositories\PersonJobCodeRepository;
 use App\Repositories\PersonRepository;
 use App\Repositories\PeopleCustomFieldRepository;
 
@@ -89,6 +90,7 @@ class PersonController extends BaseController
         $repo     = new PersonRepository($pdo);
         $cfRepo   = new PeopleCustomFieldRepository($pdo);
         $deptRepo = new DepartmentRepository($pdo);
+        $pjRepo   = new PersonJobCodeRepository($pdo);
 
         $person = $repo->findById($personId);
         if (!$person) {
@@ -98,12 +100,13 @@ class PersonController extends BaseController
         }
 
         return $this->render('people/edit', [
-            'person'        => $person,
-            'fields'        => $cfRepo->getActiveFieldsWithValuesForPerson($personId),
-            'departments'   => $deptRepo->listActive(),
-            'activePeople'  => $repo->listActiveForDropdown(),
-            'old'           => [],
-            'errors'        => [],
+            'person'           => $person,
+            'fields'           => $cfRepo->getActiveFieldsWithValuesForPerson($personId),
+            'departments'      => $deptRepo->listActive(),
+            'currentPositions' => $this->resolveJobCodeLabels($pdo, $pjRepo->listActiveJobCodeIds($personId)),
+            'activePeople'     => $repo->listActiveForDropdown(),
+            'old'              => [],
+            'errors'           => [],
         ]);
     }
 
@@ -123,6 +126,7 @@ class PersonController extends BaseController
         $repo     = new PersonRepository($pdo);
         $cfRepo   = new PeopleCustomFieldRepository($pdo);
         $deptRepo = new DepartmentRepository($pdo);
+        $pjRepo   = new PersonJobCodeRepository($pdo);
 
         $person = $repo->findById($personId);
         if (!$person) {
@@ -183,12 +187,13 @@ class PersonController extends BaseController
 
         if (!empty($errors)) {
             return $this->render('people/edit', [
-                'person'       => $person,
-                'fields'       => $cfRepo->getActiveFieldsWithValuesForPerson($personId),
-                'departments'  => $deptRepo->listActive(),
-                'activePeople' => $repo->listActiveForDropdown(),
-                'old'          => $_POST,
-                'errors'       => $errors,
+                'person'           => $person,
+                'fields'           => $cfRepo->getActiveFieldsWithValuesForPerson($personId),
+                'departments'      => $deptRepo->listActive(),
+                'currentPositions' => $this->resolveJobCodeLabels($pdo, $pjRepo->listActiveJobCodeIds($personId)),
+                'activePeople'     => $repo->listActiveForDropdown(),
+                'old'              => $_POST,
+                'errors'           => $errors,
             ], 422);
         }
 
@@ -285,5 +290,23 @@ class PersonController extends BaseController
         }
 
         $this->exportCsv("active-people-" . date('Y-m-d') . ".csv", $headers, $csvRows);
+    }
+
+    private function resolveJobCodeLabels(\PDO $pdo, array $jobCodeIds): array
+    {
+        if (empty($jobCodeIds)) {
+            return [];
+        }
+        $placeholders = implode(',', array_fill(0, count($jobCodeIds), '?'));
+        $stmt = $pdo->prepare(
+            "SELECT job_code, COALESCE(description,'') AS description
+             FROM job_codes WHERE job_code_id IN ({$placeholders})
+             ORDER BY job_code"
+        );
+        $stmt->execute($jobCodeIds);
+        return array_map(
+            fn($row) => $row['job_code'] . ($row['description'] ? ' — ' . $row['description'] : ''),
+            $stmt->fetchAll()
+        );
     }
 }

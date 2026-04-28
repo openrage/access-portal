@@ -1,5 +1,21 @@
 <?php include __DIR__ . '/../layout/header.php'; ?>
 
+<?php
+$allJobCodesJs = array_map(fn($jc) => [
+    'id'   => (int)$jc['job_code_id'],
+    'code' => $jc['job_code'],
+    'desc' => $jc['description'],
+], $jobCodes);
+
+$deptJcIdsJs = [];
+foreach ($jobCodesByDept as $deptId => $codes) {
+    $deptJcIdsJs[(int)$deptId] = array_column($codes, 'job_code_id');
+}
+
+$checkedDeptIds   = array_map('intval', $old['department_ids'] ?? []);
+$preselectedJcIds = array_map('intval', $old['job_codes'] ?? []);
+?>
+
 <h2>Transfer Request</h2>
 
 <!-- Person context -->
@@ -52,29 +68,36 @@
     <div class="form-section-header">New Department &amp; Position(s)</div>
 
     <div class="form-group">
-        <label>New Department</label>
-        <?php $selectedDeptId = (int)($old['department_id'] ?? 0); ?>
-        <select name="department_id">
-            <option value="">— unchanged —</option>
+        <label>Department(s)</label>
+        <div class="help-text" style="margin-bottom:10px">
+            Check departments to filter the job code list. Leave all unchecked to keep the current department.
+            If checked, the first selected department becomes the new primary department.
+        </div>
+        <?php if (!empty($departments)): ?>
+        <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:6px 16px">
             <?php foreach ($departments as $dept): ?>
-                <option value="<?= $dept['department_id'] ?>"
-                    <?= $selectedDeptId === (int)$dept['department_id'] ? 'selected' : '' ?>>
-                    <?= htmlspecialchars($dept['department_name']) ?>
-                </option>
+            <label style="display:flex;align-items:center;gap:8px;padding:6px 10px;border-radius:4px;border:1px solid #e5e9f0;background:#fafbfc;cursor:pointer;user-select:none">
+                <input type="checkbox" name="department_ids[]" class="dept-check"
+                       value="<?= $dept['department_id'] ?>"
+                       <?= in_array((int)$dept['department_id'], $checkedDeptIds, true) ? 'checked' : '' ?>>
+                <span><?= htmlspecialchars($dept['department_name']) ?></span>
+            </label>
             <?php endforeach; ?>
-        </select>
-        <div class="help-text">Leave blank to keep the current department.</div>
+        </div>
+        <?php else: ?>
+            <p style="color:#888;font-style:italic;margin:0">No departments configured yet.</p>
+        <?php endif; ?>
     </div>
 
     <div class="form-section-header" style="margin-top:0">New Position(s)</div>
 
     <div class="form-group">
         <label>Position(s) <span style="color:#dc3545">*</span></label>
-        <select name="job_codes[]" multiple required class="multi-select">
+        <select name="job_codes[]" id="jc_select" multiple required class="multi-select">
             <?php foreach ($jobCodes as $jc):
-                $id = (int)$jc['job_code_id'];
-                $selected = in_array($id, array_map('intval', $old['job_codes'] ?? []), true) ? ' selected' : '';
-                $label = htmlspecialchars($jc['job_code'] . ' — ' . $jc['description']);
+                $id       = (int)$jc['job_code_id'];
+                $selected = in_array($id, $preselectedJcIds, true) ? ' selected' : '';
+                $label    = htmlspecialchars($jc['job_code'] . ' — ' . $jc['description']);
             ?>
                 <option value="<?= $id ?>"<?= $selected ?>><?= $label ?></option>
             <?php endforeach; ?>
@@ -82,7 +105,7 @@
         <?php if (!empty($errors['job_codes'])): ?>
             <div class="field-error"><?= htmlspecialchars(implode(' ', $errors['job_codes'])) ?></div>
         <?php endif; ?>
-        <div class="help-text">Hold Ctrl (Windows) or Cmd (Mac) to select multiple. Up to 3 positions.</div>
+        <div class="help-text" id="jc_hint">Hold Ctrl (Windows) or Cmd (Mac) to select multiple. Up to 3 positions.</div>
     </div>
 
     <div class="form-group">
@@ -95,5 +118,61 @@
         <a href="/people" class="btn btn-secondary">Cancel</a>
     </div>
 </form>
+
+<script>
+(function () {
+    const allCodes  = <?= json_encode($allJobCodesJs, JSON_HEX_TAG) ?>;
+    const deptIndex = <?= json_encode($deptJcIdsJs,   JSON_HEX_TAG) ?>;
+
+    const jcSel  = document.getElementById('jc_select');
+    const hint   = document.getElementById('jc_hint');
+    const checks = document.querySelectorAll('.dept-check');
+
+    function getCheckedIds() {
+        return Array.from(checks).filter(c => c.checked).map(c => +c.value);
+    }
+
+    function rebuildOptions() {
+        const checkedIds = getCheckedIds();
+        const prevSelected = new Set(
+            Array.from(jcSel.options).filter(o => o.selected).map(o => +o.value)
+        );
+
+        let unionIds = new Set();
+        let anyHasCodes = false;
+        checkedIds.forEach(deptId => {
+            const codes = deptIndex[deptId];
+            if (codes && codes.length) {
+                anyHasCodes = true;
+                codes.forEach(id => unionIds.add(id));
+            }
+        });
+
+        let visible;
+        if (checkedIds.length === 0) {
+            visible = allCodes;
+            hint.textContent = 'No department selected — showing all job codes. Hold Ctrl/Cmd to select multiple. Up to 3.';
+        } else if (!anyHasCodes) {
+            visible = allCodes;
+            hint.textContent = 'No job codes configured for selected department(s) — showing all. Hold Ctrl/Cmd to select multiple.';
+        } else {
+            visible = allCodes.filter(c => unionIds.has(c.id));
+            hint.textContent = visible.length + ' job code(s) across ' + checkedIds.length + ' department(s). Hold Ctrl/Cmd to select multiple. Up to 3.';
+        }
+
+        jcSel.innerHTML = '';
+        visible.forEach(c => {
+            const opt  = new Option(c.code + (c.desc ? ' — ' + c.desc : ''), c.id);
+            opt.selected = prevSelected.has(c.id);
+            jcSel.appendChild(opt);
+        });
+    }
+
+    checks.forEach(cb => cb.addEventListener('change', rebuildOptions));
+
+    // Apply filter on load — transfer form pre-checks current department
+    if (getCheckedIds().length) rebuildOptions();
+}());
+</script>
 
 <?php include __DIR__ . '/../layout/footer.php'; ?>

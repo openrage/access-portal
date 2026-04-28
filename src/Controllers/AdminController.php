@@ -786,8 +786,9 @@ class AdminController extends BaseController
             exit;
         }
 
-        $pdo  = $this->getPdo();
-        $repo = new DepartmentRepository($pdo);
+        $pdo     = $this->getPdo();
+        $repo    = new DepartmentRepository($pdo);
+        $jcRepo  = new JobCodeRepository($pdo);
 
         $department = $repo->findById($departmentId);
         if (!$department) {
@@ -797,9 +798,11 @@ class AdminController extends BaseController
         }
 
         return $this->render('admin/edit-department', [
-            'department' => $department,
-            'old'        => [],
-            'errors'     => [],
+            'department'         => $department,
+            'allJobCodes'        => $jcRepo->listAll(),
+            'assignedJobCodeIds' => $repo->getJobCodeIds($departmentId),
+            'old'                => [],
+            'errors'             => [],
         ]);
     }
 
@@ -818,6 +821,8 @@ class AdminController extends BaseController
         $departmentName = trim($_POST['department_name'] ?? '');
         $description    = trim($_POST['description'] ?? '');
         $active         = ($_POST['active'] ?? '0') === '1';
+        $jobCodeIds     = array_values(array_map('intval', (array)($_POST['job_code_ids'] ?? [])));
+        $jobCodeIds     = array_filter($jobCodeIds, fn($id) => $id > 0);
 
         $errors = [];
         if (empty($departmentName)) {
@@ -825,29 +830,38 @@ class AdminController extends BaseController
         }
 
         if (!empty($errors)) {
-            $pdo        = $this->getPdo();
-            $repo       = new DepartmentRepository($pdo);
-            $department = $repo->findById($departmentId);
+            $pdo    = $this->getPdo();
+            $repo   = new DepartmentRepository($pdo);
+            $jcRepo = new JobCodeRepository($pdo);
             return $this->render('admin/edit-department', [
-                'department' => $department,
-                'old'        => $_POST,
-                'errors'     => $errors,
+                'department'         => $repo->findById($departmentId),
+                'allJobCodes'        => $jcRepo->listAll(),
+                'assignedJobCodeIds' => array_values($jobCodeIds),
+                'old'                => $_POST,
+                'errors'             => $errors,
             ]);
         }
 
         $pdo       = $this->getPdo();
         $repo      = new DepartmentRepository($pdo);
+        $jcRepo    = new JobCodeRepository($pdo);
         $auditRepo = new AuditLogRepository($pdo);
 
         try {
             $repo->update($departmentId, $departmentName, $description, $active);
+            $repo->setJobCodes($departmentId, array_values($jobCodeIds));
 
             $user = Session::user();
             $auditRepo->logAction(
                 $user['username'] ?? 'unknown',
                 'update_department',
                 null,
-                ['department_id' => $departmentId, 'department_name' => $departmentName, 'active' => $active],
+                [
+                    'department_id'   => $departmentId,
+                    'department_name' => $departmentName,
+                    'active'          => $active,
+                    'job_code_ids'    => array_values($jobCodeIds),
+                ],
                 $_SERVER['REMOTE_ADDR'] ?? 'unknown'
             );
 
@@ -856,11 +870,12 @@ class AdminController extends BaseController
             exit;
         } catch (\Exception $e) {
             \App\Http\Flash::set('error', 'Failed to update department: ' . $e->getMessage());
-            $department = $repo->findById($departmentId);
             return $this->render('admin/edit-department', [
-                'department' => $department,
-                'old'        => $_POST,
-                'errors'     => [],
+                'department'         => $repo->findById($departmentId),
+                'allJobCodes'        => $jcRepo->listAll(),
+                'assignedJobCodeIds' => array_values($jobCodeIds),
+                'old'                => $_POST,
+                'errors'             => [],
             ]);
         }
     }

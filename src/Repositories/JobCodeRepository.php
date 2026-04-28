@@ -77,6 +77,46 @@ final class JobCodeRepository
         $stmt->execute([':job_code_id' => $jobCodeId]);
     }
 
+    public function listByDepartment(int $departmentId): array
+    {
+        $stmt = $this->pdo->prepare(
+            "SELECT jc.job_code_id, jc.job_code, COALESCE(jc.description,'') AS description
+             FROM job_codes jc
+             JOIN department_job_codes djc ON djc.job_code_id = jc.job_code_id
+             WHERE djc.department_id = :department_id AND jc.active = TRUE
+             ORDER BY jc.job_code"
+        );
+        $stmt->execute([':department_id' => $departmentId]);
+        return $stmt->fetchAll();
+    }
+
+    /**
+     * Returns all active job codes grouped by department_id.
+     * Departments with no assignments will not appear as keys.
+     * Format: [dept_id => [['job_code_id'=>…,'job_code'=>…,'description'=>…], …], …]
+     */
+    public function getAllGroupedByDepartment(): array
+    {
+        $stmt = $this->pdo->query(
+            "SELECT djc.department_id, jc.job_code_id, jc.job_code,
+                    COALESCE(jc.description,'') AS description
+             FROM job_codes jc
+             JOIN department_job_codes djc ON djc.job_code_id = jc.job_code_id
+             WHERE jc.active = TRUE
+             ORDER BY djc.department_id, jc.job_code"
+        );
+        $result = [];
+        foreach ($stmt->fetchAll() as $row) {
+            $deptId = (int)$row['department_id'];
+            $result[$deptId][] = [
+                'job_code_id' => (int)$row['job_code_id'],
+                'job_code'    => $row['job_code'],
+                'description' => $row['description'],
+            ];
+        }
+        return $result;
+    }
+
     /* ----- depricated
     public function getSystemsForJobCode(int $jobCodeId): array
     {

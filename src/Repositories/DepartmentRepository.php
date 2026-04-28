@@ -76,4 +76,37 @@ final class DepartmentRepository
         $stmt = $this->pdo->prepare("DELETE FROM departments WHERE department_id = :department_id");
         $stmt->execute([':department_id' => $departmentId]);
     }
+
+    public function getJobCodeIds(int $departmentId): array
+    {
+        $stmt = $this->pdo->prepare(
+            "SELECT job_code_id FROM department_job_codes
+             WHERE department_id = :department_id
+             ORDER BY job_code_id"
+        );
+        $stmt->execute([':department_id' => $departmentId]);
+        return array_map('intval', array_column($stmt->fetchAll(), 'job_code_id'));
+    }
+
+    public function setJobCodes(int $departmentId, array $jobCodeIds): void
+    {
+        $stmt = $this->pdo->prepare(
+            "DELETE FROM department_job_codes WHERE department_id = :department_id"
+        );
+        $stmt->execute([':department_id' => $departmentId]);
+
+        if (empty($jobCodeIds)) {
+            return;
+        }
+
+        $placeholders = [];
+        $params = [':department_id' => $departmentId];
+        foreach ($jobCodeIds as $i => $jobCodeId) {
+            $placeholders[] = "(:department_id, :jc_{$i})";
+            $params[":jc_{$i}"] = (int)$jobCodeId;
+        }
+        $sql = "INSERT INTO department_job_codes (department_id, job_code_id) VALUES "
+             . implode(', ', $placeholders);
+        $this->pdo->prepare($sql)->execute($params);
+    }
 }

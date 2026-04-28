@@ -624,7 +624,23 @@ final class ReconciliationService
                 continue;
             }
 
-            // ── Rule D: person has no job codes ───────────────────────────
+            // ── Rule D: manually linked by administrator ──────────────────
+            // Admin has affirmed the identity; approximate as correct.
+            // Terminated employees with an active import are already reclassified
+            // as ghost by Rule C above, so they never reach this branch.
+            if ($row['link_status'] === 'manual') {
+                $actual   = array_values(array_keys($personActual[$pid] ?? []));
+                $expected = $personExpected[$pid] ?? [];
+                $row['person_issues']           = ['correct'];
+                $row['status_reason']           = null;
+                $row['person_actual_systems']   = $actual;
+                $row['person_expected_systems'] = $expected;
+                $row['person_missing_systems']  = [];
+                $row['person_extra_systems']    = [];
+                continue;
+            }
+
+            // ── Rule E: person has no job codes ───────────────────────────
             if (in_array('no_job_code', $originalIssues)) {
                 $row['person_issues']           = $originalIssues;
                 $row['status_reason']           = null;
@@ -635,7 +651,7 @@ final class ReconciliationService
                 continue;
             }
 
-            // ── Rule E: compute person-level compliance ───────────────────
+            // ── Rule F: compute person-level compliance ───────────────────
             $actual   = array_values(array_keys($personActual[$pid] ?? []));
             $expected = $personExpected[$pid] ?? [];
             $missing  = array_values(array_diff($expected, $actual));

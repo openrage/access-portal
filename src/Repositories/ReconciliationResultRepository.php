@@ -394,9 +394,10 @@ final class ReconciliationResultRepository
                                AND rr.link_status        = 'unlinked'
                                AND rr.is_service_account = FALSE)                 AS ghost,
                 COUNT(*) FILTER (WHERE rr.issues @> '[\"correct\"]'
-                               OR  (    rr.link_status        = 'manual'
-                                    AND rr.linked_person_id IS NOT NULL
-                                    AND rr.is_service_account = FALSE))           AS correct,
+                               OR  (    rr.link_status              = 'manual'
+                                    AND rr.linked_person_id        IS NOT NULL
+                                    AND rr.is_service_account       = FALSE
+                                    AND lp.status IS DISTINCT FROM 'terminated')) AS correct,
                 COUNT(*) FILTER (WHERE (   rr.issues @> '[\"missing_access\"]'
                                         OR rr.issues @> '[\"extra_access\"]')
                                AND rr.link_status != 'manual')                    AS access_issues,
@@ -405,6 +406,7 @@ final class ReconciliationResultRepository
                                OR rr.issues @> '[\"service_account\"]')          AS service_accounts
             FROM reconciliation_results rr
             LEFT JOIN connector_imports ci ON rr.import_id = ci.import_id
+            LEFT JOIN people            lp ON rr.linked_person_id = lp.person_id
             GROUP BY COALESCE(rr.source_system, ci.source_system)
             HAVING COALESCE(rr.source_system, ci.source_system) IS NOT NULL
             ORDER BY COALESCE(rr.source_system, ci.source_system)

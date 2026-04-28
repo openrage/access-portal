@@ -56,7 +56,7 @@
                         } elseif ($lf['field_type'] === 'person' && $val !== '') {
                             $refName = $personRefNamesById[(int)$val] ?? '';
                             if ($refName !== '') {
-                                echo '<td><a href="/people/edit?person_id=' . (int)$val . '">' . htmlspecialchars($refName) . '</a></td>';
+                                echo '<td><a href="/people/edit?person_id=' . (int)$val . '" class="badge badge-info">' . htmlspecialchars($refName) . '</a></td>';
                             } else {
                                 echo '<td></td>';
                             }

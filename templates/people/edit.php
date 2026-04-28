@@ -37,6 +37,15 @@ $hireDate    = !empty($person['hire_date'])
             <strong><?= htmlspecialchars($hireDate) ?></strong>
             <div class="info-note">Derived from HR requests</div>
         </div>
+        <div class="info-strip-item">
+            <div class="info-label">Current Positions</div>
+            <?php if (!empty($currentPositions)): ?>
+                <span><?= htmlspecialchars(implode(', ', $currentPositions)) ?></span>
+            <?php else: ?>
+                <span style="color:#aaa">None assigned</span>
+            <?php endif; ?>
+            <div class="info-note">Use <a href="/hr/transfer?badge=<?= htmlspecialchars((string)$person['badge_number']) ?>">Transfer</a> to change</div>
+        </div>
     </div>
 
     <!-- Core fields -->

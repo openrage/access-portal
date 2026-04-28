@@ -92,15 +92,16 @@ class HrController extends BaseController
     {
         $this->requireHr();
 
-        $pdo = $this->getPdo();
-        $jcRepo = new JobCodeRepository($pdo);
+        $pdo      = $this->getPdo();
+        $jcRepo   = new JobCodeRepository($pdo);
         $deptRepo = new DepartmentRepository($pdo);
 
         return $this->render('hr/new-hire', [
-            'jobCodes' => $jcRepo->listActive(),
-            'departments' => $deptRepo->listActive(),
-            'old' => [],
-            'errors' => []
+            'jobCodes'       => $jcRepo->listActive(),
+            'jobCodesByDept' => $jcRepo->getAllGroupedByDepartment(),
+            'departments'    => $deptRepo->listActive(),
+            'old'            => ['department_ids' => []],
+            'errors'         => [],
         ]);
     }
 
@@ -110,39 +111,44 @@ class HrController extends BaseController
 
         $this->checkCsrfToken('/hr/new-hire');
 
-        $errors = [];
-        $rawDeptId = (int)($_POST['department_id'] ?? 0);
+        $errors     = [];
+        $rawDeptIds = array_values(array_filter(
+            array_map('intval', (array)($_POST['department_ids'] ?? [])),
+            fn($id) => $id > 0
+        ));
         $old = [
-            'first_name' => $this->getPost('first_name'),
-            'last_name' => $this->getPost('last_name'),
-            'badge_number' => $this->getPost('badge_number'),
+            'first_name'       => $this->getPost('first_name'),
+            'last_name'        => $this->getPost('last_name'),
+            'badge_number'     => $this->getPost('badge_number'),
             'prox_card_number' => $this->getPost('prox_card_number'),
-            'effective_date' => $this->getPost('effective_date'),
-            'notes' => trim($_POST['notes'] ?? ''),
-            'job_codes' => $this->getPostArray('job_codes'),
-            'department_id' => $rawDeptId > 0 ? $rawDeptId : '',
+            'effective_date'   => $this->getPost('effective_date'),
+            'notes'            => trim($_POST['notes'] ?? ''),
+            'job_codes'        => $this->getPostArray('job_codes'),
+            'department_ids'   => $rawDeptIds,
         ];
 
-        $jobCodeIds = $this->validateJobCodes($errors);
-        $firstName = $this->validateRequiredString($errors, 'first_name', 'First Name');
-        $lastName = $this->validateRequiredString($errors, 'last_name', 'Last Name');
-        $badgeNumber = $this->validateRequiredDigits($errors, 'badge_number', 'Badge Number', 7);
+        $jobCodeIds    = $this->validateJobCodes($errors);
+        $firstName     = $this->validateRequiredString($errors, 'first_name', 'First Name');
+        $lastName      = $this->validateRequiredString($errors, 'last_name', 'Last Name');
+        $badgeNumber   = $this->validateRequiredDigits($errors, 'badge_number', 'Badge Number', 7);
         $proxCardNumber = $this->validateRequiredDigits($errors, 'prox_card_number', 'Prox Card Number', 8);
         $effectiveDate = $this->validateRequiredDate($errors, 'effective_date', 'Start Date');
-        $departmentId = $rawDeptId > 0 ? $rawDeptId : null;
+        // Save the first selected department to the person record
+        $departmentId = !empty($rawDeptIds) ? $rawDeptIds[0] : null;
 
         if (!empty($errors)) {
             \App\Http\Flash::set('error', 'Please fix the errors below.');
 
-            $pdo = $this->getPdo();
-            $jcRepo = new JobCodeRepository($pdo);
+            $pdo      = $this->getPdo();
+            $jcRepo   = new JobCodeRepository($pdo);
             $deptRepo = new DepartmentRepository($pdo);
 
             return $this->render('hr/new-hire', [
-                'jobCodes' => $jcRepo->listActive(),
-                'departments' => $deptRepo->listActive(),
-                'old' => $old,
-                'errors' => $errors
+                'jobCodes'       => $jcRepo->listActive(),
+                'jobCodesByDept' => $jcRepo->getAllGroupedByDepartment(),
+                'departments'    => $deptRepo->listActive(),
+                'old'            => $old,
+                'errors'         => $errors,
             ]);
         }
 
@@ -245,20 +251,22 @@ class HrController extends BaseController
         $badge = (string)$person["badge_number"];
 
         return $this->render('hr/transfer', [
-            'person' => $person,
-            'curDesc' => $curDesc,
-            'jobCodes' => $jobCodes,
-            'departments' => $deptRepo->listActive(),
-            'old' => [
+            'person'         => $person,
+            'curDesc'        => $curDesc,
+            'jobCodes'       => $jobCodes,
+            'jobCodesByDept' => $jcRepo->getAllGroupedByDepartment(),
+            'departments'    => $deptRepo->listActive(),
+            'old'            => [
                 'prox_card_number' => $proxCard,
-                'badge_number' => $badge,
-                'effective_date' => '',
-                'notes' => '',
-                'job_codes' => [],
-                'department_id' => $person['department_id'] ?? '',
+                'badge_number'     => $badge,
+                'effective_date'   => '',
+                'notes'            => '',
+                'job_codes'        => [],
+                // Pre-select current department so job codes are pre-filtered
+                'department_ids'   => $person['department_id'] ? [(int)$person['department_id']] : [],
             ],
-            'errors' => [],
-            'badge' => $badge,
+            'errors'   => [],
+            'badge'    => $badge,
             'proxCard' => $proxCard,
         ]);
     }
@@ -270,27 +278,30 @@ class HrController extends BaseController
         $badge = trim($_POST["badge_number"] ?? "");
         $this->checkCsrfToken('/hr/transfer?badge=' . urlencode($badge));
 
-        $errors = [];
-        $rawDeptId = (int)($_POST['department_id'] ?? 0);
+        $errors     = [];
+        $rawDeptIds = array_values(array_filter(
+            array_map('intval', (array)($_POST['department_ids'] ?? [])),
+            fn($id) => $id > 0
+        ));
         $old = [
-            'badge_number' => $badge,
-            'effective_date' => $this->getPost('effective_date'),
+            'badge_number'     => $badge,
+            'effective_date'   => $this->getPost('effective_date'),
             'prox_card_number' => $this->getPost('prox_card_number'),
-            'notes' => trim($_POST['notes'] ?? ''),
-            'job_codes' => $this->getPostArray('job_codes'),
-            'department_id' => $rawDeptId > 0 ? $rawDeptId : '',
+            'notes'            => trim($_POST['notes'] ?? ''),
+            'job_codes'        => $this->getPostArray('job_codes'),
+            'department_ids'   => $rawDeptIds,
         ];
 
-        $badgeNumber = $this->validateRequiredDigits($errors, 'badge_number', 'Badge Number', 7);
-        $effectiveDate = $this->validateRequiredDate($errors, 'effective_date', 'Effective Date');
+        $badgeNumber    = $this->validateRequiredDigits($errors, 'badge_number', 'Badge Number', 7);
+        $effectiveDate  = $this->validateRequiredDate($errors, 'effective_date', 'Effective Date');
         $proxCardNumber = $this->validateRequiredDigits($errors, 'prox_card_number', 'Prox Card Number', 8);
-        $newIds = $this->validateJobCodes($errors);
+        $newIds         = $this->validateJobCodes($errors);
 
-        $pdo = $this->getPdo();
+        $pdo        = $this->getPdo();
         $personRepo = new PersonRepository($pdo);
-        $pjRepo = new PersonJobCodeRepository($pdo);
-        $jcRepo = new JobCodeRepository($pdo);
-        $deptRepo = new DepartmentRepository($pdo);
+        $pjRepo     = new PersonJobCodeRepository($pdo);
+        $jcRepo     = new JobCodeRepository($pdo);
+        $deptRepo   = new DepartmentRepository($pdo);
 
         $person = $personRepo->findByBadge($badge);
         if (!$person) {
@@ -299,8 +310,10 @@ class HrController extends BaseController
             exit;
         }
 
-        // If no new department selected, keep the person's current one
-        $departmentId = $rawDeptId > 0 ? $rawDeptId : ($person['department_id'] ? (int)$person['department_id'] : null);
+        // Save first checked department; if none checked, keep the person's current one
+        $departmentId = !empty($rawDeptIds)
+            ? $rawDeptIds[0]
+            : ($person['department_id'] ? (int)$person['department_id'] : null);
 
         if (!empty($errors)) {
             \App\Http\Flash::set('error', 'Please fix the errors below.');
@@ -310,14 +323,15 @@ class HrController extends BaseController
             $curDesc = $this->buildJobCodeDescriptions($jobCodes, $currentIds);
 
             return $this->render('hr/transfer', [
-                'person' => $person,
-                'curDesc' => $curDesc,
-                'jobCodes' => $jobCodes,
-                'departments' => $deptRepo->listActive(),
-                'old' => $old,
-                'errors' => $errors,
-                'badge' => (string)$person['badge_number'],
-                'proxCard' => $old['prox_card_number'],
+                'person'         => $person,
+                'curDesc'        => $curDesc,
+                'jobCodes'       => $jobCodes,
+                'jobCodesByDept' => $jcRepo->getAllGroupedByDepartment(),
+                'departments'    => $deptRepo->listActive(),
+                'old'            => $old,    // contains department_ids[]
+                'errors'         => $errors,
+                'badge'          => (string)$person['badge_number'],
+                'proxCard'       => $old['prox_card_number'],
             ], 422);
         }
 

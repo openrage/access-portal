@@ -56,6 +56,7 @@ class BaseController
     {
         $u = Session::user();
         if (!$u) {
+            \App\Http\Flash::set('info', 'Please log in to continue.');
             header("Location: /login");
             exit;
         }
@@ -64,9 +65,9 @@ class BaseController
 
     protected function requireHrOrAdmin(): array
     {
-        $u = Session::user();
+        $u     = $this->requireLogin();
         $roles = $u["roles"] ?? [];
-        if (!$u || !is_array($roles) || (!in_array("hr", $roles, true) && !in_array("admin", $roles, true))) {
+        if (!in_array("hr", $roles, true) && !in_array("admin", $roles, true)) {
             $this->accessDenied();
         }
         return $u;
@@ -78,7 +79,7 @@ class BaseController
 
     protected function requireHr(): array
     {
-        $u = Session::user();
+        $u = $this->requireLogin();
         if (!Session::hasRole("hr")) {
             $this->accessDenied();
         }
@@ -87,7 +88,7 @@ class BaseController
 
     protected function requireAdmin(): array
     {
-        $u = Session::user();
+        $u = $this->requireLogin();
         if (!Session::hasRole("admin")) {
             $this->accessDenied();
         }

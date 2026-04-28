@@ -51,7 +51,14 @@
         $flash = \App\Http\Flash::get();
         if ($flash):
         ?>
-            <div class="flash flash-<?= $flash['type'] === 'success' ? 'success' : 'error' ?>">
+            <?php
+                $flashClass = match($flash['type']) {
+                    'success' => 'flash-success',
+                    'info'    => 'flash-info',
+                    default   => 'flash-error',
+                };
+            ?>
+            <div class="flash <?= $flashClass ?>">
                 <?= htmlspecialchars($flash['message']) ?>
             </div>
         <?php endif; ?>
