@@ -51,6 +51,41 @@ $statusMap = [
     <?php endforeach; ?>
 </div>
 
+<!-- ── Period Quick-Picks ──────────────────────────────────── -->
+<?php
+$activePeriod = $_GET['period'] ?? '';
+$periodLinks = [
+    'last30' => ['Last 30d',  date('Y-m-d', strtotime('-30 days')),  date('Y-m-d')],
+    'last90' => ['Last 90d',  date('Y-m-d', strtotime('-90 days')),  date('Y-m-d')],
+    'ytd'    => ['YTD',       date('Y-01-01'),                        date('Y-m-d')],
+    'last12' => ['Last 12mo', date('Y-m-d', strtotime('-12 months')), date('Y-m-d')],
+];
+$hasDateFilter = !empty($filters['date_from']) || !empty($filters['date_to']);
+?>
+<div style="display:flex;flex-wrap:wrap;gap:4px;align-items:center;margin-bottom:12px">
+    <span style="font-size:0.82rem;color:#718096;margin-right:4px">Quick range:</span>
+    <?php foreach ($periodLinks as $key => [$label, $from, $to]): ?>
+    <?php
+    $isActive = ($activePeriod === $key);
+    $qs = http_build_query(array_merge(
+        array_filter($filters, fn($k) => !in_array($k, ['date_from','date_to']), ARRAY_FILTER_USE_KEY),
+        ['period' => $key, 'date_from' => $from, 'date_to' => $to]
+    ));
+    ?>
+    <a href="/reports/employee-movement?<?= htmlspecialchars($qs) ?>"
+       style="padding:4px 12px;border-radius:6px;font-size:0.82rem;text-decoration:none;border:1px solid #ddd;
+              <?= $isActive ? 'background:#2b6cb0;color:#fff;border-color:#2b6cb0' : 'background:#fff;color:#4a5568' ?>">
+        <?= $label ?>
+    </a>
+    <?php endforeach; ?>
+    <?php if ($hasDateFilter || $activePeriod): ?>
+    <a href="/reports/employee-movement<?= !empty($filters['request_type']) ? '?request_type='.urlencode($filters['request_type']) : '' ?>"
+       style="padding:4px 10px;border-radius:6px;font-size:0.78rem;text-decoration:none;color:#718096;border:1px solid #e2e8f0;background:#f7fafc">
+        Clear dates
+    </a>
+    <?php endif; ?>
+</div>
+
 <!-- ── Filters ─────────────────────────────────────────────── -->
 <form method="GET" action="/reports/employee-movement" style="margin-bottom:20px">
     <?php if (!empty($filters['request_type'])): ?>

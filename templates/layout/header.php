@@ -35,6 +35,7 @@
                     <button class="btn btn-nav" type="button">Reports &#9662;</button>
                     <div class="dropdown-menu">
                         <a href="/reports">All Reports</a>
+                        <a href="/reports/executive" style="font-weight:600">&#9733; Executive Summary</a>
                         <div class="dropdown-divider"></div>
                         <a href="/reports/hr-activity">HR Activity</a>
                         <a href="/reports/employee-movement">Employee Movement</a>

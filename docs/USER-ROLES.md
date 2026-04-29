@@ -1,6 +1,6 @@
 # KCC Access Portal — User Roles & Permissions
 
-**Version:** 1.0  
+**Version:** 1.1  
 **Last Updated:** April 2026
 
 ---
@@ -51,6 +51,7 @@ Full access to all portal functionality.
 
 ### Reports
 - Access all reports and export all data
+- **Executive Summary Dashboard** (`/reports/executive`)
 - Compliance Dashboard
 - Ghost Access Report
 - Reconciliation Report
@@ -77,9 +78,16 @@ Focused on day-to-day HR workflow operations.
 - View request history and details
 
 ### Reports
-- Compliance Dashboard (`/reports/compliance`) — read-only
+All HR reports and compliance dashboards are available to the `hr` role:
+- **Executive Summary Dashboard** (`/reports/executive`)
 - HR Activity Report (`/reports/hr-activity`)
-- Audit Log — view only
+- Employee Movement Report (`/reports/employee-movement`)
+- Turnover Report (`/reports/turnover`)
+- Service Anniversaries (`/reports/anniversaries`)
+- HR Compliance Report (`/reports/hr-compliance`)
+- Ghost Compliance Dashboard (`/reports/compliance`)
+- Audit Trail Report (`/reports/audit-trail`)
+- Audit Log — view only (`/hr/audit-log`)
 
 ### Not Available to HR
 - Admin configuration pages
@@ -96,6 +104,7 @@ Focused on day-to-day HR workflow operations.
 Read-only access to reporting and dashboards. No ability to submit or modify data.
 
 ### Reports Available
+- **Executive Summary Dashboard** (`/reports/executive`)
 - Turnover Report (`/reports/turnover`)
 - Anniversaries Report (`/reports/anniversaries`)
 - HR Activity Report (`/reports/hr-activity`)

@@ -1,6 +1,6 @@
 # KCC Access Portal — Pilot Guide
 
-**Version:** 2.0  
+**Version:** 2.1  
 **Last Updated:** April 2026  
 **Owner:** Bryan Kichler  
 **Pilot Duration:** 4–6 weeks
@@ -45,7 +45,8 @@ It is **not** an HRIS. It works alongside your existing HR system by:
 - Connector imports and Reconciliation
 - Compliance Dashboard and 72-hour SLA tracking
 - Compliance Alerting (Ghost Access, Overdue Terminations, Recon Drift)
-- Reporting Suite (HR Activity, Turnover, Ghost Access, Audit Trail, etc.)
+- Reporting Suite (Executive Summary, HR Activity, Turnover, Ghost Access, Audit Trail, etc.) with Chart.js visual summaries
+- Scheduled report exports via `bin/export-reports.php` (cron-ready)
 - Full audit logging of all actions
 
 **Out of Scope During Pilot**
@@ -188,7 +189,9 @@ Admins see unread alert counts in the nav badge and dashboard. Each alert can be
 - [ ] Run reconciliation and review new findings
 - [ ] Check alerts at `/admin/alerts` — acknowledge reviewed items
 - [ ] Review Compliance Dashboard at `/reports/compliance`
+- [ ] Review Executive Summary at `/reports/executive` — share with management
 - [ ] Export HR Compliance report and share with management
+- [ ] Confirm `bin/export-reports.php` cron is running and files are landing in `storage/reports/`
 
 ---
 

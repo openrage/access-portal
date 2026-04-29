@@ -1,6 +1,6 @@
 # KCC Access Portal — IT Quick Start Guide
 
-**Version:** 2.0  
+**Version:** 2.1  
 **Last Updated:** April 2026  
 **Role:** IT Staff / Portal Admin
 
@@ -187,6 +187,9 @@ Configure nightly cron jobs so reconciliation data stays fresh and alerts fire a
 
 # Run alert detection nightly at 3:00 AM (after connectors and reconciliation finish)
 0 3 * * * www-data php /var/www/access-portal/bin/run-alerts.php
+
+# Export key reports to storage/reports/{date}/ daily at 6:00 AM
+0 6 * * * www-data php /var/www/access-portal/bin/export-reports.php >> /var/log/kcc-report-export.log 2>&1
 ```
 
 The `run-alerts.php` script respects the dedup window configured in `config/alerts.php` — it will not generate a duplicate alert of the same type if an unacknowledged one already exists within that window. To override the dedup window and force all enabled rules to fire (useful for testing or after a bulk acknowledgement), pass the `--force` flag:
@@ -239,6 +242,52 @@ All reconciliation actions are audit-logged with the user and timestamp.
 ### Compliance Dashboard
 
 `/reports/compliance` — ghost access with risk scoring (Critical / High / Medium / Low based on days since termination) and termination compliance metrics. Export to CSV for audit evidence.
+
+---
+
+## Advanced Reporting
+
+### Executive Summary Dashboard
+
+`/reports/executive` — one-page overview for management. Shows:
+- KPI cards: headcount, turnover rate, ghost account count, out-of-compliance count, pending requests, termination compliance rate
+- Chart.js bar charts: turnover trend and HR activity trend (last 12 months)
+- Workforce, HR compliance, and access control summary panels
+- Reconciliation snapshot by source system
+- Quick links to all full reports
+
+Use this as the starting point for weekly management reviews. No filters — it always reflects the current state.
+
+### Scheduled Report Exports
+
+`bin/export-reports.php` generates key CSVs and writes them to `storage/reports/{YYYY-MM-DD}/`. Designed for unattended cron execution.
+
+```bash
+# Full export (all report sets)
+php /var/www/access-portal/bin/export-reports.php
+
+# Single report set only
+php /var/www/access-portal/bin/export-reports.php --report=turnover
+php /var/www/access-portal/bin/export-reports.php --report=compliance
+php /var/www/access-portal/bin/export-reports.php --report=ghosts
+php /var/www/access-portal/bin/export-reports.php --report=audit
+```
+
+Reports generated per run:
+
+| `--report` value | Files produced |
+|-----------------|---------------|
+| `turnover` | `turnover-details-{date}.csv`, `turnover-by-dept-{date}.csv` |
+| `compliance` | `out-of-compliance-{date}.csv`, `no-job-codes-{date}.csv`, `pending-requests-{date}.csv` |
+| `ghosts` | `ghost-access-{date}.csv`, `ghost-compliance-{date}.csv` |
+| `audit` | `audit-trail-30d-{date}.csv` (last 30 days) |
+| `all` | All of the above |
+
+Files include the same UTF-8 BOM + metadata header as browser-triggered CSV exports.
+
+### Chart.js Visual Reports
+
+The Turnover and HR Activity reports now include interactive bar charts (loaded from CDN — no local assets required). Charts render alongside the existing data tables and require no additional configuration.
 
 ---
 

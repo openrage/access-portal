@@ -181,6 +181,7 @@ $router->get("/hr/audit-log/export", [HrController::class, 'exportAuditLog']);
 // Reporting Routes
 // ========================
 $router->get("/reports",                          [ReportingController::class, 'index']);
+$router->get("/reports/executive",                [ReportingController::class, 'executiveSummary']);
 $router->get("/reports/turnover",                 [ReportingController::class, 'turnoverReport']);
 $router->get("/reports/turnover/export",          [ReportingController::class, 'turnoverExport']);
 $router->get("/reports/anniversaries",            [ReportingController::class, 'anniversariesReport']);

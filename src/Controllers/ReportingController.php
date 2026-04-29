@@ -64,11 +64,13 @@ class ReportingController extends BaseController
 
         $summary    = $repo->getTurnoverSummary($dateFrom, $dateTo);
         $byDept     = $repo->getTurnoverByDepartment($dateFrom, $dateTo);
+        $byMonth    = $repo->getTurnoverByMonth($dateFrom, $dateTo);
         $details    = $repo->getTurnoverDetails($dateFrom, $dateTo, $requestType);
 
         return $this->render('reporting/turnover', [
             'summary'     => $summary,
             'byDept'      => $byDept,
+            'byMonth'     => $byMonth,
             'details'     => $details,
             'dateFrom'    => $dateFrom,
             'dateTo'      => $dateTo,
@@ -913,6 +915,53 @@ class ReportingController extends BaseController
             'Ghost Access Compliance Dashboard',
             $params, $headers, $rows
         );
+    }
+
+    // =========================================================
+    // Executive Summary Dashboard
+    // =========================================================
+
+    public function executiveSummary(): Response
+    {
+        $this->requireHrOrAdmin();
+        $pdo       = $this->getPdo();
+        $repo      = new ReportingRepository($pdo);
+        $reconRepo = new ReconciliationResultRepository($pdo);
+
+        $dateFrom = date('Y-m-d', strtotime('-12 months'));
+        $dateTo   = date('Y-m-d');
+
+        $activeHeadcount    = $repo->getActiveHeadcount();
+        $turnoverSummary    = $repo->getTurnoverSummary($dateFrom, $dateTo);
+        $turnoverByMonth    = $repo->getTurnoverByMonth($dateFrom, $dateTo);
+        $hrActivitySummary  = $repo->getHrActivitySummary($dateFrom, $dateTo);
+        $hrActivityByMonth  = $repo->getHrActivityByMonth($dateFrom, $dateTo);
+        $complianceSummary  = $repo->getHrComplianceSummary();
+        $ghostSummary       = $repo->getGhostSummaryBySource();
+        $ghostMetrics       = $repo->getGhostComplianceSummary();
+        $termMetrics        = $repo->getTerminationComplianceMetrics(90);
+        $upcomingAnn        = $repo->getUpcomingAnniversaryCounts();
+        $movSummary         = $repo->getMovementSummary(90);
+        $reconSummary       = $reconRepo->getSourceSystemSummary();
+        $totalGhosts        = array_sum(array_column($ghostSummary, 'ghost_count'));
+
+        return $this->render('reporting/executive-summary', [
+            'activeHeadcount'    => $activeHeadcount,
+            'turnoverSummary'    => $turnoverSummary,
+            'turnoverByMonth'    => $turnoverByMonth,
+            'hrActivitySummary'  => $hrActivitySummary,
+            'hrActivityByMonth'  => $hrActivityByMonth,
+            'complianceSummary'  => $complianceSummary,
+            'ghostSummary'       => $ghostSummary,
+            'ghostMetrics'       => $ghostMetrics,
+            'termMetrics'        => $termMetrics,
+            'upcomingAnn'        => $upcomingAnn,
+            'movSummary'         => $movSummary,
+            'reconSummary'       => $reconSummary,
+            'totalGhosts'        => $totalGhosts,
+            'dateFrom'           => $dateFrom,
+            'dateTo'             => $dateTo,
+        ]);
     }
 
     // =========================================================

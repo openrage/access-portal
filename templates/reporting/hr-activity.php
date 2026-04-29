@@ -107,7 +107,46 @@ $avgLead   = $summary['avg_lead_days'] !== null ? (int)$summary['avg_lead_days']
     <?php endif; ?>
 </div>
 
-<!-- ── Two-column: Monthly Trend + Pending ────────────────── -->
+<!-- ── Monthly Trend Chart ─────────────────────────────────── -->
+<?php if (!empty($byMonth)): ?>
+<div style="background:#fff;border:1px solid #e2e8f0;border-radius:10px;padding:20px;margin-bottom:24px">
+    <h3 style="font-size:0.95rem;margin:0 0 16px;color:#2d3748">Monthly Activity</h3>
+    <div style="position:relative;height:200px">
+        <canvas id="hrActivityChart"></canvas>
+    </div>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<script>
+(function() {
+    var labels = <?= json_encode(array_column($byMonth, 'month_label')) ?>;
+    var hires  = <?= json_encode(array_map(fn($r) => (int)$r['new_hires'] + (int)$r['rehires'], $byMonth)) ?>;
+    var terms  = <?= json_encode(array_map(fn($r) => (int)$r['terminations'], $byMonth)) ?>;
+    var xfers  = <?= json_encode(array_map(fn($r) => (int)$r['transfers'], $byMonth)) ?>;
+    new Chart(document.getElementById('hrActivityChart'), {
+        type: 'bar',
+        data: {
+            labels: labels,
+            datasets: [
+                { label: 'Hires', data: hires, backgroundColor: '#68d391', borderColor: '#38a169', borderWidth: 1 },
+                { label: 'Terminations', data: terms, backgroundColor: '#fc8181', borderColor: '#e53e3e', borderWidth: 1 },
+                { label: 'Transfers', data: xfers, backgroundColor: '#90cdf4', borderColor: '#3182ce', borderWidth: 1 }
+            ]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: { legend: { position: 'top' } },
+            scales: {
+                x: { grid: { display: false } },
+                y: { beginAtZero: true, ticks: { precision: 0 } }
+            }
+        }
+    });
+})();
+</script>
+<?php endif; ?>
+
+<!-- ── Two-column: Monthly Breakdown Table + Pending ──────── -->
 <div style="display:grid;grid-template-columns:1fr 1fr;gap:24px;margin-bottom:28px">
 
     <!-- Monthly Breakdown -->

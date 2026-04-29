@@ -272,6 +272,26 @@ final class ReportingRepository
         return $this->pdo->query($sql)->fetchAll(PDO::FETCH_ASSOC);
     }
 
+    public function getTurnoverByMonth(string $dateFrom, string $dateTo): array
+    {
+        $stmt = $this->pdo->prepare("
+            SELECT
+                TO_CHAR(DATE_TRUNC('month', start_or_effective_date), 'YYYY-MM')  AS month,
+                TO_CHAR(DATE_TRUNC('month', start_or_effective_date), 'Mon YYYY') AS month_label,
+                COUNT(*) FILTER (WHERE request_type = 'new_hire')      AS new_hires,
+                COUNT(*) FILTER (WHERE request_type = 'rehire')        AS rehires,
+                COUNT(*) FILTER (WHERE request_type = 'termination')   AS terminations
+            FROM hr_requests
+            WHERE start_or_effective_date BETWEEN :date_from AND :date_to
+              AND start_or_effective_date IS NOT NULL
+              AND request_type IN ('new_hire', 'rehire', 'termination')
+            GROUP BY DATE_TRUNC('month', start_or_effective_date)
+            ORDER BY DATE_TRUNC('month', start_or_effective_date)
+        ");
+        $stmt->execute([':date_from' => $dateFrom, ':date_to' => $dateTo]);
+        return $stmt->fetchAll(PDO::FETCH_ASSOC);
+    }
+
     // =========================================================
     // Audit Trail Report
     // =========================================================

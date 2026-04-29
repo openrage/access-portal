@@ -1,6 +1,6 @@
 # KCC Access Portal — HR Quick Start Guide
 
-**Version:** 2.0  
+**Version:** 2.1  
 **Last Updated:** April 2026  
 **Role:** HR Staff
 
@@ -168,15 +168,18 @@ Click any request to open its **detail view**, which shows:
 
 | Report | What It Shows | Path |
 |--------|--------------|------|
-| HR Activity | Counts, trends, and details of all HR requests | `/reports/hr-activity` |
-| Employee Movement | Filterable list of all hires, transfers, terminations | `/reports/employee-movement` |
-| Turnover | Hires vs. terminations by period and department | `/reports/turnover` |
+| **Executive Summary** | One-page KPI dashboard with charts — headcount, turnover, compliance, ghost accounts | `/reports/executive` |
+| HR Activity | Counts, monthly trend chart, and details of all HR requests | `/reports/hr-activity` |
+| Employee Movement | Filterable list of all hires, transfers, terminations; date quick-picks (30d / 90d / YTD) | `/reports/employee-movement` |
+| Turnover | Hires vs. terminations by period and department with monthly bar chart | `/reports/turnover` |
 | Service Anniversaries | Upcoming and milestone anniversaries | `/reports/anniversaries` |
 | HR Compliance | SLA status, missing data, out-of-compliance requests | `/reports/hr-compliance` |
 | Audit Trail | Complete log of every action in the portal | `/reports/audit-trail` |
 | Ghost Compliance Dashboard | Terminated employees still with active access | `/reports/compliance` |
 
 All reports have an **Export CSV** button. Exports include a metadata header (report name, filters applied, generated date, exported by).
+
+**Start with the Executive Summary** (`/reports/executive` or Reports → Executive Summary in the top nav) for a quick read on the current state of the workforce and compliance before drilling into individual reports.
 
 ### HR Compliance Report — Tabs Explained
 
@@ -200,6 +203,7 @@ Key exports:
 - **HR Compliance report** — per-tab exports for each compliance category
 - **Audit Trail** — complete, filterable record of all portal actions
 - **Turnover report** — by period and by department
+- **Scheduled exports** — IT can configure `bin/export-reports.php` to run nightly and deposit CSVs in `storage/reports/` automatically (see IT Quick Start)
 
 ---
 
