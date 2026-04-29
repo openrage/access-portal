@@ -98,6 +98,10 @@ All reports are filterable and CSV-exportable with metadata headers.
 
 ```
 public/             Web root — only index.php is exposed
+core/               Module Engine (protected — do not edit from modules)
+  Module.php        Abstract base class all module bootstraps extend
+  ModuleEngine.php  Discovers, validates, and boots modules; applies routes
+  ModuleRegistry.php Holds routes, menu items, widgets, report types — read-only after boot
 src/
   Controllers/      HrController, AdminController, AlertController, …
   Services/         AlertService, ReconciliationService, AuditSummary
@@ -107,15 +111,24 @@ src/
   Security/         Session (CSRF, roles, login)
   Views/            Template renderer
   Database/         Connection singleton
+modules/            99% of new functionality lives here — never touch core/ or src/
+  {kebab-key}/      One directory per module; name must match module.json `key`
+    module.json     Manifest (key, name, type, version, bootstrap, requires_role, enabled)
+    *Module.php     Bootstrap — extends App\Core\Module; init() installs schema, register() wires contributions
+    *Controller.php Route handlers — extends BaseController; routes must be under /m/{key}/
+    *Repository.php DB access — module-owned tables only; may read core tables freely
+    install.sql     Idempotent schema; run automatically by init()
+    templates/      index.php, new.php, detail.php, history.php
+  leave-management/ Reference implementation (LOA governance, IT actions, audit logging)
 templates/
   admin/            Admin UI templates (alerts, reconciliation, matrix, …)
   hr/               HR workflow templates
   reporting/        Report templates
   people/           People directory and edit
   layout/           Shared header/footer
-config/             Runtime config (database, email, compliance, alerts, ad, session)
-migrations/         Numbered SQL migrations (001–032)
-docs/               Pilot guide, quickstart guides, architecture, governance
+config/             Runtime config (database, email, compliance, alerts, ad, session, debug)
+migrations/         Numbered SQL migrations (core schema only — module schema lives in modules/{key}/install.sql)
+docs/               Pilot guide, quickstart guides, architecture, governance, troubleshooting
 bin/                CLI scripts (migrate.php, reconcile.php)
 ```
 
@@ -172,3 +185,9 @@ This system is the **source of truth for access rights and entitlements**. The H
 |-------|-----|---------|
 | App alive | `/health` | `200 OK` |
 | Database connected | `/dbcheck` | `200 DB OK: <timestamp>` |
+
+---
+
+## Troubleshooting
+
+See [docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md) for CLI log commands, how to enable debug logging, a log prefix dictionary, and diagnostics for common issues (email, reconciliation, connectors, LOA, alerts).
