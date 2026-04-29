@@ -340,19 +340,19 @@ class BaseController
             $fromName = $emailConfig['from_name'];
             $cc = $emailConfig['cc_email'] ?? null;
 
-            if (function_exists('mail')) {
+            if (class_exists('PHPMailer\PHPMailer\PHPMailer')) {
                 try {
-                    $this->sendViaNativeMail($subject, $body, $to, $from, $cc, $emailConfig['message_id_domain'] ?? 'localhost');
+                    $this->sendViaPhpMailer($subject, $body, $to, $from, $fromName, $cc, $emailConfig);
                 } catch (\Throwable $e) {
-                    error_log('=== EMAIL ERROR: native mail() failed, falling back to PHPMailer: ' . $e->getMessage());
-                    if (class_exists('PHPMailer\PHPMailer\PHPMailer')) {
-                        $this->sendViaPhpMailer($subject, $body, $to, $from, $fromName, $cc, $emailConfig);
+                    error_log('=== EMAIL ERROR: PHPMailer failed, falling back to native mail(): ' . $e->getMessage());
+                    if (function_exists('mail')) {
+                        $this->sendViaNativeMail($subject, $body, $to, $from, $cc, $emailConfig['message_id_domain'] ?? 'localhost');
                     } else {
                         throw $e;
                     }
                 }
-            } elseif (class_exists('PHPMailer\PHPMailer\PHPMailer')) {
-                $this->sendViaPhpMailer($subject, $body, $to, $from, $fromName, $cc, $emailConfig);
+            } elseif (function_exists('mail')) {
+                $this->sendViaNativeMail($subject, $body, $to, $from, $cc, $emailConfig['message_id_domain'] ?? 'localhost');
             } else {
                 throw new \RuntimeException('No email transport available');
             }
@@ -444,6 +444,11 @@ class BaseController
         } elseif ($action === 'termination') {
             $body .= $eol . "Access Removed:" . $eol;
             $body .= $this->formatJobCodeSystems($jcRepo, $data['job_codes'] ?? [], $eol);
+        } elseif ($action === 'never_started') {
+            if (!empty($data['job_codes'])) {
+                $body .= $eol . "Access to Revoke:" . $eol;
+                $body .= $this->formatJobCodeSystems($jcRepo, $data['job_codes'], $eol);
+            }
         }
 
         if (!empty($data['notes'])) {
