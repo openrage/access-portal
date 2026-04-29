@@ -145,6 +145,217 @@ final class LeaveEventRepository
         $stmt->execute($params);
     }
 
+    // =========================================================
+    // IT action checklist
+    // =========================================================
+
+    /**
+     * Returns per-system progress for the given LOA event and phase.
+     * Systems are resolved from the stored affected_systems JSON array.
+     *
+     * $onlySystems — when non-empty, only systems whose name appears in this
+     *                list (case-insensitive) are included. Pass [] to include
+     *                every system from the employee's Access Matrix.
+     *
+     * Result is sorted: incomplete first.
+     */
+    public function getSystemProgress(int $loaId, string $phase, array $onlySystems = []): array
+    {
+        $event = $this->findById($loaId);
+        if (!$event) {
+            return [];
+        }
+
+        $systemNames = json_decode($event['affected_systems'] ?? '[]', true) ?: [];
+        if (empty($systemNames)) {
+            return [];
+        }
+
+        // Apply configured system filter (case-insensitive)
+        if (!empty($onlySystems)) {
+            $lower       = array_map('strtolower', $onlySystems);
+            $systemNames = array_values(array_filter(
+                $systemNames,
+                fn($n) => in_array(strtolower($n), $lower, true)
+            ));
+            if (empty($systemNames)) {
+                return [];
+            }
+        }
+
+        // Resolve names → system rows
+        $ph   = implode(',', array_map(fn($i) => ":n{$i}", array_keys($systemNames)));
+        $stmt = $this->pdo->prepare(
+            "SELECT system_id, system_name FROM systems WHERE system_name IN ({$ph}) AND active = TRUE ORDER BY system_name"
+        );
+        $params = [];
+        foreach (array_values($systemNames) as $i => $name) {
+            $params[":n{$i}"] = $name;
+        }
+        $stmt->execute($params);
+        $systems = $stmt->fetchAll(PDO::FETCH_ASSOC);
+
+        if (empty($systems)) {
+            return [];
+        }
+
+        // Fetch latest action per system for this phase in one query
+        $sysIds = array_column($systems, 'system_id');
+        $ph2    = implode(',', array_map(fn($i) => ":s{$i}", array_keys($sysIds)));
+        $stmt2  = $this->pdo->prepare("
+            SELECT DISTINCT ON (system_id)
+                system_id, action, actor, notes, performed_at
+            FROM loa_system_actions
+            WHERE loa_id = :loa_id AND phase = :phase AND system_id IN ({$ph2})
+            ORDER BY system_id, performed_at DESC
+        ");
+        $p2 = [':loa_id' => $loaId, ':phase' => $phase];
+        foreach (array_values($sysIds) as $i => $sid) {
+            $p2[":s{$i}"] = $sid;
+        }
+        $stmt2->execute($p2);
+        $actionsRaw = $stmt2->fetchAll(PDO::FETCH_ASSOC);
+
+        $actions = [];
+        foreach ($actionsRaw as $a) {
+            $actions[(int)$a['system_id']] = $a;
+        }
+
+        $progress = [];
+        foreach ($systems as $sys) {
+            $sid    = (int)$sys['system_id'];
+            $latest = $actions[$sid] ?? null;
+            $progress[] = [
+                'system_id'     => $sid,
+                'system_name'   => $sys['system_name'],
+                'logged_action' => $latest['action']      ?? null,
+                'logged_actor'  => $latest['actor']       ?? null,
+                'logged_at'     => $latest['performed_at'] ?? null,
+                'logged_notes'  => $latest['notes']       ?? null,
+                'is_complete'   => $latest !== null,
+            ];
+        }
+
+        usort($progress, fn($a, $b) => (int)$a['is_complete'] - (int)$b['is_complete']);
+
+        return $progress;
+    }
+
+    /**
+     * Counts events that still require IT action for the given phase,
+     * without needing to load row IDs first.  Used by the dashboard widget.
+     *
+     * suspend phase: on_leave events where access_action != 'none'
+     * restore phase: returned  events where access_action  = 'suspend'
+     */
+    public function countPendingItActions(string $phase, array $onlySystems = []): int
+    {
+        $statusClause = $phase === 'suspend'
+            ? "e.status = 'on_leave' AND e.access_action != 'none'"
+            : "e.status = 'returned' AND e.access_action = 'suspend'";
+
+        $sysFilter = '';
+        $params    = [':phase' => $phase];
+        if (!empty($onlySystems)) {
+            $sysPh     = implode(',', array_map(fn($i) => ":sys{$i}", array_keys($onlySystems)));
+            $sysFilter = "AND LOWER(s.system_name) IN ({$sysPh})";
+            foreach (array_values($onlySystems) as $i => $name) {
+                $params[":sys{$i}"] = strtolower($name);
+            }
+        }
+
+        $stmt = $this->pdo->prepare("
+            SELECT COUNT(DISTINCT e.id)
+            FROM loa_events e
+            WHERE {$statusClause}
+              AND e.affected_systems != '[]'
+              AND EXISTS (
+                  SELECT 1
+                  FROM json_array_elements_text(e.affected_systems::json) AS sys_name
+                  JOIN systems s ON LOWER(s.system_name) = LOWER(sys_name) AND s.active = TRUE
+                  LEFT JOIN loa_system_actions sa
+                      ON sa.loa_id = e.id AND sa.system_id = s.system_id AND sa.phase = :phase
+                  WHERE sa.id IS NULL
+                    {$sysFilter}
+              )
+        ");
+        $stmt->execute($params);
+        return (int) $stmt->fetchColumn();
+    }
+
+    /**
+     * Given a list of loa_ids, returns the subset that have at least one
+     * system still unactioned for the given phase.
+     *
+     * $onlySystems — when non-empty, only those system names count as
+     * requiring action (same filter as the detail checklist).
+     */
+    public function getIdsWithPendingActions(array $loaIds, string $phase, array $onlySystems = []): array
+    {
+        if (empty($loaIds)) {
+            return [];
+        }
+
+        $idPh   = implode(',', array_map(fn($i) => ":lid{$i}", array_keys($loaIds)));
+        $params = [':phase' => $phase];
+        foreach (array_values($loaIds) as $i => $id) {
+            $params[":lid{$i}"] = $id;
+        }
+
+        $sysFilter = '';
+        if (!empty($onlySystems)) {
+            $sysPh     = implode(',', array_map(fn($i) => ":sys{$i}", array_keys($onlySystems)));
+            $sysFilter = "AND LOWER(s.system_name) IN ({$sysPh})";
+            foreach (array_values($onlySystems) as $i => $name) {
+                $params[":sys{$i}"] = strtolower($name);
+            }
+        }
+
+        $stmt = $this->pdo->prepare("
+            SELECT DISTINCT e.id
+            FROM loa_events e
+            WHERE e.id IN ({$idPh})
+              AND e.affected_systems != '[]'
+              AND EXISTS (
+                  SELECT 1
+                  FROM json_array_elements_text(e.affected_systems::json) AS sys_name
+                  JOIN systems s ON LOWER(s.system_name) = LOWER(sys_name) AND s.active = TRUE
+                  LEFT JOIN loa_system_actions sa
+                      ON sa.loa_id = e.id AND sa.system_id = s.system_id AND sa.phase = :phase
+                  WHERE sa.id IS NULL
+                    {$sysFilter}
+              )
+        ");
+        $stmt->execute($params);
+        return array_map('intval', $stmt->fetchAll(PDO::FETCH_COLUMN));
+    }
+
+    public function logSystemAction(
+        int    $loaId,
+        int    $systemId,
+        string $systemName,
+        string $phase,
+        string $action,
+        string $actor,
+        string $notes
+    ): void {
+        $stmt = $this->pdo->prepare("
+            INSERT INTO loa_system_actions
+                (loa_id, system_id, system_name, phase, action, actor, notes)
+            VALUES
+                (:loa_id, :system_id, :system_name, :phase, :action, :actor, :notes)
+        ");
+        $stmt->execute([
+            ':loa_id'      => $loaId,
+            ':system_id'   => $systemId,
+            ':system_name' => $systemName,
+            ':phase'       => $phase,
+            ':action'      => $action,
+            ':actor'       => $actor,
+            ':notes'       => $notes,
+        ]);
+    }
+
     public function findPersonByBadge(string $badge): ?array
     {
         $stmt = $this->pdo->prepare(

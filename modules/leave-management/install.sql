@@ -29,3 +29,18 @@ CREATE INDEX IF NOT EXISTS loa_events_start_idx  ON loa_events(leave_start DESC)
 ALTER TABLE loa_events ADD COLUMN IF NOT EXISTS started_by  VARCHAR(100);
 ALTER TABLE loa_events ADD COLUMN IF NOT EXISTS started_at  TIMESTAMPTZ;
 ALTER TABLE loa_events ADD COLUMN IF NOT EXISTS returned_by VARCHAR(100);
+
+-- Per-system IT action log (suspend / restore checklist)
+CREATE TABLE IF NOT EXISTS loa_system_actions (
+    id           SERIAL       PRIMARY KEY,
+    loa_id       INT          NOT NULL,
+    system_id    INT          NOT NULL,
+    system_name  VARCHAR(200) NOT NULL DEFAULT '',
+    phase        VARCHAR(20)  NOT NULL,
+    action       VARCHAR(50)  NOT NULL,
+    actor        VARCHAR(100) NOT NULL,
+    notes        TEXT         NOT NULL DEFAULT '',
+    performed_at TIMESTAMPTZ  NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS loa_system_actions_loa_idx ON loa_system_actions(loa_id);

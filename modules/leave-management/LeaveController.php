@@ -47,6 +47,21 @@ final class LeaveController extends BaseController
             }
         }
 
+        $loaConfig   = require __DIR__ . '/config.php';
+        $onlySystems = $loaConfig['it_checklist_systems'] ?? [];
+
+        $suspendIds = array_column(array_filter($rows,
+            fn($r) => $r['status'] === 'on_leave' && $r['access_action'] !== 'none'), 'id');
+
+        $pendingIds = array_flip(
+            $suspendIds ? $repo->getIdsWithPendingActions($suspendIds, 'suspend', $onlySystems) : []
+        );
+
+        foreach ($rows as &$r) {
+            $r['it_action_pending'] = isset($pendingIds[(int)$r['id']]);
+        }
+        unset($r);
+
         return $this->renderModule('index', compact('rows', 'counts'));
     }
 
@@ -162,8 +177,9 @@ final class LeaveController extends BaseController
     public function detail(): Response
     {
         $this->requireHrOrAdmin();
-        $id  = (int) ($_GET['id'] ?? 0);
-        $row = $this->repo()->findById($id);
+        $id   = (int) ($_GET['id'] ?? 0);
+        $repo = $this->repo();
+        $row  = $repo->findById($id);
 
         if (!$row) {
             Flash::set('error', 'LOA event not found.');
@@ -172,7 +188,21 @@ final class LeaveController extends BaseController
         }
 
         $systems = json_decode($row['affected_systems'] ?? '[]', true) ?: [];
-        return $this->renderModule('detail', compact('row', 'systems'));
+
+        $itPhase = match($row['status']) {
+            'on_leave' => 'suspend',
+            'returned' => $row['access_action'] === 'suspend' ? 'restore' : null,
+            default    => null,
+        };
+
+        $loaConfig      = require __DIR__ . '/config.php';
+        $onlySystems    = $loaConfig['it_checklist_systems'] ?? [];
+
+        $systemProgress = ($itPhase !== null && !empty($systems) && $row['access_action'] !== 'none')
+            ? $repo->getSystemProgress((int)$row['id'], $itPhase, $onlySystems)
+            : [];
+
+        return $this->renderModule('detail', compact('row', 'systems', 'systemProgress', 'itPhase'));
     }
 
     // =========================================================
@@ -286,6 +316,137 @@ final class LeaveController extends BaseController
     }
 
     // =========================================================
+    // IT system action logging
+    // =========================================================
+
+    public function logSystemAction(): Response
+    {
+        $this->requireHrOrAdmin();
+        $this->checkCsrfToken('/m/leave-management');
+
+        $id      = (int) ($_POST['loa_id']     ?? 0);
+        $sysId   = (int) ($_POST['system_id']  ?? 0);
+        $sysName = trim($_POST['system_name']   ?? '');
+        $phase   = trim($_POST['phase']         ?? '');
+        $action  = trim($_POST['action']        ?? '');
+        $notes   = trim($_POST['notes']         ?? '');
+
+        $validPhases  = ['suspend', 'restore'];
+        $validActions = ['access_suspended', 'access_restored', 'no_access_needed', 'other'];
+
+        if ($id <= 0 || $sysId <= 0
+            || !in_array($phase, $validPhases, true)
+            || !in_array($action, $validActions, true)
+        ) {
+            Flash::set('error', 'Invalid action parameters.');
+            header("Location: /m/leave-management/detail?id={$id}");
+            exit;
+        }
+
+        $repo = $this->repo();
+        $row  = $repo->findById($id);
+        if (!$row) {
+            Flash::set('error', 'LOA event not found.');
+            header('Location: /m/leave-management');
+            exit;
+        }
+
+        $user  = Session::user();
+        $actor = $user['username'] ?? 'unknown';
+
+        $repo->logSystemAction($id, $sysId, $sysName, $phase, $action, $actor, $notes);
+
+        $actionLabel = match ($action) {
+            'access_suspended'  => 'Access Suspended',
+            'access_restored'   => 'Access Restored',
+            'no_access_needed'  => 'No Access Needed',
+            default             => 'Action Logged',
+        };
+
+        $this->logAction('loa_system_action', [
+            'badge_number' => $row['badge_number'],
+            'employee'     => $row['employee_name'],
+            'loa_event_id' => $id,
+            'system_id'    => $sysId,
+            'system_name'  => $sysName,
+            'phase'        => $phase,
+            'action'       => $action,
+        ]);
+
+        Flash::set('success', "{$sysName}: {$actionLabel} logged.");
+        header("Location: /m/leave-management/detail?id={$id}");
+        exit;
+    }
+
+    public function bulkLogSystemAction(): Response
+    {
+        $this->requireHrOrAdmin();
+        $this->checkCsrfToken('/m/leave-management');
+
+        $id       = (int) ($_POST['loa_id']  ?? 0);
+        $phase    = trim($_POST['phase']      ?? '');
+        $action   = trim($_POST['action']     ?? '');
+        $notes    = trim($_POST['notes']      ?? '');
+        $sysIds   = array_map('intval', (array)($_POST['system_ids']   ?? []));
+        $sysNames = array_map('trim',   (array)($_POST['system_names'] ?? []));
+
+        $validPhases  = ['suspend', 'restore'];
+        $validActions = ['access_suspended', 'access_restored', 'no_access_needed', 'other'];
+
+        if ($id <= 0
+            || !in_array($phase, $validPhases, true)
+            || !in_array($action, $validActions, true)
+            || empty($sysIds)
+        ) {
+            Flash::set('error', 'Invalid bulk action parameters.');
+            header("Location: /m/leave-management/detail?id={$id}");
+            exit;
+        }
+
+        $repo = $this->repo();
+        $row  = $repo->findById($id);
+        if (!$row) {
+            Flash::set('error', 'LOA event not found.');
+            header('Location: /m/leave-management');
+            exit;
+        }
+
+        $user  = Session::user();
+        $actor = $user['username'] ?? 'unknown';
+
+        $logged = 0;
+        foreach ($sysIds as $i => $sysId) {
+            if ($sysId <= 0) {
+                continue;
+            }
+            $sysName = $sysNames[$i] ?? '';
+            $repo->logSystemAction($id, $sysId, $sysName, $phase, $action, $actor, $notes);
+            $logged++;
+        }
+
+        $actionLabel = match ($action) {
+            'access_suspended' => 'Access Suspended',
+            'access_restored'  => 'Access Restored',
+            'no_access_needed' => 'No Access Needed',
+            default            => 'Action Logged',
+        };
+
+        $this->logAction('loa_system_action', [
+            'badge_number' => $row['badge_number'],
+            'employee'     => $row['employee_name'],
+            'loa_event_id' => $id,
+            'phase'        => $phase,
+            'action'       => $action,
+            'bulk_count'   => $logged,
+            'summary'      => "LOA #{$id}: Bulk {$actionLabel} — {$logged} system(s) for {$row['employee_name']}",
+        ]);
+
+        Flash::set('success', "{$actionLabel} logged for {$logged} system" . ($logged !== 1 ? 's' : '') . ".");
+        header("Location: /m/leave-management/detail?id={$id}");
+        exit;
+    }
+
+    // =========================================================
     // History / reporting view
     // =========================================================
 
@@ -307,13 +468,32 @@ final class LeaveController extends BaseController
             'date_to'    => $dateTo,
         ]);
 
-        $repo   = $this->repo();
-        $total  = $repo->countHistory($filters);
-        $page   = max(1, (int) ($_GET['page'] ?? 1));
+        $repo    = $this->repo();
+        $total   = $repo->countHistory($filters);
+        $page    = max(1, (int) ($_GET['page'] ?? 1));
         $perPage = 50;
-        $offset = ($page - 1) * $perPage;
-        $rows   = $repo->listHistory($filters, $perPage, $offset);
-        $pages  = max(1, (int) ceil($total / $perPage));
+        $offset  = ($page - 1) * $perPage;
+        $rows    = $repo->listHistory($filters, $perPage, $offset);
+        $pages   = max(1, (int) ceil($total / $perPage));
+
+        // Tag rows that still require IT action
+        $loaConfig   = require __DIR__ . '/config.php';
+        $onlySystems = $loaConfig['it_checklist_systems'] ?? [];
+
+        $suspendIds = array_column(array_filter($rows,
+            fn($r) => $r['status'] === 'on_leave' && $r['access_action'] !== 'none'), 'id');
+        $restoreIds = array_column(array_filter($rows,
+            fn($r) => $r['status'] === 'returned'  && $r['access_action'] === 'suspend'), 'id');
+
+        $pendingIds = array_flip(array_merge(
+            $suspendIds ? $repo->getIdsWithPendingActions($suspendIds, 'suspend', $onlySystems) : [],
+            $restoreIds ? $repo->getIdsWithPendingActions($restoreIds, 'restore', $onlySystems) : []
+        ));
+
+        foreach ($rows as &$r) {
+            $r['it_action_pending'] = isset($pendingIds[(int)$r['id']]);
+        }
+        unset($r);
 
         return $this->renderModule('history', compact(
             'rows', 'total', 'page', 'pages', 'perPage',

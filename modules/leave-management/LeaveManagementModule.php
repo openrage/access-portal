@@ -42,7 +42,9 @@ final class LeaveManagementModule extends Module
         $registry->addRoute('GET',  '/m/leave-management/new',      [LeaveController::class, 'newForm'],    'hr');
         $registry->addRoute('POST', '/m/leave-management/new',      [LeaveController::class, 'newSubmit'],  'hr');
         $registry->addRoute('GET',  '/m/leave-management/detail',   [LeaveController::class, 'detail'],     'hr');
-        $registry->addRoute('POST', '/m/leave-management/start',    [LeaveController::class, 'startLeave'], 'hr');
+        $registry->addRoute('POST', '/m/leave-management/start',          [LeaveController::class, 'startLeave'],     'hr');
+        $registry->addRoute('POST', '/m/leave-management/log-system-action',  [LeaveController::class, 'logSystemAction'],     'hr');
+        $registry->addRoute('POST', '/m/leave-management/bulk-log-system-action', [LeaveController::class, 'bulkLogSystemAction'], 'hr');
         $registry->addRoute('POST', '/m/leave-management/return',   [LeaveController::class, 'markReturn'], 'hr');
         $registry->addRoute('POST', '/m/leave-management/cancel',   [LeaveController::class, 'cancel'],     'hr');
         $registry->addRoute('GET',  '/m/leave-management/history',  [LeaveController::class, 'history'],    'hr');
@@ -58,18 +60,30 @@ final class LeaveManagementModule extends Module
         // Dashboard widget
         $registry->addWidget('leave-loa-overview', function (): string {
             try {
-                $cfg          = require __DIR__ . '/../../config/database.php';
-                $pdo          = Connection::pdo($cfg);
-                $repo         = new LeaveEventRepository($pdo);
-                $onLeave = $repo->countByStatus(['on_leave']);
-                $pending = $repo->countByStatus(['pending']);
+                $cfg         = require __DIR__ . '/../../config/database.php';
+                $loaCfg      = require __DIR__ . '/config.php';
+                $pdo         = Connection::pdo($cfg);
+                $repo        = new LeaveEventRepository($pdo);
+                $onLeave     = $repo->countByStatus(['on_leave']);
+                $pending     = $repo->countByStatus(['pending']);
+                $onlySystems = $loaCfg['it_checklist_systems'] ?? [];
+
+                $itPending = $repo->countPendingItActions('suspend', $onlySystems)
+                           + $repo->countPendingItActions('restore', $onlySystems);
             } catch (\Throwable) {
                 $onLeave = $pending = '—';
+                $itPending = 0;
             }
 
             $activeTotal = is_int($onLeave) && is_int($pending)
                 ? $onLeave + $pending
                 : '—';
+
+            $itBadge = $itPending > 0
+                ? '<div style="margin-top:8px;padding:5px 10px;background:#fff5eb;border:1px solid #fbd38d;border-left:3px solid #dd6b20;border-radius:5px;font-size:0.79rem;font-weight:700;color:#c05621">'
+                  . '&#9201; ' . $itPending . ' event' . ($itPending !== 1 ? 's' : '') . ' with pending IT actions'
+                  . '</div>'
+                : '';
 
             return '<div style="font-size:0.86rem;font-weight:600;color:#2d3748;margin-bottom:8px">&#9201; Leave of Absence</div>'
                 . '<div style="display:flex;gap:20px;margin-bottom:10px">'
@@ -82,7 +96,8 @@ final class LeaveManagementModule extends Module
                 .   '<div style="font-size:0.75rem;color:#718096;line-height:1.2">Total Active</div>'
                 . '</div>'
                 . '</div>'
-                . '<a href="/m/leave-management" style="font-size:0.82rem;color:#3182ce;text-decoration:none">Manage Leave Events &rsaquo;</a>';
+                . $itBadge
+                . '<a href="/m/leave-management" style="font-size:0.82rem;color:#3182ce;text-decoration:none;' . ($itPending > 0 ? 'margin-top:8px;display:inline-block' : '') . '">Manage Leave Events &rsaquo;</a>';
         }, 'home', 'hr');
 
         // Report card

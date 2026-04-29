@@ -55,6 +55,19 @@ $actionLabel = [
     </div>
 </div>
 
+<?php
+$pendingItCount = count(array_filter($rows ?? [], fn($r) => $r['it_action_pending'] ?? false));
+if ($pendingItCount > 0):
+?>
+<div style="background:#fff5eb;border:1px solid #fbd38d;border-left:5px solid #dd6b20;border-radius:6px;padding:12px 16px;margin-bottom:16px;display:flex;align-items:center;gap:10px">
+    <span style="font-size:1.1rem">&#9201;</span>
+    <div>
+        <strong style="color:#c05621"><?= $pendingItCount ?> event<?= $pendingItCount !== 1 ? 's' : '' ?> with pending IT actions</strong>
+        <span style="font-size:0.86rem;color:#7b341e"> &mdash; access has not been fully suspended in all required systems.</span>
+    </div>
+</div>
+<?php endif; ?>
+
 <div class="table-wrapper">
     <table>
         <thead>
@@ -98,6 +111,13 @@ $actionLabel = [
                     <span class="badge <?= $statusBadge[$r['status']] ?? 'badge-secondary' ?>">
                         <?= htmlspecialchars($statusLabel[$r['status']] ?? $r['status']) ?>
                     </span>
+                    <?php if ($r['it_action_pending'] ?? false): ?>
+                    <div style="margin-top:3px">
+                        <span style="font-size:0.72rem;font-weight:700;color:#c05621;background:#fff5eb;border:1px solid #fbd38d;border-radius:10px;padding:1px 7px;white-space:nowrap">
+                            &#9201; IT Pending
+                        </span>
+                    </div>
+                    <?php endif; ?>
                 </td>
                 <td style="font-size:0.82rem;font-weight:600;color:<?= $actionColor[$r['access_action']] ?? '#718096' ?>">
                     <?= htmlspecialchars($actionLabel[$r['access_action']] ?? $r['access_action']) ?>
