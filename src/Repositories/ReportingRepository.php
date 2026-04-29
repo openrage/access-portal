@@ -1007,4 +1007,220 @@ final class ReportingRepository
             ORDER BY r.it_action_due_at ASC NULLS LAST
         ")->fetchAll();
     }
+
+    // =========================================================
+    // Ghost Compliance Dashboard
+    // =========================================================
+
+    public function getGhostComplianceSummary(): array
+    {
+        $sql = "
+            WITH latest_terminations AS (
+                SELECT badge_number, MAX(start_or_effective_date) AS termination_date
+                FROM hr_requests
+                WHERE request_type = 'termination' AND start_or_effective_date IS NOT NULL
+                GROUP BY badge_number
+            ),
+            term_people AS (
+                SELECT
+                    p.person_id,
+                    COALESCE(lt.termination_date, p.updated_at::date) AS termination_date
+                FROM people p
+                LEFT JOIN latest_terminations lt ON lt.badge_number = p.badge_number
+                WHERE p.status = 'terminated'
+            ),
+            active_ghosts AS (
+                SELECT DISTINCT tp.person_id, tp.termination_date
+                FROM term_people tp
+                JOIN reconciliation_results rr
+                    ON (rr.person_id = tp.person_id OR rr.linked_person_id = tp.person_id)
+                LEFT JOIN connector_imports ci ON rr.import_id = ci.import_id
+                WHERE rr.is_service_account = FALSE
+                  AND COALESCE(rr.source_system, ci.source_system) IS NOT NULL
+            )
+            SELECT
+                COUNT(*)                                                         AS total_ghosts,
+                COALESCE(ROUND(AVG(CURRENT_DATE - termination_date))::int, 0)   AS avg_days_overdue,
+                COALESCE(MAX(CURRENT_DATE - termination_date), 0)               AS max_days_overdue
+            FROM active_ghosts
+        ";
+
+        $summary = $this->pdo->query($sql)->fetch(PDO::FETCH_ASSOC) ?: [
+            'total_ghosts'     => 0,
+            'avg_days_overdue' => 0,
+            'max_days_overdue' => 0,
+        ];
+
+        $bySrc = $this->pdo->query("
+            WITH latest_terminations AS (
+                SELECT badge_number, MAX(start_or_effective_date) AS termination_date
+                FROM hr_requests
+                WHERE request_type = 'termination' AND start_or_effective_date IS NOT NULL
+                GROUP BY badge_number
+            ),
+            term_people AS (
+                SELECT p.person_id
+                FROM people p
+                LEFT JOIN latest_terminations lt ON lt.badge_number = p.badge_number
+                WHERE p.status = 'terminated'
+            )
+            SELECT
+                COALESCE(rr.source_system, ci.source_system) AS source_system,
+                COUNT(DISTINCT tp.person_id)                  AS ghost_count
+            FROM term_people tp
+            JOIN reconciliation_results rr
+                ON (rr.person_id = tp.person_id OR rr.linked_person_id = tp.person_id)
+            LEFT JOIN connector_imports ci ON rr.import_id = ci.import_id
+            WHERE rr.is_service_account = FALSE
+              AND COALESCE(rr.source_system, ci.source_system) IS NOT NULL
+            GROUP BY COALESCE(rr.source_system, ci.source_system)
+            ORDER BY ghost_count DESC
+        ")->fetchAll(PDO::FETCH_ASSOC);
+
+        $summary['by_connector'] = $bySrc;
+        return $summary;
+    }
+
+    public function getGhostComplianceDetails(array $filters = []): array
+    {
+        $where  = [];
+        $params = [];
+
+        if (!empty($filters['source_system'])) {
+            $where[]                  = "COALESCE(rr.source_system, ci.source_system) = :source_system";
+            $params[':source_system'] = $filters['source_system'];
+        }
+
+        if (!empty($filters['search'])) {
+            $where[]           = "(p.first_name ILIKE :search OR p.last_name ILIKE :search OR p.badge_number ILIKE :search)";
+            $params[':search'] = '%' . $filters['search'] . '%';
+        }
+
+        $extraWhere = $where ? ' AND ' . implode(' AND ', $where) : '';
+
+        $sql = "
+            WITH latest_terminations AS (
+                SELECT badge_number, MAX(start_or_effective_date) AS termination_date
+                FROM hr_requests
+                WHERE request_type = 'termination' AND start_or_effective_date IS NOT NULL
+                GROUP BY badge_number
+            ),
+            term_people AS (
+                SELECT
+                    p.person_id,
+                    p.first_name,
+                    p.last_name,
+                    p.badge_number,
+                    COALESCE(lt.termination_date, p.updated_at::date) AS termination_date
+                FROM people p
+                LEFT JOIN latest_terminations lt ON lt.badge_number = p.badge_number
+                WHERE p.status = 'terminated'
+            )
+            SELECT
+                tp.person_id,
+                tp.first_name,
+                tp.last_name,
+                tp.badge_number,
+                tp.termination_date,
+                array_agg(DISTINCT COALESCE(rr.source_system, ci.source_system))
+                    FILTER (WHERE COALESCE(rr.source_system, ci.source_system) IS NOT NULL) AS active_systems,
+                COUNT(DISTINCT COALESCE(rr.source_system, ci.source_system))                AS system_count,
+                (CURRENT_DATE - tp.termination_date)                                        AS days_overdue
+            FROM term_people tp
+            JOIN reconciliation_results rr
+                ON (rr.person_id = tp.person_id OR rr.linked_person_id = tp.person_id)
+            LEFT JOIN connector_imports ci ON rr.import_id = ci.import_id
+            WHERE rr.is_service_account = FALSE
+              AND COALESCE(rr.source_system, ci.source_system) IS NOT NULL
+              {$extraWhere}
+            GROUP BY tp.person_id, tp.first_name, tp.last_name, tp.badge_number, tp.termination_date
+            HAVING COUNT(DISTINCT COALESCE(rr.source_system, ci.source_system)) > 0
+            ORDER BY days_overdue DESC NULLS LAST, tp.last_name, tp.first_name
+        ";
+
+        $stmt = $this->pdo->prepare($sql);
+        $stmt->execute($params);
+        $rows = $stmt->fetchAll(PDO::FETCH_ASSOC);
+
+        if (!empty($filters['min_days'])) {
+            $min  = (int)$filters['min_days'];
+            $rows = array_values(array_filter($rows, fn($r) => (int)($r['days_overdue'] ?? 0) >= $min));
+        }
+
+        return array_map(function (array $r): array {
+            $days            = (int)($r['days_overdue'] ?? 0);
+            $r['risk_level'] = match(true) {
+                $days >= 90 => 'critical',
+                $days >= 31 => 'high',
+                $days >= 8  => 'medium',
+                default     => 'low',
+            };
+            $raw = $r['active_systems'];
+            if (is_string($raw)) {
+                $raw                  = trim($raw, '{}');
+                $r['active_systems']  = $raw !== '' ? explode(',', $raw) : [];
+            } else {
+                $r['active_systems'] = [];
+            }
+            return $r;
+        }, $rows);
+    }
+
+    public function getTerminationComplianceMetrics(int $days = 90): array
+    {
+        $stmt = $this->pdo->prepare("
+            SELECT
+                COUNT(*) FILTER (WHERE request_type = 'termination')                          AS total_terminations,
+                COUNT(*) FILTER (WHERE request_type = 'termination'
+                                   AND status = 'completed')                                   AS completed,
+                COUNT(*) FILTER (WHERE request_type = 'termination'
+                                   AND status IN ('out_of_compliance','never_started'))        AS overdue,
+                COUNT(*) FILTER (WHERE request_type = 'termination'
+                                   AND status = 'out_of_compliance')                           AS out_of_compliance,
+                COUNT(*) FILTER (WHERE request_type = 'termination'
+                                   AND status = 'never_started')                               AS never_started,
+                COUNT(*) FILTER (WHERE request_type = 'termination'
+                                   AND status = 'completed'
+                                   AND (it_action_due_at IS NULL
+                                        OR it_completed_at IS NULL
+                                        OR it_completed_at <= it_action_due_at))               AS completed_on_time
+            FROM hr_requests
+            WHERE request_type = 'termination'
+              AND submitted_at >= CURRENT_DATE - (:days || ' days')::interval
+        ");
+        $stmt->bindValue(':days', $days, PDO::PARAM_INT);
+        $stmt->execute();
+        $row = $stmt->fetch(PDO::FETCH_ASSOC) ?: [];
+
+        $total     = max(1, (int)($row['total_terminations'] ?? 0));
+        $completed = max(1, (int)($row['completed'] ?? 0));
+        $onTime    = (int)($row['completed_on_time'] ?? 0);
+        $overdue   = (int)($row['overdue'] ?? 0);
+
+        $row['compliance_rate']   = round($onTime    / $completed * 100, 1);
+        $row['completion_rate']   = round($completed / $total     * 100, 1);
+        $row['overdue_rate']      = round($overdue   / $total     * 100, 1);
+
+        $manualRow = $this->pdo->query("
+            SELECT
+                COUNT(*) FILTER (WHERE rr.link_status = 'manual') AS manual_links,
+                COUNT(*)                                           AS total_links
+            FROM reconciliation_results rr
+            WHERE EXISTS (
+                SELECT 1 FROM people p
+                WHERE p.status = 'terminated'
+                  AND (p.person_id = rr.person_id OR p.person_id = rr.linked_person_id)
+            )
+        ")->fetch(PDO::FETCH_ASSOC);
+
+        $totalLinks  = max(1, (int)($manualRow['total_links']  ?? 0));
+        $manualLinks = (int)($manualRow['manual_links'] ?? 0);
+
+        $row['manual_intervention_rate'] = round($manualLinks / $totalLinks * 100, 1);
+        $row['manual_links']             = $manualLinks;
+        $row['total_links']              = $totalLinks;
+        $row['period_days']              = $days;
+
+        return $row;
+    }
 }
