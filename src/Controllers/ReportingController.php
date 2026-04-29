@@ -839,6 +839,83 @@ class ReportingController extends BaseController
     }
 
     // =========================================================
+    // Compliance Dashboard
+    // =========================================================
+
+    public function complianceDashboard(): Response
+    {
+        $this->requireHrOrAdmin();
+        $pdo  = $this->getPdo();
+        $repo = new ReportingRepository($pdo);
+
+        $filters = [];
+        if ($v = $this->getQuery('source_system')) $filters['source_system'] = $v;
+        if ($v = $this->getQuery('search'))        $filters['search']        = $v;
+        if ($v = $this->getQuery('min_days'))      $filters['min_days']      = (int)$v;
+
+        $ghostSummary = $repo->getGhostComplianceSummary();
+        $ghosts       = $repo->getGhostComplianceDetails($filters);
+        $metrics      = $repo->getTerminationComplianceMetrics();
+        $systems      = $repo->getDistinctSourceSystems();
+
+        return $this->render('reporting/compliance-dashboard', [
+            'ghostSummary' => $ghostSummary,
+            'ghosts'       => $ghosts,
+            'metrics'      => $metrics,
+            'systems'      => $systems,
+            'filters'      => $filters,
+        ]);
+    }
+
+    public function complianceDashboardExport(): void
+    {
+        $this->requireHrOrAdmin();
+        $pdo  = $this->getPdo();
+        $repo = new ReportingRepository($pdo);
+
+        $filters = [];
+        if ($v = $this->getQuery('source_system')) $filters['source_system'] = $v;
+        if ($v = $this->getQuery('search'))        $filters['search']        = $v;
+        if ($v = $this->getQuery('min_days'))      $filters['min_days']      = (int)$v;
+
+        $ghosts = $repo->getGhostComplianceDetails($filters);
+
+        $this->logAction('report_export', [
+            'summary'   => 'Ghost compliance dashboard exported',
+            'filters'   => json_encode($filters),
+            'row_count' => count($ghosts),
+        ]);
+
+        $params = [];
+        if (!empty($filters['source_system'])) $params['Source System']  = $filters['source_system'];
+        if (!empty($filters['search']))        $params['Search']         = $filters['search'];
+        if (!empty($filters['min_days']))      $params['Min Days Overdue'] = $filters['min_days'];
+
+        $headers = [
+            'First Name', 'Last Name', 'Badge #',
+            'Termination Date', 'Days Overdue', 'Risk Level',
+            'Active Systems', 'System Count',
+        ];
+
+        $rows = array_map(fn($r) => [
+            $r['first_name'],
+            $r['last_name'],
+            $r['badge_number'],
+            $r['termination_date'] ?? '',
+            $r['days_overdue'] ?? '',
+            strtoupper($r['risk_level']),
+            implode(', ', $r['active_systems'] ?? []),
+            $r['system_count'],
+        ], $ghosts);
+
+        $this->exportCsvWithMeta(
+            'ghost-compliance-' . date('Y-m-d') . '.csv',
+            'Ghost Access Compliance Dashboard',
+            $params, $headers, $rows
+        );
+    }
+
+    // =========================================================
     // Helpers
     // =========================================================
 

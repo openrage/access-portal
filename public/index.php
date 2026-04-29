@@ -192,6 +192,8 @@ $router->get("/reports/access-matrix",            [ReportingController::class, '
 $router->get("/reports/access-matrix/export",     [ReportingController::class, 'accessMatrixExport']);
 $router->get("/reports/audit-trail",              [ReportingController::class, 'auditTrailReport']);
 $router->get("/reports/audit-trail/export",       [ReportingController::class, 'auditTrailExport']);
+$router->get("/reports/compliance",               [ReportingController::class, 'complianceDashboard']);
+$router->get("/reports/compliance/export",        [ReportingController::class, 'complianceDashboardExport']);
 
 // Health checks
 $router->get("/health", fn() => new Response(200, ["Content-Type" => "text/plain; charset=utf-8"], "OK\n"));

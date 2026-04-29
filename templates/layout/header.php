@@ -42,6 +42,7 @@
                         <a href="/reports/anniversaries">Service Anniversaries</a>
                         <a href="/reports/hr-compliance">HR Compliance</a>
                         <div class="dropdown-divider"></div>
+                        <a href="/reports/compliance" style="font-weight:600;color:#c53030">&#9888; Ghost Compliance</a>
                         <a href="/reports/ghost-access">Ghost Access</a>
                         <a href="/reports/reconciliation">Reconciliation</a>
                         <a href="/reports/access-matrix">Access Matrix</a>

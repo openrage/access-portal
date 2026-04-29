@@ -117,7 +117,6 @@ final class JobCodeRepository
         return $result;
     }
 
-    /* ----- depricated
     public function getSystemsForJobCode(int $jobCodeId): array
     {
         $stmt = $this->pdo->prepare(
@@ -129,7 +128,7 @@ final class JobCodeRepository
         );
         $stmt->execute([':job_code_id' => $jobCodeId]);
         return $stmt->fetchAll();
-    } */
+    }
 
     public function getExpectedSystemsForJobCode(int $jobCodeId): array
     {

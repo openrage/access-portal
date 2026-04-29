@@ -505,10 +505,13 @@ class HrController extends BaseController
         );
 
         // Also terminate the person in the people registry so they don't appear as active
+        $neverStartedJobCodeIds = [];
         if (!empty($request['badge_number'])) {
             $personRepo = new PersonRepository($pdo);
+            $pjRepo     = new PersonJobCodeRepository($pdo);
             $person     = $personRepo->findByBadge((string)$request['badge_number']);
             if ($person) {
+                $neverStartedJobCodeIds = $pjRepo->listActiveJobCodeIds((int)$person['person_id']);
                 $personRepo->setTerminated((int)$person['person_id']);
             }
         }
@@ -523,14 +526,14 @@ class HrController extends BaseController
 
         // Notify IT of the access-removal requirement
         $this->sendHrNotification('never_started', [
-            'first_name'   => $request['first_name'],
-            'last_name'    => $request['last_name'],
-            'badge_number' => $request['badge_number'] ?? '',
+            'first_name'       => $request['first_name'],
+            'last_name'        => $request['last_name'],
+            'badge_number'     => $request['badge_number'] ?? '',
             'prox_card_number' => $request['prox_card_number'] ?? '',
-            'effective_date' => $request['start_or_effective_date'] ?? '',
-            'submitted_by' => $u['username'] ?? 'unknown',
-            'job_codes'    => [],
-            'notes'        => "NEVER STARTED — IT must revoke any provisioned access by {$dueAt}. " . $notes,
+            'effective_date'   => $request['start_or_effective_date'] ?? '',
+            'submitted_by'     => $u['username'] ?? 'unknown',
+            'job_codes'        => $neverStartedJobCodeIds,
+            'notes'            => "NEVER STARTED — IT must revoke any provisioned access by {$dueAt}. " . $notes,
         ]);
 
         \App\Http\Flash::set('success', 'Request marked Never Started. IT has ' . $windowHours . ' hours to revoke access.');
