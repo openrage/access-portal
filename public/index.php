@@ -12,6 +12,7 @@ use App\Controllers\HomeController;
 use App\Controllers\HrController;
 use App\Controllers\PersonController;
 use App\Controllers\ReportingController;
+use App\Controllers\AlertController;
 use App\Controllers\UserManagementController;
 
 // Start Session
@@ -114,6 +115,12 @@ $router->post("/admin/create-custom-field", [AdminController::class, 'createCust
 $router->get("/admin/edit-custom-field", [AdminController::class, 'editCustomFieldForm']);
 $router->post("/admin/update-custom-field", [AdminController::class, 'updateCustomField']);
 $router->post("/admin/delete-custom-field", [AdminController::class, 'deleteCustomField']);
+
+// Alerts
+$router->get("/admin/alerts",                      [AlertController::class, 'index']);
+$router->post("/admin/alerts/acknowledge",         [AlertController::class, 'acknowledge']);
+$router->post("/admin/alerts/acknowledge-all",     [AlertController::class, 'acknowledgeAll']);
+$router->post("/admin/alerts/run",                 [AlertController::class, 'run']);
 
 // User & Role Management
 $router->get("/admin/users",         [UserManagementController::class, 'users']);

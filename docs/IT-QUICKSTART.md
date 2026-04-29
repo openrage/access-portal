@@ -1,7 +1,8 @@
 # KCC Access Portal — IT Quick Start Guide
 
-**Version:** 1.0  
-**Last Updated:** April 2026
+**Version:** 2.0  
+**Last Updated:** April 2026  
+**Role:** IT Staff / Portal Admin
 
 ---
 
@@ -11,15 +12,16 @@ As an IT user with the `admin` role, you use the portal to:
 
 1. Receive structured HR event notifications (New Hire, Transfer, Termination, Rehire)
 2. Log the access changes you make in response to those events
-3. Monitor compliance status for termination SLA windows
-4. Run connectors and reconciliation to detect drift and ghost access
-5. Maintain the Access Control Matrix, job codes, departments, and systems
+3. Monitor compliance status and SLA windows
+4. Run connectors and reconciliation to detect ghost access and drift
+5. Monitor and acknowledge compliance alerts
+6. Maintain the Access Control Matrix, job codes, departments, and systems
 
 ---
 
 ## Logging In
 
-Navigate to the portal URL and log in with your Windows credentials. As an admin, you have access to everything.
+Navigate to the portal URL and log in with your Windows credentials. The `admin` role grants access to all features.
 
 ---
 
@@ -27,26 +29,46 @@ Navigate to the portal URL and log in with your Windows credentials. As an admin
 
 ### How You Get Notified
 
-Every time HR submits a New Hire, Transfer, Termination, or Rehire, the portal sends an email to `helpdesk@kansascrossingcasino.com`. The email contains:
+Every time HR submits a New Hire, Transfer, Termination, or Rehire, the portal emails `helpdesk@kansascrossingcasino.com`. The email contains:
 
 - Employee name and badge number
 - Request type and effective date
-- Job codes (which drive expected system access per the Access Control Matrix)
-- A direct link to the request in the portal
+- The specific systems to provision or revoke (derived from job codes × Access Control Matrix)
 
-### Processing a Request
+### Finding Requests
 
-1. Click the link in the email, or go to the portal dashboard and find the request
-2. Review the details and the **Expected Systems** section (derived from job codes + Access Control Matrix)
-3. Make the access changes in the actual systems (AD, CMP, PKMS, SDS, etc.)
-4. Return to the portal and **log each action** you took:
-   - Click **Log Action** on the request
-   - Select the system, action type (Grant, Revoke, Modify, etc.), and enter notes
-5. When all access changes are complete, mark the request **Complete**
+- **Dashboard** — recent requests visible after login at `/`
+- **HR Requests list** — all requests at `/hr/requests` (filterable by type, status, date)
+- **Request detail** — click any request to see employee details, expected systems, and the IT action log
 
-### Bulk Actions
+### Logging Your Actions
 
-For requests affecting multiple systems, use **Bulk Log System Actions** to record several system changes in one step.
+1. Open the request detail
+2. Under **IT Actions**, click **Log Action** (or **Bulk Log Actions** for multiple systems at once)
+3. Select the action type:
+
+| Action Type | When to Use |
+|-------------|-------------|
+| **Grant / Access Granted** | You have provisioned access for this system |
+| **Revoke / Access Removed** | You have removed access from this system |
+| **Note** | General notes — no specific system action taken |
+| **System Note** | Status update tied to a specific system |
+
+4. Enter the system, a brief description, and any relevant notes
+5. Save
+
+### Marking a Request Complete
+
+When all required access changes are done:
+1. Open the request detail
+2. Click **Mark Complete** (or use the status change dropdown)
+3. The request moves to **Complete** status — compliance clock stops
+
+> Mark complete only when all systems have been handled. Partial completion leaves the clock running.
+
+### Bulk System Action Logging
+
+For requests touching many systems, use **Bulk Log System Actions** to record multiple system entries in a single form submission. This is faster than logging each system separately.
 
 ---
 
@@ -54,37 +76,83 @@ For requests affecting multiple systems, use **Bulk Log System Actions** to reco
 
 ### Termination Window
 
-When HR submits a termination, a **72-hour clock** starts from the effective date. You must mark the request complete within that window.
+When HR submits a termination, a **72-hour compliance clock** starts from the **effective date** (not the submission time). You must mark the request Complete within that window.
 
-**Compliance Dashboard:** `/reports/compliance`
+**Check compliance status at:** `/reports/compliance` — Ghost Compliance Dashboard
 
-| Status | Meaning |
-|--------|---------|
-| In Progress | Clock is running — you have time remaining |
-| Complete | Done, within window — compliant |
-| Out of Compliance | Clock expired before completion — escalate and document |
+| Status | Meaning | Action |
+|--------|---------|--------|
+| **In Progress** | Clock running — time remaining | Continue working |
+| **Complete** | Finished within window | No action needed |
+| **Out of Compliance** | Clock expired before completion | Document reason, escalate, complete ASAP |
 
-> Check the Compliance Dashboard at the start and end of each shift. Out of Compliance entries require immediate attention and documentation.
+> Check the Compliance Dashboard at the start and end of each shift. Out of Compliance entries require same-day attention.
 
-### Never Started
+### Never Started Window
 
-When HR marks a new hire as Never Started, a separate 72-hour window opens. Revoke any pre-provisioned access and log it against the request.
+When HR marks a new hire as Never Started, a separate **72-hour window** opens for you to revoke any pre-provisioned access. Treat this with the same urgency as a termination.
+
+---
+
+## Compliance Alerts
+
+The alerting system automatically checks for compliance conditions and creates alerts when thresholds are breached.
+
+**View alerts at:** Admin → Alerts (`/admin/alerts`)
+
+The nav bar shows an unread count badge when alerts are pending. The dashboard shows a red banner when unread alerts exist.
+
+### Alert Types
+
+| Alert | Trigger | Severity |
+|-------|---------|----------|
+| **Ghost Access** | Terminated person has active connector accounts | Critical |
+| **Overdue Termination** | Request in Out of Compliance status | Critical |
+| **High Recon Drift** | Ghost % exceeds 10% threshold in a source system | Warning |
+| **Never-Started New Hires** | Request in Never-Started status without IT action | Warning |
+| **High Manual Interventions** | Manual reconciliation links exceed threshold | Info |
+
+### Processing Alerts
+
+1. Go to **Admin → Alerts**
+2. Review each unread alert — the message describes the specific condition
+3. Take the appropriate action in the real systems or in the reconciliation tool
+4. Click **Acknowledge** once you have reviewed it (or taken action)
+5. Use **Acknowledge All** to clear all current alerts at once when appropriate
+
+**Running detection manually:** Click **Run Detection** on the alerts page to check all conditions immediately instead of waiting for the next scheduled run.
+
+### Alert Configuration
+
+Edit `config/alerts.php` to:
+- Enable or disable specific alert types (`enabled: true/false`)
+- Change thresholds (ghost count, drift %, manual intervention count, etc.)
+- Update email recipients (`recipients` array)
+- Adjust the dedup window (`dedup_hours`) — prevents duplicate alerts within the window
 
 ---
 
 ## Access Control Matrix
 
-The Access Control Matrix maps **Job Codes → Systems**. This tells the portal (and IT) which systems each job code should have access to.
+The Access Control Matrix maps **Job Codes → Systems**. This is the portal's authoritative definition of who should have access to what.
 
-**Manage at:** `/admin/access-matrix` or `/admin/edit-access-matrix`
+**Manage at:** `/admin/access-matrix`
 
-### Keep It Current
+### How It Drives the System
 
-The matrix is only as useful as its accuracy. When a new system is deployed or a job code's access requirements change:
+- **Email notifications** to IT list the exact systems per request (derived from job codes × matrix)
+- **Reconciliation** uses the matrix to determine expected access for each person
+- **Alerts** use reconciliation results, which depend on an accurate matrix
 
-1. Go to `/admin/systems` and add the system if it's new
-2. Go to `/admin/access-matrix` and update the mappings
-3. Re-run reconciliation to see the impact
+### Keeping It Current
+
+When a new system is deployed or job code access requirements change:
+
+1. Add the system at `/admin/systems` (if new)
+2. Update the matrix at `/admin/access-matrix` — link the system to the correct job codes
+3. Re-run reconciliation to see what changed
+
+An outdated matrix produces misleading reconciliation results and incorrect IT notifications.
 
 ---
 
@@ -98,64 +166,93 @@ Connectors import raw access data from external systems for reconciliation compa
 |-----------|-----------------|
 | ActiveDirectory | AD user accounts and group memberships |
 | CMP | Casino Management Platform users |
-| PKMS | Physical key management system users |
-| SDS | Surveillance system users |
+| PKMS | Physical key management system accounts |
+| SDS | Surveillance system user accounts |
 
-### Running a Connector
+### Running a Connector Manually
 
 1. Go to `/admin/connectors`
-2. Click the connector name
+2. Click **Configure / Run** on the connector
 3. Click **Run Now**
-4. Review the run log for errors or warnings
-5. After a successful import, review new imports at `/admin/connector-imports`
+4. Review the run log — check for errors or record count anomalies
+5. After a successful import, review new records at `/admin/connector-imports`
 
-### Scheduling Connector Runs
+### Scheduling Connector Runs (Cron)
 
-Configure a cron job on the server to run connectors automatically:
+Configure nightly cron jobs so reconciliation data stays fresh and alerts fire automatically:
 
 ```bash
-# Example: run ActiveDirectory connector nightly at 2am
-0 2 * * * www-data php /var/www/access-portal/bin/run-connector.php ActiveDirectory
+# Run all connectors nightly at 2:00 AM
+0 2 * * * www-data php /var/www/access-portal/bin/reconcile.php
+
+# Run alert detection nightly at 3:00 AM (after connectors and reconciliation finish)
+0 3 * * * www-data php /var/www/access-portal/bin/run-alerts.php
 ```
+
+The `run-alerts.php` script respects the dedup window configured in `config/alerts.php` — it will not generate a duplicate alert of the same type if an unacknowledged one already exists within that window. To override the dedup window and force all enabled rules to fire (useful for testing or after a bulk acknowledgement), pass the `--force` flag:
+
+```bash
+php /var/www/access-portal/bin/run-alerts.php --force
+```
+
+---
+
+## Connector Group Mappings
+
+For accurate reconciliation, the portal needs to know which AD groups (or system roles) map to which portal Systems.
+
+**Manage at:** `/admin/connector-mappings`
+
+Map each AD group or system role to its corresponding System record. Without these mappings, reconciliation cannot determine whether a person's actual access matches their expected access.
 
 ---
 
 ## Reconciliation
 
-Reconciliation compares:
+Reconciliation compares what the matrix says a person should have against what connectors actually found.
 
-- **Expected access** — what the Access Control Matrix says a person should have (based on their job codes)
-- **Actual access** — what the connectors found in real systems
-
-**Run at:** `/admin/reconciliation` → **Run Reconciliation**
+**Run at:** `/admin/reconciliation → Run Reconciliation**
 
 ### Reading Results
 
-| Issue Type | Meaning | Action |
-|------------|---------|--------|
-| Missing Access | Person should have access but doesn't | Provision it or investigate |
-| Extra Access | Person has access they shouldn't | Revoke it or link it to a legitimate reason |
-| Orphan Account | Account exists with no matching employee | Review — likely ghost access |
+| Finding | What It Means | Recommended Action |
+|---------|--------------|-------------------|
+| **Correct** | Person's actual access matches expected | No action needed |
+| **Ghost Access** | Terminated person still has active accounts | Revoke immediately |
+| **Missing Access** | Person should have access they don't have | Provision or investigate |
+| **Extra Access** | Person has access beyond their entitlements | Revoke or add formal justification |
+| **Orphan Account** | Account with no matching employee | Investigate — may be ghost or service account |
 
-### Linking Results
+### Resolving Results
 
-When you review a reconciliation result and determine it's expected (e.g., a shared service account), click **Mark as Service Account** or **Link** it to the appropriate person. This removes it from the active issue list for future runs.
+- **Link** — attach an orphan account to a known person (removes it from the orphan list)
+- **Bulk Link** — link multiple accounts to one person in a single action
+- **Mark as Service Account** — flag a shared/system account to exclude it from ghost detection
+- **Unlink** — detach an incorrectly linked account
+
+All reconciliation actions are audit-logged with the user and timestamp.
 
 ### Ghost Access Report
 
-`/reports/ghost-access` — shows accounts found by connectors that have no match in the portal people database. These are your highest-risk items. Review and action promptly.
+`/reports/ghost-access` — terminated employees with active connector accounts, by source system. These are the highest-risk findings. Review and revoke promptly.
+
+### Compliance Dashboard
+
+`/reports/compliance` — ghost access with risk scoring (Critical / High / Medium / Low based on days since termination) and termination compliance metrics. Export to CSV for audit evidence.
 
 ---
 
 ## Managing Job Codes, Departments, and Systems
 
-| Task | Where |
-|------|-------|
-| Add / edit job codes | `/admin/job-codes` |
-| Add / edit departments | `/admin/departments` |
-| Add / edit systems | `/admin/systems` |
+| Task | Path |
+|------|------|
+| Add / edit / delete job codes | `/admin/job-codes` |
+| Add / edit / delete departments | `/admin/departments` |
+| Add / edit / delete systems | `/admin/systems` |
 | Update access matrix | `/admin/access-matrix` |
-| Manage custom fields on people records | `/admin/custom-fields` |
+| Add / edit custom fields on people | `/admin/custom-fields` |
+
+Custom fields allow you to track additional per-person data (text, date, boolean, select) without schema changes.
 
 ---
 
@@ -163,76 +260,88 @@ When you review a reconciliation result and determine it's expected (e.g., a sha
 
 ### Adding a New Portal User
 
-**Option 1 (Preferred):** Add the user to the appropriate AD group in Active Directory. They can log in immediately.
+**Option 1 — AD Group (preferred):** Add the user to the correct AD group in Active Directory. They can log in immediately and will receive the appropriate role automatically.
 
-- `WebAdmins` → `admin` role
-- `WebHRUsers` → `hr` role
-- `WebMktUsers` → `reports` role
+| AD Group | Portal Role |
+|----------|-------------|
+| WebAdmins | `admin` |
+| WebHRUsers | `hr` |
+| WebMktUsers | `reports` |
 
-**Option 2 (Override):** Create a portal user record at `/admin/users` → **New User**.
+**Option 2 — Manual override:** Create or edit a user record at `/admin/users`. Use this when AD group assignment is not available or for role exceptions.
 
-### AD Group Role Mappings
+### AD Group → Role Mappings
 
-For flexible role assignment without editing config files, go to `/admin/users` → **AD Group Role Mappings** and add group DN → role pairs.
+To add or change which AD groups map to which portal roles — without editing config files — go to `/admin/ad-sync` and manage the mappings there.
+
+**Run AD Sync** on the same page to sync all current portal users' group memberships immediately (useful after adding a user to an AD group mid-day).
 
 ---
 
 ## Audit Log
 
-Every action in the portal — HR submissions, IT logs, admin changes — is recorded in the audit log.
+Every action in the portal — HR submissions, IT action logs, admin changes, reconciliation actions, alert acknowledgements — is recorded.
 
-- **View:** `/hr/audit-log`
-- **Export:** `/hr/audit-log/export` (CSV, full history)
-- **Report view:** `/reports/audit-trail` (filterable, exportable)
+| Access | Path |
+|--------|------|
+| Quick view (recent 50) | `/hr/audit-log` |
+| Full filterable report | `/reports/audit-trail` |
+| CSV export | `/reports/audit-trail` → Export CSV |
 
-The audit log is append-only and cannot be edited or deleted through the portal UI.
+The audit log is **append-only** and cannot be edited or deleted through the portal UI. It is designed to serve as evidence for compliance reviews and audits.
 
 ---
 
 ## Running Database Migrations
 
-After a code update, always run migrations before restarting:
+After any code update, run migrations before restarting the server:
 
 ```bash
 cd /var/www/access-portal
 php bin/migrate.php
 ```
 
-This is safe to run multiple times — already-applied migrations are skipped.
+Already-applied migrations are tracked in `schema_migrations` and skipped automatically. Safe to run multiple times.
 
 ---
 
 ## Health Checks
 
-| Check | URL | Expected |
-|-------|-----|---------|
+| Check | URL | Expected Response |
+|-------|-----|------------------|
 | App alive | `/health` | `200 OK` |
-| Database connected | `/dbcheck` | `200 OK` |
+| Database connected | `/dbcheck` | `200 DB OK: <timestamp>` |
 
-If `/dbcheck` fails, check PostgreSQL is running and the credentials in `config/database.php` are correct.
+If `/dbcheck` fails, verify PostgreSQL is running and `config/database.php` credentials are correct.
 
 ---
 
 ## Common Issues
 
-**Problem:** Users log in but get "Access Denied"  
-**Fix:** Verify they are in one of the three AD role groups. Check the LDAP service account can query group memberships (`php bin/test-ad.php` if available, or check AD directly).
+**Problem: Users log in but see "Access Denied"**  
+Check that the user is in the correct AD group (WebAdmins / WebHRUsers / WebMktUsers). Verify the LDAP service account configured in `config/ad.php` can query group memberships. Run AD Sync at `/admin/ad-sync` to force an immediate update.
 
-**Problem:** Helpdesk emails are not arriving  
-**Fix:** Check the SMTP relay (`config/email.php`). Verify the relay at `10.65.200.25:25` is reachable from the web server. Review `logs/` for mail errors.
+**Problem: Helpdesk emails are not arriving**  
+Check `config/email.php`. Confirm the SMTP relay at `10.65.200.25:25` is reachable from the web server (`telnet 10.65.200.25 25`). Check `logs/app.log` for mail errors.
 
-**Problem:** Reconciliation shows many false positives  
-**Fix:** The Access Control Matrix may be incomplete. Review job code → system mappings and add missing relationships. Also map AD groups to systems at `/admin/connector-mappings` for accurate comparison.
+**Problem: Reconciliation shows many false positives**  
+The Access Control Matrix is likely incomplete. Review job code → system mappings and add missing relationships. Also confirm connector group mappings are complete at `/admin/connector-mappings`. Without accurate mappings, reconciliation cannot determine expected vs. actual access.
 
-**Problem:** Compliance clock is wrong  
-**Fix:** Check `config/compliance.php`. Verify server time zone matches your expected timezone (`date_default_timezone_set` in `php.ini` or the app bootstrap).
+**Problem: Compliance clock appears wrong**  
+Check `config/compliance.php` for the configured window (`termination_window_hours`, `never_started_window_hours`). Verify server time is correct and the PHP timezone (`date.timezone` in `php.ini`) matches your local timezone.
+
+**Problem: Alert detection runs but generates no alerts even though issues exist**  
+Check `config/alerts.php` — the rule may be disabled (`enabled: false`) or the dedup window may be suppressing it (an existing unacknowledged alert of that type exists within `dedup_hours`). Acknowledge existing alerts and run detection again.
+
+**Problem: Connector imports succeed but reconciliation results look wrong**  
+Confirm connector group mappings are set up at `/admin/connector-mappings`. Without group → system mappings, the reconciliation engine cannot determine which systems a connector account belongs to.
 
 ---
 
 ## Getting Help
 
-For portal issues, contact the portal admin (Bryan Kichler) with:
+Contact the portal admin (Bryan Kichler) with:
 - The affected URL
-- The error message or unexpected behavior
-- The username and approximate time
-- Any relevant request IDs
+- The error message or unexpected behavior description
+- Your username and the approximate time of the issue
+- Any relevant Request IDs or Alert IDs
