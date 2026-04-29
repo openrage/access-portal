@@ -211,6 +211,14 @@ $router->get("/dbcheck", function () use ($getPdo) {
     return new Response(200, ["Content-Type" => "text/plain; charset=utf-8"], "DB OK: {$now}\n");
 });
 
+// ========================
+// Module Engine
+// ========================
+// Discover modules under /modules and register their routes/menu items/widgets.
+// Modules cannot override core routes — module routes must live under /m/{key}/.
+\App\Core\ModuleEngine::boot();
+\App\Core\ModuleEngine::applyRoutes($router);
+
 // Dispatch the request
 $response = $router->dispatch(
     $_SERVER["REQUEST_METHOD"] ?? "GET",

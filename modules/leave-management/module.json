@@ -1,0 +1,10 @@
+{
+    "key": "leave-management",
+    "name": "Leave Management",
+    "type": "hr",
+    "version": "0.1.0",
+    "description": "Track leave-of-absence events as access-suspension governance triggers (suspend access on LOA, restore on return). Aligned with Joiner/Mover/Leaver philosophy — does NOT replicate HRIS leave tracking.",
+    "bootstrap": "LeaveManagementModule",
+    "requires_role": "hr",
+    "enabled": true
+}

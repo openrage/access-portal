@@ -13,6 +13,7 @@ class ComposerStaticInita6ffbcaa215884d162cd5560bde43adb
         ),
         'A' =>
         array (
+            'App\\Core\\' => 9,
             'App\\' => 4,
         ),
     );
@@ -22,6 +23,10 @@ class ComposerStaticInita6ffbcaa215884d162cd5560bde43adb
         array (
             0 => __DIR__ . '/..' . '/phpmailer/phpmailer/src',
         ),
+        'App\\Core\\' =>
+        array (
+            0 => __DIR__ . '/../..' . '/core',
+        ),
         'App\\' =>
         array (
             0 => __DIR__ . '/../..' . '/src',
@@ -29,25 +34,53 @@ class ComposerStaticInita6ffbcaa215884d162cd5560bde43adb
     );
 
     public static $classMap = array (
+        'App\\Connectors\\ActiveDirectory\\ActiveDirectoryConnector' => __DIR__ . '/../..' . '/src/Connectors/ActiveDirectory/ActiveDirectoryConnector.php',
+        'App\\Connectors\\CMP\\CMPConnector' => __DIR__ . '/../..' . '/src/Connectors/CMP/CMPConnector.php',
+        'App\\Connectors\\ConnectorInterface' => __DIR__ . '/../..' . '/src/Connectors/ConnectorInterface.php',
+        'App\\Connectors\\ConnectorManager' => __DIR__ . '/../..' . '/src/Connectors/ConnectorManager.php',
+        'App\\Connectors\\PKMS\\PKMSConnector' => __DIR__ . '/../..' . '/src/Connectors/PKMS/PKMSConnector.php',
+        'App\\Connectors\\SDS\\SDSConnector' => __DIR__ . '/../..' . '/src/Connectors/SDS/SDSConnector.php',
         'App\\Controllers\\AdminController' => __DIR__ . '/../..' . '/src/Controllers/AdminController.php',
+        'App\\Controllers\\AlertController' => __DIR__ . '/../..' . '/src/Controllers/AlertController.php',
         'App\\Controllers\\AuthController' => __DIR__ . '/../..' . '/src/Controllers/AuthController.php',
         'App\\Controllers\\BaseController' => __DIR__ . '/../..' . '/src/Controllers/BaseController.php',
         'App\\Controllers\\HomeController' => __DIR__ . '/../..' . '/src/Controllers/HomeController.php',
         'App\\Controllers\\HrController' => __DIR__ . '/../..' . '/src/Controllers/HrController.php',
         'App\\Controllers\\PersonController' => __DIR__ . '/../..' . '/src/Controllers/PersonController.php',
+        'App\\Controllers\\ReportingController' => __DIR__ . '/../..' . '/src/Controllers/ReportingController.php',
+        'App\\Controllers\\UserManagementController' => __DIR__ . '/../..' . '/src/Controllers/UserManagementController.php',
+        'App\\Core\\Module' => __DIR__ . '/../..' . '/core/Module.php',
+        'App\\Core\\ModuleEngine' => __DIR__ . '/../..' . '/core/ModuleEngine.php',
+        'App\\Core\\ModuleRegistry' => __DIR__ . '/../..' . '/core/ModuleRegistry.php',
         'App\\Database\\Connection' => __DIR__ . '/../..' . '/src/Database/Connection.php',
         'App\\Http\\Flash' => __DIR__ . '/../..' . '/src/Http/Flash.php',
         'App\\Http\\Response' => __DIR__ . '/../..' . '/src/Http/Response.php',
         'App\\Http\\Router' => __DIR__ . '/../..' . '/src/Http/Router.php',
+        'App\\Repositories\\AdGroupMappingRepository' => __DIR__ . '/../..' . '/src/Repositories/AdGroupMappingRepository.php',
+        'App\\Repositories\\AlertRepository' => __DIR__ . '/../..' . '/src/Repositories/AlertRepository.php',
         'App\\Repositories\\AuditLogRepository' => __DIR__ . '/../..' . '/src/Repositories/AuditLogRepository.php',
+        'App\\Repositories\\ConnectorConfigRepository' => __DIR__ . '/../..' . '/src/Repositories/ConnectorConfigRepository.php',
+        'App\\Repositories\\ConnectorGroupSystemRepository' => __DIR__ . '/../..' . '/src/Repositories/ConnectorGroupSystemRepository.php',
+        'App\\Repositories\\ConnectorImportRepository' => __DIR__ . '/../..' . '/src/Repositories/ConnectorImportRepository.php',
+        'App\\Repositories\\ConnectorRunRepository' => __DIR__ . '/../..' . '/src/Repositories/ConnectorRunRepository.php',
+        'App\\Repositories\\DepartmentRepository' => __DIR__ . '/../..' . '/src/Repositories/DepartmentRepository.php',
+        'App\\Repositories\\HrRequestActionRepository' => __DIR__ . '/../..' . '/src/Repositories/HrRequestActionRepository.php',
         'App\\Repositories\\HrRequestPositionRepository' => __DIR__ . '/../..' . '/src/Repositories/HrRequestPositionRepository.php',
         'App\\Repositories\\HrRequestRepository' => __DIR__ . '/../..' . '/src/Repositories/HrRequestRepository.php',
+        'App\\Repositories\\HrRequestSystemActionRepository' => __DIR__ . '/../..' . '/src/Repositories/HrRequestSystemActionRepository.php',
         'App\\Repositories\\JobCodeRepository' => __DIR__ . '/../..' . '/src/Repositories/JobCodeRepository.php',
+        'App\\Repositories\\PeopleCustomFieldRepository' => __DIR__ . '/../..' . '/src/Repositories/PeopleCustomFieldRepository.php',
         'App\\Repositories\\PersonJobCodeRepository' => __DIR__ . '/../..' . '/src/Repositories/PersonJobCodeRepository.php',
         'App\\Repositories\\PersonRepository' => __DIR__ . '/../..' . '/src/Repositories/PersonRepository.php',
+        'App\\Repositories\\PortalUserRepository' => __DIR__ . '/../..' . '/src/Repositories/PortalUserRepository.php',
+        'App\\Repositories\\ReconciliationResultRepository' => __DIR__ . '/../..' . '/src/Repositories/ReconciliationResultRepository.php',
+        'App\\Repositories\\ReportingRepository' => __DIR__ . '/../..' . '/src/Repositories/ReportingRepository.php',
         'App\\Repositories\\SystemRepository' => __DIR__ . '/../..' . '/src/Repositories/SystemRepository.php',
         'App\\Security\\AdAuth' => __DIR__ . '/../..' . '/src/Security/AdAuth.php',
         'App\\Security\\Session' => __DIR__ . '/../..' . '/src/Security/Session.php',
+        'App\\Services\\AlertService' => __DIR__ . '/../..' . '/src/Services/AlertService.php',
+        'App\\Services\\AuditSummary' => __DIR__ . '/../..' . '/src/Services/AuditSummary.php',
+        'App\\Services\\ReconciliationService' => __DIR__ . '/../..' . '/src/Services/ReconciliationService.php',
         'App\\Views\\View' => __DIR__ . '/../..' . '/src/Views/View.php',
         'Composer\\InstalledVersions' => __DIR__ . '/..' . '/composer/InstalledVersions.php',
         'PHPMailer\\PHPMailer\\DSNConfigurator' => __DIR__ . '/..' . '/phpmailer/phpmailer/src/DSNConfigurator.php',

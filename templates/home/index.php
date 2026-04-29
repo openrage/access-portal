@@ -55,6 +55,31 @@ $auditActionLabels = [
     <?php endif; ?>
 </div>
 
+<!-- ── Module Widgets ─────────────────────────────────────────────────── -->
+<?php
+$moduleWidgets = class_exists('\\App\\Core\\ModuleEngine')
+    ? \App\Core\ModuleEngine::registry()->getWidgets('home', $user['roles'] ?? [])
+    : [];
+if (!empty($moduleWidgets)):
+?>
+<section class="dash-section">
+    <h3 class="dash-section-title">Modules</h3>
+    <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:14px">
+    <?php foreach ($moduleWidgets as $w): ?>
+        <?php
+        try {
+            $html = (string) call_user_func($w['render']);
+        } catch (\Throwable $e) {
+            error_log("Widget {$w['key']} from module {$w['module']} failed: " . $e->getMessage());
+            $html = '<div style="color:#c53030;font-size:0.82rem">Widget &quot;' . htmlspecialchars($w['key']) . '&quot; failed to render.</div>';
+        }
+        ?>
+        <div style="background:#fff;border:1px solid #e2e8f0;border-radius:8px;padding:14px"><?= $html ?></div>
+    <?php endforeach; ?>
+    </div>
+</section>
+<?php endif; ?>
+
 <!-- ── People overview (all users) ───────────────────────────────────── -->
 <section class="dash-section">
     <h3 class="dash-section-title">People</h3>
