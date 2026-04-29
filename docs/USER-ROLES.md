@@ -1,6 +1,6 @@
 # KCC Access Portal — User Roles & Permissions
 
-**Version:** 1.2  
+**Version:** 1.3  
 **Last Updated:** April 2026
 
 ---
@@ -79,7 +79,7 @@ Focused on day-to-day HR workflow operations.
 
 ### Leave Management (LOA Module)
 - Submit LOA events (`/m/leave-management/new`)
-- Approve, start, and cancel LOA events
+- Confirm leave started and cancel LOA events
 - Record employee returns
 - View active LOA dashboard (`/m/leave-management`)
 - View full LOA history and export (`/m/leave-management/history`)

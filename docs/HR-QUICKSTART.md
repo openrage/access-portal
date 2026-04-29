@@ -1,6 +1,6 @@
 # KCC Access Portal — HR Quick Start Guide
 
-**Version:** 2.2  
+**Version:** 2.3  
 **Last Updated:** April 2026  
 **Role:** HR Staff
 
@@ -164,15 +164,12 @@ Use this when an employee is going on leave and their system access needs to be 
 
 | Status | Meaning | Action Required |
 |--------|---------|-----------------|
-| **Pending Approval** | Submitted, awaiting HR approval | Approve or Cancel |
-| **Approved** | Approved — access should be suspended on the start date | Confirm Leave Started once access is suspended |
+| **Submitted** | Event recorded — access action pending | Confirm Leave Started once access is suspended |
 | **On Leave** | Employee is currently on leave, access suspended | Record Return when employee comes back |
 | **Returned** | Employee returned — access should be restored | No action needed; event is closed |
 | **Cancelled** | Event cancelled before leave began | — |
 
-**To approve:** open the event detail and click **✓ Approve LOA**. This creates an audit trail entry confirming the decision.
-
-**To confirm leave has started:** once you have verified access has been suspended in the affected systems, click **⏱ Confirm Leave Started**.
+**To confirm leave has started:** once you have verified access has been suspended in the affected systems, open the event and click **⏱ Confirm Leave Started**. The audit trail records who confirmed and when.
 
 **To record a return:** click **↩ Record Return**, enter the actual return date, and confirm. This closes the event and records the return in the audit trail.
 

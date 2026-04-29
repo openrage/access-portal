@@ -167,6 +167,6 @@ final class MyModuleController extends BaseController
 - Separate controller (`LeaveController`) and repository (`LeaveEventRepository`)
 - All four contribution types: route, menu item, widget, report card
 - CSRF-protected POST handlers with validation and flash messages
-- Full audit logging on every state transition (`loa_submitted`, `loa_approved`, `loa_started`, `loa_returned`, `loa_cancelled`)
+- Full audit logging on every state transition (`loa_submitted`, `loa_started`, `loa_returned`, `loa_cancelled`)
 - Access Matrix integration — live lookup of affected systems at submission time
 - CSV export with metadata header via `exportCsvWithMeta()`

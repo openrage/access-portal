@@ -289,6 +289,50 @@ final class AuditSummary
                 return "AD mappings imported from config: {$n} new mapping(s)";
             })(),
 
+            // ── Leave Management (LOA module) ─────────────────────
+            'loa_submitted' => (function () use ($details, $who): string {
+                $type  = ucwords(str_replace('_', ' ', (string)($details['leave_type'] ?? '')));
+                $start = self::d($details, 'leave_start');
+                $typeStr = $type !== '' ? " ({$type})" : '';
+                return "LOA submitted{$typeStr}: {$who}, starts {$start}";
+            })(),
+
+            'loa_started' => (function () use ($details, $who): string {
+                $systems = (array)($details['systems'] ?? []);
+                $n       = count($systems);
+                $sysStr  = $n > 0 ? " — {$n} system" . ($n !== 1 ? 's' : '') . ' to suspend' : '';
+                return "LOA leave started: {$who}{$sysStr}";
+            })(),
+
+            'loa_returned' => (function () use ($details, $who): string {
+                $ret = self::d($details, 'actual_return');
+                return "LOA return recorded: {$who} — returned {$ret}";
+            })(),
+
+            'loa_cancelled' => (function () use ($details, $who): string {
+                return "LOA cancelled: {$who}";
+            })(),
+
+            'loa_system_action' => (function () use ($details, $who): string {
+                $id    = $details['loa_event_id'] ?? '?';
+                $sys   = (string)($details['system_name'] ?? 'Unknown System');
+                $phase = (string)($details['phase'] ?? '');
+                $act   = match ($details['action'] ?? '') {
+                    'access_suspended' => 'Access Suspended',
+                    'access_restored'  => 'Access Restored',
+                    'no_access_needed' => 'No Access Needed',
+                    default            => 'Action Logged',
+                };
+                $phaseStr = $phase !== '' ? " [{$phase}]" : '';
+                $tail     = $who !== '' ? " for {$who}" : '';
+                return "LOA #{$id}: {$sys}{$phaseStr} — {$act}{$tail}";
+            })(),
+
+            'loa_export' => (function () use ($details): string {
+                $n = $details['exported_count'] ?? '?';
+                return "LOA events exported: {$n} record(s)";
+            })(),
+
             default => ucwords(str_replace('_', ' ', $action)),
         };
     }
