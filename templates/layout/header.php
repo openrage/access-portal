@@ -51,9 +51,27 @@
                 </div>
             <?php endif; ?>
             <?php if ($user && in_array('admin', $roles, true)): ?>
+                <?php
+                try {
+                    $db = require __DIR__ . '/../../config/database.php';
+                    $hdPdo = \App\Database\Connection::pdo($db);
+                    $hdUnread = (int) $hdPdo->query("SELECT COUNT(*) FROM alert_events WHERE is_acknowledged = FALSE")->fetchColumn();
+                } catch (\Throwable) {
+                    $hdUnread = 0;
+                }
+                ?>
                 <div class="dropdown">
                     <button class="btn btn-nav" type="button">Admin &#9662;</button>
                     <div class="dropdown-menu">
+                        <a href="/admin/alerts" style="<?= $hdUnread > 0 ? 'color:#c53030;font-weight:600' : '' ?>">
+                            &#9888; Alerts
+                            <?php if ($hdUnread > 0): ?>
+                                <span id="alert-nav-badge" style="display:inline-flex;align-items:center;justify-content:center;background:#e53e3e;color:#fff;font-size:0.65rem;font-weight:700;border-radius:10px;min-width:18px;padding:0 4px;height:16px;margin-left:4px">
+                                    <?= $hdUnread ?>
+                                </span>
+                            <?php endif; ?>
+                        </a>
+                        <div class="dropdown-divider"></div>
                         <a href="/admin/access-matrix">Access Matrix</a>
                         <a href="/admin/reconciliation">Reconciliation</a>
                         <div class="dropdown-divider"></div>

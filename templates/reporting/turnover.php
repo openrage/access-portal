@@ -22,7 +22,7 @@
         <div>
             <label style="display:block;font-size:0.8rem;color:#666;margin-bottom:3px;font-weight:500">Period</label>
             <div style="display:flex;gap:4px">
-                <?php foreach (['last12' => 'Last 12 Months', 'ytd' => 'Year to Date', 'custom' => 'Custom Range'] as $val => $lbl): ?>
+                <?php foreach (['mtd' => 'Month to Date', 'qtd' => 'Quarter to Date', 'ytd' => 'Year to Date', 'last12' => 'Last 12 Months', 'custom' => 'Custom Range'] as $val => $lbl): ?>
                 <a href="/reports/turnover?period=<?= $val ?>"
                    style="padding:6px 14px;border-radius:6px;font-size:0.85rem;text-decoration:none;border:1px solid #ddd;
                           <?= $period === $val ? 'background:#2b6cb0;color:#fff;border-color:#2b6cb0' : 'background:#fff;color:#4a5568' ?>">

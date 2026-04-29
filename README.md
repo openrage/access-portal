@@ -1,156 +1,174 @@
 # KCC Access Portal
 
-A secure, database-backed HR workflow portal for **New Hire**, **Transfer**, **Termination**, and **Rehire** processes.
+An **access governance and compliance system** for Kansas Crossing Casino. Bridges the gap between HR events and actual system access — with reconciliation, drift detection, compliance alerting, and full audit evidence for regulators.
 
-## Overall Goal
+---
 
-- Authenticate users via **Active Directory** (AD groups → portal roles: `hr`, `admin`, etc.)
-- Store all HR requests in **PostgreSQL** with full audit trail
-- Maintain a **current-state People model** to support complex access control operations
-- Eventually support reporting, evidence trails, and access reconciliation
+## What It Does
 
-## Current Status
+The portal sits between your HRIS and your downstream systems (Active Directory, CMP, PKMS, SDS, etc.):
 
-The application has been successfully refactored into a clean, maintainable structure:
-- MVC-style architecture with `BaseController`
-- Modern, consistent UI with shared layout and professional styling
-- Full support for New Hire, Transfer, Termination, and Rehire workflows
-- CSRF protection, field-level validation, and audit logging
+- **HR submits events** (New Hire, Transfer, Termination, Rehire) through a structured workflow
+- **IT receives clear, actionable notifications** specifying exactly what access to provision or revoke, derived from the Access Control Matrix
+- **IT logs every action** against the request, creating a timestamped evidence trail
+- **Compliance SLAs are tracked automatically** — terminations must be completed within 72 hours or the portal flags them Out of Compliance
+- **Connectors pull actual access data** from real systems nightly and compare it against what the matrix says should exist
+- **Reconciliation surfaces drift** — ghost accounts, missing access, and orphan accounts — before they become audit findings
+- **Alerts fire automatically** when compliance thresholds are breached, emailing the right people and persisting in the alert history
+
+---
 
 ## Key Features
 
-- Active Directory authentication with role-based access
-- Dashboard with summary statistics
-- Full HR workflows with validation and CSRF protection
-- Access Control Matrix (Systems linked to Job Codes)
-- **New Hire**: Onboard new employees with badge, prox card, and job codes
-- **Transfer**: Update employee positions and prox card details
-- **Termination**: Safely terminate employees and archive their positions
-- **Rehire**: Reactivate terminated employees with original badge numbers and updated details
-- Comprehensive audit logging (`/hr/audit-log`)
-- Clean form validation with error display and form repopulation
-- Terminated employees list with rehire actions
-- Search, pagination, and CSV export on major lists
-- Email notifications to helpdesk after every HR action
+### HR Workflows
+- New Hire, Transfer, Termination, Rehire — fully validated, CSRF-protected, audit-logged
+- Email notifications to helpdesk after every submission
+- Never Started workflow for new-hire no-shows
+- Prox card, department, job code, and custom field management
 
-## Development Roadmap
+### IT Action Logging
+- Log access grants, revocations, notes, and system-specific actions per request
+- Bulk action logging for requests touching multiple systems
+- Request timeline view — see every IT action with actor and timestamp
 
-### Phase 1: Foundation (Completed)
-- [x] Refactor to Controllers + Templates + BaseController
-- [x] Modern UI styling and layout
-- [x] Dashboard with key metrics
-- [x] Flash message system
+### Compliance Tracking
+- 72-hour termination SLA with auto-flagging (`Out of Compliance` status)
+- Never Started 72-hour revocation window
+- Compliance Dashboard with ghost access risk scoring (Critical / High / Medium / Low)
+- Termination compliance metrics over configurable periods
 
-### Phase 2: Security & Reliability (Mostly Complete)
-- [x] CSRF protection on all forms
-- [x] Field-level validation with specific error messages
-- [x] BaseController refactor (reduced duplication)
-- [x] Audit logging for all HR actions + viewer page (`/hr/audit-log`)
+### Connector Framework
+- Connectors for ActiveDirectory, CMP, PKMS, SDS — extensible to any system
+- Raw imports staged separately; HR-managed People table stays authoritative
+- Run manually from `/admin/connectors` or via cron job
 
-### Phase 3: Core Features (Complete)
-- [x] Implement **Rehire** workflow
-- [x] Pagination and search/filter on lists
-- [x] Export functionality (CSV/PDF)
-- [x] Access Control Matrix
-- [x] Email notifications to helpdesk
-- [x] Role-based access control improvements
-- [ ] Basic reporting dashboard
+### Reconciliation Engine
+- Compares expected access (Access Control Matrix + job codes) against actual connector data
+- Detects: ghost accounts, missing access, extra access, orphan accounts
+- Manual link/unlink, service account flagging, bulk link for fast resolution
+- Per-source-system filtering, confidence scoring, full admin UI
 
-### Phase 4: Advanced / Nice-to-have
-- [ ] Mobile responsiveness enhancements
-- [ ] Advanced reporting and reconciliation tools
+### Reporting Suite
+| Report | Path |
+|--------|------|
+| HR Activity (counts, trends, pending) | `/reports/hr-activity` |
+| Employee Movement | `/reports/employee-movement` |
+| Turnover with department breakdown | `/reports/turnover` |
+| Service Anniversaries | `/reports/anniversaries` |
+| HR Compliance (SLA, never-started, data gaps) | `/reports/hr-compliance` |
+| Reconciliation Report | `/reports/reconciliation` |
+| Ghost Access | `/reports/ghost-access` |
+| Access Matrix Coverage | `/reports/access-matrix` |
+| Audit Trail | `/reports/audit-trail` |
+| Ghost Compliance Dashboard | `/reports/compliance` |
 
-## Technical Architecture Overview
+All reports are filterable and CSV-exportable with metadata headers.
 
-- **Routing**: Custom lightweight Router in `src/Http/Router.php`
-- **Controllers**: Extend `BaseController` (in `src/Controllers/`)
-- **Views**: PHP templates in `templates/` with shared `layout/header.php` and `footer.php`
-- **Data Access**: Repository pattern in `src/Repositories/`
-- **Database**: PostgreSQL via PDO
-- **Security**: CSRF protection, role checks, audit logging
-- **Connector Framework**: Self-contained connectors in `src/Connectors/`, discovered automatically and manageable from `/admin/connectors`
+### Alerting System
+- Configurable rules: Ghost Access, Overdue Termination, High Recon Drift, Never-Started, High Manual Interventions
+- Email notifications to configurable recipients
+- Dedup suppression (no spam within configurable window)
+- Acknowledge / Acknowledge All workflow
+- Dashboard badge and nav counter for unread alerts
+- Full audit trail for all alert actions
 
-## Connector Framework
+### User & Role Management
+- AD Group → Portal Role mappings (no config file edits required)
+- Manual role overrides per user
+- Roles: `admin`, `hr`, `reports`, `auditor`
 
-The connector framework is built for easy third-party integration. Each connector lives inside its own folder below `src/Connectors/` and includes:
+---
 
-- `Connector` code implementing `App\Connectors\ConnectorInterface`
-- `config.php` with default values and admin schema
-- `README.md` with connector-specific documentation
-- `migrations/` for connector-specific SQL
-Connectors import raw discoveries into a staging table (`connector_imports`) so the master `people` table remains HR-managed and reconciliation-ready.
-### Adding a new connector
+## Technical Stack
 
-1. Create a folder under `src/Connectors/YourConnector/`.
-2. Add `YourConnectorConnector.php` implementing `App\Connectors\ConnectorInterface`.
-3. Add `config.php` with `default` values and `schema` fields.
-4. Add connector migrations under `src/Connectors/YourConnector/migrations/`.
-5. Run `php bin/migrate.php` to apply the new connector SQL.
-6. Configure and run from `/admin/connectors`.
+| Layer | Technology |
+|-------|-----------|
+| Language | PHP 8.3+ (`strict_types=1`) |
+| Database | PostgreSQL |
+| ORM / Data | Repository pattern via PDO |
+| Routing | Custom lightweight `Router` + `Response` |
+| Views | PHP templates with shared layout |
+| Auth | Active Directory via LDAP |
+| Email | PHPMailer + native `mail()` fallback |
+| Security | CSRF (rotating token), role guards, audit log |
 
-### How the manager works
+---
 
-- `ConnectorManager` scans `src/Connectors/*` for valid connector folders.
-- `ConnectorConfigRepository` persists connector settings.
-- `ConnectorRunRepository` stores history for manual or scheduled runs.
-- Connector execution is audit-logged and surfaced in the admin UI.
+## Directory Structure
 
-## HR Workflows
-
-### New Hire (`/hr/new-hire`)
-- Create a new employee record with badge number, prox card, name, and initial job codes
-- Sets employee status to **active**
-- Creates HR request of type `new_hire`
-
-### Transfer (`/hr/transfer`)
-- Update an active employee's job codes, prox card, or other details
-- Tracks which positions are being added/removed
-- Maintains full audit trail of position changes
-- Creates HR request of type `transfer`
-
-### Termination (`/hr/termination`)
-- Terminate an active employee
-- Automatically ends all active job code assignments with effective date
-- Sets employee status to **terminated**
-- Creates HR request of type `termination`
-
-### Rehire (`/hr/rehire`)
-- Reactivate a previously terminated employee
-- Reuses original badge number (prevents duplicate badge numbers)
-- Updates prox card and job codes as needed
-- Shows employee's previous positions for reference
-- Sets employee status back to **active**
-- Creates HR request of type `rehire`
-- Access terminated employees list via `/hr/terminated-people`
-
-**Directory Structure**
-public/                 # Web root (only index.php exposed)
+```
+public/             Web root — only index.php is exposed
 src/
-├── Controllers/        # HrController, AuthController, BaseController, etc.
-├── Http/               # Router, Response, Flash
-├── Repositories/       # Data access layer
-├── Security/           # Session management
-├── Views/              # Template renderer
-├── Database/           # Connection
-└── ...
-templates/              # All view files
-migrations/             # Numbered SQL migrations
-config/                 # Configuration
+  Controllers/      HrController, AdminController, AlertController, …
+  Services/         AlertService, ReconciliationService, AuditSummary
+  Repositories/     Data access layer (one class per entity)
+  Connectors/       ActiveDirectory/, CMP/, PKMS/, SDS/ (self-contained)
+  Http/             Router, Response, Flash
+  Security/         Session (CSRF, roles, login)
+  Views/            Template renderer
+  Database/         Connection singleton
+templates/
+  admin/            Admin UI templates (alerts, reconciliation, matrix, …)
+  hr/               HR workflow templates
+  reporting/        Report templates
+  people/           People directory and edit
+  layout/           Shared header/footer
+config/             Runtime config (database, email, compliance, alerts, ad, session)
+migrations/         Numbered SQL migrations (001–032)
+docs/               Pilot guide, quickstart guides, architecture, governance
+bin/                CLI scripts (migrate.php, reconcile.php)
+```
 
+---
 
-## Prompts for LLM / Copilot
+## Getting Started (Development)
 
-**Base Context Prompt (use at the start of new sessions):**
-You are helping build the KCC Access Portal.Project Context:PHP 8.3+ with declare(strict_types=1)
-PostgreSQL database
-Custom lightweight Router + Response + Flash system
-Controllers extend BaseController in src/Controllers/
-Templates in templates/ using layout/header.php and layout/footer.php
-Full audit logging and email notifications
-Access Matrix for Systems  Job Codes
-Use $this->render(), $this->checkCsrfToken(), and validation helpers from BaseController
-Audit logging via $this->logAction()
+```bash
+# 1. Apply all migrations
+php bin/migrate.php
 
-Current file: [filename]
-Task: [your task]Follow existing patterns strictly. Keep code clean, secure, and maintainable.
-After major features, update documentation.
+# 2. Configure connections
+cp config/database.php.example config/database.php   # set credentials
+cp config/ad.php.example config/ad.php               # set LDAP settings
+
+# 3. Serve (via nginx/Apache or built-in for local dev)
+php -S localhost:8080 -t public/
+
+# 4. Run a connector import
+# Via UI: /admin/connectors → Run Now
+# Via CLI: php bin/reconcile.php (runs full reconciliation pipeline)
+```
+
+---
+
+## Governance Model
+
+This system is the **source of truth for access rights and entitlements**. The HRIS remains the source of truth for identity and employment status. We deliberately maintain this separation for stronger controls and cleaner audit outcomes. See [docs/governance-model.md](docs/governance-model.md).
+
+**Do not build:** performance evaluations, time & attendance, payroll, or discipline tracking. If a feature primarily serves HR processes rather than access governance, it is out of scope.
+
+---
+
+## Adding a New Connector
+
+1. Create `src/Connectors/YourConnector/`
+2. Implement `ConnectorInterface` in `YourConnectorConnector.php`
+3. Add `config.php` with `default` values and `schema` fields for the admin UI
+4. Add `migrations/001_initial.sql` for any connector-specific tables
+5. Run `php bin/migrate.php`
+6. Configure and run from `/admin/connectors`
+
+## Adding a New Alert Type
+
+1. Add the rule key to `config/alerts.php` under `rules`
+2. Add a private `checkYourType(string $triggeredBy): array` method in `src/Services/AlertService.php`
+3. Call it from `AlertService::detect()`
+
+---
+
+## Health Checks
+
+| Check | URL | Expected |
+|-------|-----|---------|
+| App alive | `/health` | `200 OK` |
+| Database connected | `/dbcheck` | `200 DB OK: <timestamp>` |

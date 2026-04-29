@@ -13,6 +13,7 @@ use App\Repositories\ReconciliationResultRepository;
 use App\Repositories\AuditLogRepository;
 use App\Repositories\DepartmentRepository;
 use App\Connectors\ConnectorManager;
+use App\Repositories\AlertRepository;
 use PDO;
 
 class HomeController extends BaseController
@@ -78,6 +79,7 @@ class HomeController extends BaseController
         $connectors   = [];
         $recentAudit  = [];
         $adminCounts  = [];
+        $unreadAlerts = 0;
 
         if ($isAdmin) {
             $reconRepo       = new ReconciliationResultRepository($pdo);
@@ -87,6 +89,7 @@ class HomeController extends BaseController
             $reconSummary = $reconRepo->getSourceSystemSummary();
             $connectors   = array_values($manager->getAllConnectorDefinitions());
             $recentAudit  = $auditRepo->getRecent(8);
+            $unreadAlerts = (new AlertRepository($pdo))->countUnacknowledged();
 
             $totalCorrect = 0;
             $totalGhost   = 0;
@@ -129,6 +132,7 @@ class HomeController extends BaseController
             'connectors'          => $connectors,
             'recentAudit'         => $recentAudit,
             'adminCounts'         => $adminCounts,
+            'unreadAlerts'        => $unreadAlerts,
         ]);
 
         return new Response(200, ['Content-Type' => 'text/html; charset=utf-8'], $html);

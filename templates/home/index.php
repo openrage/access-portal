@@ -185,6 +185,44 @@ $auditActionLabels = [
 <!-- ── Admin sections ─────────────────────────────────────────────────── -->
 <?php if ($isAdmin): ?>
 
+<!-- ── Compliance Alerts Widget ───────────────────────────────────────── -->
+<?php if (isset($unreadAlerts) && $unreadAlerts > 0): ?>
+<section class="dash-section">
+    <h3 class="dash-section-title">
+        Compliance Alerts
+        <a href="/admin/alerts" class="section-link">View all →</a>
+    </h3>
+    <a href="/admin/alerts?is_acknowledged=0"
+       style="display:flex;align-items:center;gap:18px;background:#fff5f5;border:1px solid #feb2b2;border-left:5px solid #e53e3e;border-radius:8px;padding:14px 20px;text-decoration:none;color:inherit">
+        <span style="font-size:2rem;line-height:1">&#9888;</span>
+        <div>
+            <div style="font-weight:700;font-size:1.05rem;color:#c53030">
+                <?= $unreadAlerts ?> unread compliance alert<?= $unreadAlerts !== 1 ? 's' : '' ?>
+            </div>
+            <div style="font-size:0.84rem;color:#742a2a;margin-top:2px">
+                Review and acknowledge open compliance findings.
+            </div>
+        </div>
+    </a>
+</section>
+<?php elseif (isset($unreadAlerts)): ?>
+<section class="dash-section">
+    <h3 class="dash-section-title">
+        Compliance Alerts
+        <a href="/admin/alerts" class="section-link">View all →</a>
+    </h3>
+    <div style="display:flex;align-items:center;gap:14px;background:#f0fff4;border:1px solid #9ae6b4;border-radius:8px;padding:12px 18px">
+        <span style="font-size:1.3rem;color:#276749">&#10003;</span>
+        <span style="font-size:0.9rem;color:#276749;font-weight:600">No unread compliance alerts.</span>
+        <a href="/admin/alerts/run" style="display:none"></a>
+        <form method="POST" action="/admin/alerts/run" style="margin-left:auto">
+            <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(\App\Security\Session::csrfToken(), ENT_QUOTES, 'UTF-8') ?>">
+            <button type="submit" class="btn btn-secondary" style="font-size:0.82rem;padding:4px 12px">Run Detection</button>
+        </form>
+    </div>
+</section>
+<?php endif; ?>
+
 <!-- ── Reconciliation Health ──────────────────────────────────────────── -->
 <section class="dash-section">
     <h3 class="dash-section-title">

@@ -927,7 +927,16 @@ class ReportingController extends BaseController
     {
         $period = $this->getQuery('period') ?: 'last12';
 
-        if ($period === 'ytd') {
+        if ($period === 'mtd') {
+            $dateFrom = date('Y-m-01');
+            $dateTo   = date('Y-m-d');
+            $label    = 'Month to Date (' . date('F Y') . ')';
+        } elseif ($period === 'qtd') {
+            $qStart   = (int)ceil((int)date('n') / 3) * 3 - 2;
+            $dateFrom = date('Y-') . str_pad((string)$qStart, 2, '0', STR_PAD_LEFT) . '-01';
+            $dateTo   = date('Y-m-d');
+            $label    = 'Quarter to Date (Q' . (int)ceil(date('n') / 3) . ' ' . date('Y') . ')';
+        } elseif ($period === 'ytd') {
             $dateFrom = date('Y-01-01');
             $dateTo   = date('Y-m-d');
             $label    = 'Year to Date (' . date('Y') . ')';
