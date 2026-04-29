@@ -34,9 +34,39 @@ Contribution points:
 | Menu item (`addMenuItem`) | HR / Admin / Reports dropdown in the top nav, role-gated |
 | Route (`addRoute`)        | Wired into the existing `App\Http\Router`, `/m/{key}/...` only |
 | Widget (`addWidget`)      | Home dashboard "Modules" section, role-gated |
-| Report type (`addReportType`) | Future: surfaced under `/reports`, role-gated |
+| Report type (`addReportType`) | Card on `/reports` page, role-gated |
 
-Author guide: [modules/README.md](../modules/README.md). Working example: `modules/leave-management/`.
+### Module File Layout
+
+A production module typically contains:
+
+```
+modules/{key}/
+  module.json            — manifest (required)
+  {Bootstrap}.php        — extends App\Core\Module; calls require_once on sibling files,
+                           runs install.sql in init(), registers routes in register()
+  {Key}Controller.php    — extends App\Controllers\BaseController; route handlers as
+                           instance methods; owns renderModule() for module-scoped templates
+  {Key}Repository.php    — PDO-based data access; module-owned tables only
+  install.sql            — CREATE TABLE IF NOT EXISTS … run idempotently by init()
+  templates/
+    index.php            — list / dashboard view
+    new.php              — creation form
+    detail.php           — detail / action view
+    history.php          — report / historical view
+```
+
+The bootstrap's `init()` runs `install.sql` on every boot (idempotent via `IF NOT EXISTS`) so modules are self-installing. The bootstrap's `register()` `require_once`s sibling PHP files before registering handlers, since the module directory is not on the Composer autoload path.
+
+### Module-Owned Tables
+
+Each module manages its own schema. Core tables (`people`, `hr_requests`, `job_codes`, `systems`, etc.) are read-only from modules. Modules write only to tables they own.
+
+| Module | Table(s) |
+|--------|----------|
+| `leave-management` | `loa_events` |
+
+Author guide: [modules/README.md](../modules/README.md). Reference implementation: `modules/leave-management/`.
 
 ## Reporting Layer
 

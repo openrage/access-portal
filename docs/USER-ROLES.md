@@ -1,6 +1,6 @@
 # KCC Access Portal — User Roles & Permissions
 
-**Version:** 1.1  
+**Version:** 1.2  
 **Last Updated:** April 2026
 
 ---
@@ -77,6 +77,13 @@ Focused on day-to-day HR workflow operations.
 - Mark new hires as Never Started
 - View request history and details
 
+### Leave Management (LOA Module)
+- Submit LOA events (`/m/leave-management/new`)
+- Approve, start, and cancel LOA events
+- Record employee returns
+- View active LOA dashboard (`/m/leave-management`)
+- View full LOA history and export (`/m/leave-management/history`)
+
 ### Reports
 All HR reports and compliance dashboards are available to the `hr` role:
 - **Executive Summary Dashboard** (`/reports/executive`)
@@ -85,6 +92,7 @@ All HR reports and compliance dashboards are available to the `hr` role:
 - Turnover Report (`/reports/turnover`)
 - Service Anniversaries (`/reports/anniversaries`)
 - HR Compliance Report (`/reports/hr-compliance`)
+- Leave History Report (`/m/leave-management/history`)
 - Ghost Compliance Dashboard (`/reports/compliance`)
 - Audit Trail Report (`/reports/audit-trail`)
 - Audit Log — view only (`/hr/audit-log`)

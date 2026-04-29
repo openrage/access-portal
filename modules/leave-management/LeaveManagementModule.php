@@ -6,101 +6,93 @@ namespace Modules\LeaveManagement;
 
 use App\Core\Module;
 use App\Core\ModuleRegistry;
-use App\Http\Response;
-use App\Security\Session;
+use App\Database\Connection;
 
 /**
- * Leave Management Module — Example
+ * Leave Management Module
  *
- * Frames "leave of absence" as an access-governance event:
- *   On LOA  → access should be SUSPENDED (not removed)
+ * Frames leave-of-absence as an access-governance event:
+ *   On LOA    → access is SUSPENDED (not removed) — entitlements preserved
  *   On return → access RESTORED to prior state
  *
- * This is intentionally a stub.  It demonstrates how to:
- *   - register a route
- *   - add a menu item to the HR dropdown
- *   - add a dashboard widget
- *   - add a card to /reports
- *
- * Module data lives ONLY in the module — no core schemas are touched.
+ * Intentionally out of scope: leave balance, accruals, scheduling, payroll.
+ * In scope: who is on leave, what access is affected, full audit trail.
  */
 final class LeaveManagementModule extends Module
 {
+    public function init(): void
+    {
+        require_once __DIR__ . '/LeaveEventRepository.php';
+        try {
+            $cfg = require __DIR__ . '/../../config/database.php';
+            $pdo = Connection::pdo($cfg);
+            $pdo->exec((string) file_get_contents(__DIR__ . '/install.sql'));
+        } catch (\Throwable $e) {
+            error_log('LeaveManagement schema init failed: ' . $e->getMessage());
+        }
+    }
+
     public function register(ModuleRegistry $registry): void
     {
-        // Routes — must live under /m/leave-management/
-        $registry->addRoute('GET', '/m/leave-management',          [self::class, 'index'], 'hr');
-        $registry->addRoute('GET', '/m/leave-management/policies', [self::class, 'policies'], 'hr');
+        require_once __DIR__ . '/LeaveEventRepository.php';
+        require_once __DIR__ . '/LeaveController.php';
 
-        // HR menu item
+        // Routes
+        $registry->addRoute('GET',  '/m/leave-management',          [LeaveController::class, 'index'],      'hr');
+        $registry->addRoute('GET',  '/m/leave-management/new',       [LeaveController::class, 'newForm'],    'hr');
+        $registry->addRoute('POST', '/m/leave-management/new',       [LeaveController::class, 'newSubmit'],  'hr');
+        $registry->addRoute('GET',  '/m/leave-management/detail',    [LeaveController::class, 'detail'],     'hr');
+        $registry->addRoute('POST', '/m/leave-management/approve',   [LeaveController::class, 'approve'],    'hr');
+        $registry->addRoute('POST', '/m/leave-management/start',     [LeaveController::class, 'startLeave'], 'hr');
+        $registry->addRoute('POST', '/m/leave-management/return',    [LeaveController::class, 'markReturn'], 'hr');
+        $registry->addRoute('POST', '/m/leave-management/cancel',    [LeaveController::class, 'cancel'],     'hr');
+        $registry->addRoute('GET',  '/m/leave-management/history',   [LeaveController::class, 'history'],    'hr');
+        $registry->addRoute('GET',  '/m/leave-management/export',    [LeaveController::class, 'export'],     'hr');
+
+        // HR dropdown menu item
         $registry->addMenuItem('hr', [
             'label' => 'Leave of Absence',
             'url'   => '/m/leave-management',
             'icon'  => '&#9201;',
         ]);
 
-        // Dashboard widget — visible to HR + admin
+        // Dashboard widget
         $registry->addWidget('leave-loa-overview', function (): string {
-            return '<div style="font-size:0.86rem;font-weight:600;color:#2d3748;margin-bottom:6px">Leave of Absence (Module)</div>'
-                 . '<div style="font-size:0.82rem;color:#718096;margin-bottom:10px">Tracks LOA events as access-suspension triggers.</div>'
-                 . '<a href="/m/leave-management" style="font-size:0.82rem;color:#3182ce;text-decoration:none">Open Leave Management &rsaquo;</a>';
+            try {
+                $cfg          = require __DIR__ . '/../../config/database.php';
+                $pdo          = Connection::pdo($cfg);
+                $repo         = new LeaveEventRepository($pdo);
+                $onLeave      = $repo->countByStatus(['on_leave']);
+                $pending      = $repo->countByStatus(['pending']);
+                $approved     = $repo->countByStatus(['approved']);
+            } catch (\Throwable) {
+                $onLeave = $pending = $approved = '—';
+            }
+
+            $activeTotal = is_int($onLeave) && is_int($pending) && is_int($approved)
+                ? $onLeave + $pending + $approved
+                : '—';
+
+            return '<div style="font-size:0.86rem;font-weight:600;color:#2d3748;margin-bottom:8px">&#9201; Leave of Absence</div>'
+                . '<div style="display:flex;gap:20px;margin-bottom:10px">'
+                . '<div style="text-align:center">'
+                .   '<div style="font-size:1.8rem;font-weight:700;color:#c05621">' . $onLeave . '</div>'
+                .   '<div style="font-size:0.75rem;color:#718096;line-height:1.2">On Leave</div>'
+                . '</div>'
+                . '<div style="text-align:center">'
+                .   '<div style="font-size:1.8rem;font-weight:700;color:#d69e2e">' . $activeTotal . '</div>'
+                .   '<div style="font-size:0.75rem;color:#718096;line-height:1.2">Total Active</div>'
+                . '</div>'
+                . '</div>'
+                . '<a href="/m/leave-management" style="font-size:0.82rem;color:#3182ce;text-decoration:none">Manage Leave Events &rsaquo;</a>';
         }, 'home', 'hr');
 
-        // Add a card to /reports
+        // Report card
         $registry->addReportType('leave-history', [
             'label'       => 'Leave History',
-            'url'         => '/m/leave-management',
-            'description' => 'Historical LOA events used to drive access suspension/restore.',
+            'url'         => '/m/leave-management/history',
+            'description' => 'Full audit trail of LOA governance events — access suspensions, approvals, and returns.',
             'icon'        => '&#9201;',
         ]);
-    }
-
-    // =========================================================
-    // Controller methods (invoked by the router)
-    // =========================================================
-
-    public static function index(): Response
-    {
-        if (!Session::hasRole('hr') && !Session::hasRole('admin')) {
-            return self::denied();
-        }
-
-        $html = self::renderTemplate('index', [
-            'pageTitle' => 'Leave of Absence',
-            'rows'      => [],
-        ]);
-        return new Response(200, ['Content-Type' => 'text/html; charset=utf-8'], $html);
-    }
-
-    public static function policies(): Response
-    {
-        if (!Session::hasRole('hr') && !Session::hasRole('admin')) {
-            return self::denied();
-        }
-        $html = self::renderTemplate('index', [
-            'pageTitle' => 'Leave Policies',
-            'rows'      => [],
-        ]);
-        return new Response(200, ['Content-Type' => 'text/html; charset=utf-8'], $html);
-    }
-
-    private static function denied(): Response
-    {
-        return new Response(403, ['Content-Type' => 'text/html; charset=utf-8'],
-            '<h1>403 Forbidden</h1><p>HR role required.</p>');
-    }
-
-    private static function renderTemplate(string $name, array $data): string
-    {
-        $path = __DIR__ . '/templates/' . $name . '.php';
-        if (!is_file($path)) {
-            throw new \RuntimeException("Module template not found: {$path}");
-        }
-        extract($data, EXTR_SKIP);
-        ob_start();
-        require __DIR__ . '/../../templates/layout/header.php';
-        require $path;
-        require __DIR__ . '/../../templates/layout/footer.php';
-        return (string) ob_get_clean();
     }
 }
