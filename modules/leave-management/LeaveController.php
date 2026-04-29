@@ -165,6 +165,27 @@ final class LeaveController extends BaseController
             'loa_event_id'  => $id,
         ]);
 
+        $loaConfig      = require __DIR__ . '/config.php';
+        $onlySystems    = $loaConfig['it_checklist_systems'] ?? [];
+        $emailSystems   = empty($onlySystems) ? $systemNames : array_values(array_filter(
+            $systemNames,
+            fn($n) => in_array(strtolower($n), array_map('strtolower', $onlySystems), true)
+        ));
+
+        $this->sendHrNotification('loa_submitted', [
+            'first_name'       => $person['first_name'] ?? '',
+            'last_name'        => $person['last_name']  ?? '',
+            'badge_number'     => $badge,
+            'effective_date'   => $start,
+            'submitted_by'     => $user['username'] ?? 'unknown',
+            'leave_type'       => $type,
+            'leave_start'      => $start,
+            'expected_return'  => $expRet,
+            'access_action'    => $action,
+            'affected_systems' => $emailSystems,
+            'notes'            => $notes,
+        ], 'LOA - ' . $employeeName . ' - ' . $start);
+
         Flash::set('success', "LOA event submitted for {$employeeName}.");
         header("Location: /m/leave-management/detail?id={$id}");
         exit;
@@ -281,6 +302,27 @@ final class LeaveController extends BaseController
             'systems'       => json_decode($row['affected_systems'] ?? '[]', true),
             'loa_event_id'  => $id,
         ]);
+
+        $loaConfig    = require __DIR__ . '/config.php';
+        $onlySystems  = $loaConfig['it_checklist_systems'] ?? [];
+        $allSystems   = json_decode($row['affected_systems'] ?? '[]', true) ?: [];
+        $emailSystems = empty($onlySystems) ? $allSystems : array_values(array_filter(
+            $allSystems,
+            fn($n) => in_array(strtolower($n), array_map('strtolower', $onlySystems), true)
+        ));
+
+        $nameParts = explode(' ', $row['employee_name'], 2);
+        $this->sendHrNotification('loa_returned', [
+            'first_name'       => $nameParts[0] ?? $row['employee_name'],
+            'last_name'        => $nameParts[1] ?? '',
+            'badge_number'     => $row['badge_number'],
+            'effective_date'   => $actualReturn,
+            'submitted_by'     => $user['username'] ?? 'unknown',
+            'leave_type'       => $row['leave_type'],
+            'actual_return'    => $actualReturn,
+            'access_action'    => $row['access_action'],
+            'affected_systems' => $emailSystems,
+        ], 'LOA Return - ' . $row['employee_name']);
 
         Flash::set('success', "Return recorded for {$row['employee_name']} on {$actualReturn}. Restore access per governance policy.");
         header("Location: /m/leave-management/detail?id={$id}");
