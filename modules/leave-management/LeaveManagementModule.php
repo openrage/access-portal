@@ -38,16 +38,15 @@ final class LeaveManagementModule extends Module
         require_once __DIR__ . '/LeaveController.php';
 
         // Routes
-        $registry->addRoute('GET',  '/m/leave-management',          [LeaveController::class, 'index'],      'hr');
-        $registry->addRoute('GET',  '/m/leave-management/new',       [LeaveController::class, 'newForm'],    'hr');
-        $registry->addRoute('POST', '/m/leave-management/new',       [LeaveController::class, 'newSubmit'],  'hr');
-        $registry->addRoute('GET',  '/m/leave-management/detail',    [LeaveController::class, 'detail'],     'hr');
-        $registry->addRoute('POST', '/m/leave-management/approve',   [LeaveController::class, 'approve'],    'hr');
-        $registry->addRoute('POST', '/m/leave-management/start',     [LeaveController::class, 'startLeave'], 'hr');
-        $registry->addRoute('POST', '/m/leave-management/return',    [LeaveController::class, 'markReturn'], 'hr');
-        $registry->addRoute('POST', '/m/leave-management/cancel',    [LeaveController::class, 'cancel'],     'hr');
-        $registry->addRoute('GET',  '/m/leave-management/history',   [LeaveController::class, 'history'],    'hr');
-        $registry->addRoute('GET',  '/m/leave-management/export',    [LeaveController::class, 'export'],     'hr');
+        $registry->addRoute('GET',  '/m/leave-management',         [LeaveController::class, 'index'],      'hr');
+        $registry->addRoute('GET',  '/m/leave-management/new',      [LeaveController::class, 'newForm'],    'hr');
+        $registry->addRoute('POST', '/m/leave-management/new',      [LeaveController::class, 'newSubmit'],  'hr');
+        $registry->addRoute('GET',  '/m/leave-management/detail',   [LeaveController::class, 'detail'],     'hr');
+        $registry->addRoute('POST', '/m/leave-management/start',    [LeaveController::class, 'startLeave'], 'hr');
+        $registry->addRoute('POST', '/m/leave-management/return',   [LeaveController::class, 'markReturn'], 'hr');
+        $registry->addRoute('POST', '/m/leave-management/cancel',   [LeaveController::class, 'cancel'],     'hr');
+        $registry->addRoute('GET',  '/m/leave-management/history',  [LeaveController::class, 'history'],    'hr');
+        $registry->addRoute('GET',  '/m/leave-management/export',   [LeaveController::class, 'export'],     'hr');
 
         // HR dropdown menu item
         $registry->addMenuItem('hr', [
@@ -62,15 +61,14 @@ final class LeaveManagementModule extends Module
                 $cfg          = require __DIR__ . '/../../config/database.php';
                 $pdo          = Connection::pdo($cfg);
                 $repo         = new LeaveEventRepository($pdo);
-                $onLeave      = $repo->countByStatus(['on_leave']);
-                $pending      = $repo->countByStatus(['pending']);
-                $approved     = $repo->countByStatus(['approved']);
+                $onLeave = $repo->countByStatus(['on_leave']);
+                $pending = $repo->countByStatus(['pending']);
             } catch (\Throwable) {
-                $onLeave = $pending = $approved = '—';
+                $onLeave = $pending = '—';
             }
 
-            $activeTotal = is_int($onLeave) && is_int($pending) && is_int($approved)
-                ? $onLeave + $pending + $approved
+            $activeTotal = is_int($onLeave) && is_int($pending)
+                ? $onLeave + $pending
                 : '—';
 
             return '<div style="font-size:0.86rem;font-weight:600;color:#2d3748;margin-bottom:8px">&#9201; Leave of Absence</div>'

@@ -1,16 +1,14 @@
 <?php
 $statusLabel = [
-    'pending'  => 'Pending',
-    'approved' => 'Approved',
-    'on_leave' => 'On Leave',
-    'returned' => 'Returned',
+    'pending'   => 'Submitted',
+    'on_leave'  => 'On Leave',
+    'returned'  => 'Returned',
     'cancelled' => 'Cancelled',
 ];
 $statusBadge = [
-    'pending'  => 'badge-warning',
-    'approved' => 'badge-info',
-    'on_leave' => 'badge-orange',
-    'returned' => 'badge-success',
+    'pending'   => 'badge-warning',
+    'on_leave'  => 'badge-orange',
+    'returned'  => 'badge-success',
     'cancelled' => 'badge-secondary',
 ];
 $typeLabel = [
@@ -46,30 +44,16 @@ $actionLabel = [
 </div>
 
 <!-- Stat cards -->
-<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:24px">
+<div style="display:grid;grid-template-columns:repeat(2,1fr);gap:12px;margin-bottom:24px">
     <div style="background:#fffaf0;border:1px solid #fbd38d;border-left:4px solid #d69e2e;border-radius:8px;padding:14px 18px">
         <div style="font-size:1.9rem;font-weight:700;color:#744210"><?= (int)($counts['pending'] ?? 0) ?></div>
-        <div style="font-size:0.82rem;color:#975a16;font-weight:600;margin-top:2px">Pending Approval</div>
-    </div>
-    <div style="background:#ebf8ff;border:1px solid #bee3f8;border-left:4px solid #3182ce;border-radius:8px;padding:14px 18px">
-        <div style="font-size:1.9rem;font-weight:700;color:#2b6cb0"><?= (int)($counts['approved'] ?? 0) ?></div>
-        <div style="font-size:0.82rem;color:#2c5282;font-weight:600;margin-top:2px">Approved / Starting</div>
+        <div style="font-size:0.82rem;color:#975a16;font-weight:600;margin-top:2px">Submitted</div>
     </div>
     <div style="background:#fff5eb;border:1px solid #fbd38d;border-left:4px solid #dd6b20;border-radius:8px;padding:14px 18px">
         <div style="font-size:1.9rem;font-weight:700;color:#c05621"><?= (int)($counts['on_leave'] ?? 0) ?></div>
         <div style="font-size:0.82rem;color:#7b341e;font-weight:600;margin-top:2px">Currently On Leave</div>
     </div>
 </div>
-
-<?php if (!empty($counts['pending'])): ?>
-<div style="background:#fffaf0;border:1px solid #fbd38d;border-left:5px solid #d69e2e;border-radius:6px;padding:12px 16px;margin-bottom:16px;display:flex;align-items:center;gap:10px">
-    <span style="font-size:1.1rem">&#9201;</span>
-    <div>
-        <strong style="color:#744210"><?= (int)$counts['pending'] ?> event<?= $counts['pending'] !== 1 ? 's' : '' ?> awaiting approval</strong>
-        <span style="font-size:0.86rem;color:#744210"> &mdash; review and approve to trigger access suspension on the leave start date.</span>
-    </div>
-</div>
-<?php endif; ?>
 
 <div class="table-wrapper">
     <table>

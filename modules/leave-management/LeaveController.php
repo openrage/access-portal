@@ -40,7 +40,7 @@ final class LeaveController extends BaseController
         $repo = $this->repo();
         $rows = $repo->listActive(200, 0);
 
-        $counts = ['pending' => 0, 'approved' => 0, 'on_leave' => 0];
+        $counts = ['pending' => 0, 'on_leave' => 0];
         foreach ($rows as $r) {
             if (isset($counts[$r['status']])) {
                 $counts[$r['status']]++;
@@ -150,7 +150,7 @@ final class LeaveController extends BaseController
             'loa_event_id'  => $id,
         ]);
 
-        Flash::set('success', "LOA event created for {$employeeName}. Pending HR approval.");
+        Flash::set('success', "LOA event submitted for {$employeeName}.");
         header("Location: /m/leave-management/detail?id={$id}");
         exit;
     }
@@ -179,39 +179,6 @@ final class LeaveController extends BaseController
     // State transitions
     // =========================================================
 
-    public function approve(): Response
-    {
-        $this->requireHrOrAdmin();
-        $this->checkCsrfToken('/m/leave-management');
-
-        $id   = (int) ($_POST['id'] ?? 0);
-        $repo = $this->repo();
-        $row  = $repo->findById($id);
-
-        if (!$row || $row['status'] !== 'pending') {
-            Flash::set('error', 'This event cannot be approved.');
-            header("Location: /m/leave-management/detail?id={$id}");
-            exit;
-        }
-
-        $user = Session::user();
-        $repo->updateStatus($id, 'approved', ['approved_by' => $user['username'] ?? 'unknown']);
-
-        $this->logAction('loa_approved', [
-            'badge_number'  => $row['badge_number'],
-            'employee'      => $row['employee_name'],
-            'leave_start'   => $row['leave_start'],
-            'access_action' => $row['access_action'],
-            'systems'       => json_decode($row['affected_systems'] ?? '[]', true),
-            'loa_event_id'  => $id,
-        ]);
-
-        Flash::set('success', "LOA approved for {$row['employee_name']}. " .
-            ucfirst($row['access_action']) . " access on the leave start date.");
-        header("Location: /m/leave-management/detail?id={$id}");
-        exit;
-    }
-
     public function startLeave(): Response
     {
         $this->requireHrOrAdmin();
@@ -221,13 +188,14 @@ final class LeaveController extends BaseController
         $repo = $this->repo();
         $row  = $repo->findById($id);
 
-        if (!$row || $row['status'] !== 'approved') {
+        if (!$row || $row['status'] !== 'pending') {
             Flash::set('error', 'Leave cannot be started for this event.');
             header("Location: /m/leave-management/detail?id={$id}");
             exit;
         }
 
-        $repo->updateStatus($id, 'on_leave');
+        $user = Session::user();
+        $repo->updateStatus($id, 'on_leave', ['started_by' => $user['username'] ?? 'unknown']);
 
         $this->logAction('loa_started', [
             'badge_number'  => $row['badge_number'],
@@ -269,7 +237,11 @@ final class LeaveController extends BaseController
             $actualReturn = date('Y-m-d');
         }
 
-        $repo->updateStatus($id, 'returned', ['actual_return' => $actualReturn]);
+        $user = Session::user();
+        $repo->updateStatus($id, 'returned', [
+            'actual_return' => $actualReturn,
+            'returned_by'   => $user['username'] ?? 'unknown',
+        ]);
 
         $this->logAction('loa_returned', [
             'badge_number'  => $row['badge_number'],

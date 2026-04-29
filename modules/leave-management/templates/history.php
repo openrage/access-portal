@@ -1,16 +1,14 @@
 <?php
 $statusLabel = [
-    'pending'  => 'Pending',
-    'approved' => 'Approved',
-    'on_leave' => 'On Leave',
-    'returned' => 'Returned',
+    'pending'   => 'Submitted',
+    'on_leave'  => 'On Leave',
+    'returned'  => 'Returned',
     'cancelled' => 'Cancelled',
 ];
 $statusBadge = [
-    'pending'  => 'badge-warning',
-    'approved' => 'badge-info',
-    'on_leave' => 'badge-orange',
-    'returned' => 'badge-success',
+    'pending'   => 'badge-warning',
+    'on_leave'  => 'badge-orange',
+    'returned'  => 'badge-success',
     'cancelled' => 'badge-secondary',
 ];
 $typeLabel = [

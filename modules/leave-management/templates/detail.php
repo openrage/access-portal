@@ -1,23 +1,20 @@
 <?php
 $statusLabel = [
-    'pending'  => 'Pending Approval',
-    'approved' => 'Approved',
-    'on_leave' => 'On Leave',
-    'returned' => 'Returned',
+    'pending'   => 'Submitted',
+    'on_leave'  => 'On Leave',
+    'returned'  => 'Returned',
     'cancelled' => 'Cancelled',
 ];
 $statusBadge = [
-    'pending'  => 'badge-warning',
-    'approved' => 'badge-info',
-    'on_leave' => 'badge-orange',
-    'returned' => 'badge-success',
+    'pending'   => 'badge-warning',
+    'on_leave'  => 'badge-orange',
+    'returned'  => 'badge-success',
     'cancelled' => 'badge-secondary',
 ];
 $statusBg = [
-    'pending'  => ['#fffaf0', '#f6e05e', '#744210'],
-    'approved' => ['#ebf8ff', '#90cdf4', '#2b6cb0'],
-    'on_leave' => ['#fff5eb', '#fbd38d', '#c05621'],
-    'returned' => ['#f0fff4', '#9ae6b4', '#276749'],
+    'pending'   => ['#fffaf0', '#f6e05e', '#744210'],
+    'on_leave'  => ['#fff5eb', '#fbd38d', '#c05621'],
+    'returned'  => ['#f0fff4', '#9ae6b4', '#276749'],
     'cancelled' => ['#f7f7f7', '#cbd5e0', '#4a5568'],
 ];
 $typeLabel = [
@@ -40,12 +37,11 @@ $actionDesc = [
 ];
 $actionColor = ['suspend' => '#2b6cb0', 'revoke' => '#c53030', 'none' => '#718096'];
 
-$status     = $row['status'];
-$canApprove = $status === 'pending';
-$canStart   = $status === 'approved';
-$canReturn  = $status === 'on_leave';
-$canCancel  = in_array($status, ['pending', 'approved'], true);
-$isClosed   = in_array($status, ['returned', 'cancelled'], true);
+$status    = $row['status'];
+$canStart  = $status === 'pending';
+$canReturn = $status === 'on_leave';
+$canCancel = $status === 'pending';
+$isClosed  = in_array($status, ['returned', 'cancelled'], true);
 
 [$bgColor, $borderColor, $textColor] = $statusBg[$status] ?? ['#f7f7f7', '#cbd5e0', '#4a5568'];
 $csrf = \App\Security\Session::csrfToken();
@@ -72,17 +68,6 @@ $csrf = \App\Security\Session::csrfToken();
     </div>
     <!-- Action buttons -->
     <div style="display:flex;gap:8px;flex-wrap:wrap">
-        <?php if ($canApprove): ?>
-        <form method="POST" action="/m/leave-management/approve" style="display:inline">
-            <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrf, ENT_QUOTES) ?>">
-            <input type="hidden" name="id" value="<?= (int)$row['id'] ?>">
-            <button type="submit" class="btn btn-transfer"
-                    onclick="return confirm('Approve this LOA and confirm access will be suspended on the leave start date?')">
-                &#10003; Approve LOA
-            </button>
-        </form>
-        <?php endif; ?>
-
         <?php if ($canStart): ?>
         <form method="POST" action="/m/leave-management/start" style="display:inline">
             <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrf, ENT_QUOTES) ?>">
@@ -171,16 +156,6 @@ $csrf = \App\Security\Session::csrfToken();
                     <td style="color:#718096;padding:4px 0">Submitted</td>
                     <td><?= htmlspecialchars(substr((string)$row['created_at'], 0, 16)) ?></td>
                 </tr>
-                <?php if ($row['approved_by']): ?>
-                <tr>
-                    <td style="color:#718096;padding:4px 0">Approved By</td>
-                    <td><?= htmlspecialchars($row['approved_by']) ?></td>
-                </tr>
-                <tr>
-                    <td style="color:#718096;padding:4px 0">Approved</td>
-                    <td><?= htmlspecialchars(substr((string)$row['approved_at'], 0, 16)) ?></td>
-                </tr>
-                <?php endif; ?>
             </table>
         </div>
 
@@ -215,7 +190,7 @@ $csrf = \App\Security\Session::csrfToken();
         </div>
     </div>
 
-    <!-- Right: Access Impact -->
+    <!-- Right: Access Impact + Timeline -->
     <div>
         <div style="background:#fff;border:1px solid #e2e8f0;border-radius:8px;padding:18px;margin-bottom:12px">
             <div style="font-size:0.74rem;font-weight:700;color:#4a5568;text-transform:uppercase;letter-spacing:.6px;margin-bottom:14px">
@@ -246,24 +221,43 @@ $csrf = \App\Security\Session::csrfToken();
             <?php endif; ?>
         </div>
 
-        <!-- Status timeline -->
+        <!-- Governance Timeline -->
         <div style="background:#fff;border:1px solid #e2e8f0;border-radius:8px;padding:18px">
             <div style="font-size:0.74rem;font-weight:700;color:#4a5568;text-transform:uppercase;letter-spacing:.6px;margin-bottom:14px">
                 Governance Timeline
             </div>
+            <?php
+            $steps = [
+                [
+                    'status' => 'pending',
+                    'label'  => 'Submitted',
+                    'time'   => $row['created_at'],
+                    'by'     => $row['submitted_by'],
+                ],
+                [
+                    'status' => 'on_leave',
+                    'label'  => 'Leave Started',
+                    'time'   => $row['started_at'],
+                    'by'     => $row['started_by'],
+                ],
+                [
+                    'status' => 'returned',
+                    'label'  => 'Employee Returned',
+                    'time'   => $row['returned_at'],
+                    'by'     => $row['returned_by'],
+                ],
+            ];
+            $statusOrder  = ['pending' => 0, 'on_leave' => 1, 'returned' => 2, 'cancelled' => 99];
+            $currentOrder = $statusOrder[$status] ?? 0;
+            $lastIdx      = count($steps) - 1;
+            ?>
             <div style="display:flex;flex-direction:column;gap:0">
-                <?php
-                $steps = [
-                    ['pending',   'Submitted',       $row['created_at']],
-                    ['approved',  'Approved',         $row['approved_at']],
-                    ['on_leave',  'Leave Started',    null],
-                    ['returned',  'Employee Returned',$row['returned_at']],
-                ];
-                $statusOrder = ['pending' => 0, 'approved' => 1, 'on_leave' => 2, 'returned' => 3, 'cancelled' => 99];
-                $currentOrder = $statusOrder[$status] ?? 0;
-
-                foreach ($steps as [$stepStatus, $stepLabel, $stepTime]):
-                    $stepOrder = $statusOrder[$stepStatus] ?? 0;
+                <?php foreach ($steps as $idx => $step):
+                    $stepStatus = $step['status'];
+                    $stepLabel  = $step['label'];
+                    $stepTime   = $step['time'];
+                    $stepBy     = $step['by'];
+                    $stepOrder  = $statusOrder[$stepStatus] ?? 0;
                     $isDone    = $currentOrder >= $stepOrder && $status !== 'cancelled';
                     $isCurrent = $currentOrder === $stepOrder && $status !== 'cancelled';
                     $dotColor  = $isDone ? '#38a169' : '#cbd5e0';
@@ -274,15 +268,18 @@ $csrf = \App\Security\Session::csrfToken();
                         <div style="width:14px;height:14px;border-radius:50%;background:<?= $dotColor ?>;margin-top:2px;display:flex;align-items:center;justify-content:center">
                             <?php if ($isDone): ?><span style="color:#fff;font-size:8px;line-height:1">&#10003;</span><?php endif; ?>
                         </div>
-                        <?php if ($stepStatus !== 'returned'): ?>
+                        <?php if ($idx < $lastIdx): ?>
                         <div style="width:2px;height:28px;background:<?= $lineColor ?>"></div>
                         <?php endif; ?>
                     </div>
                     <div style="padding-bottom:8px">
                         <div style="font-size:0.86rem;font-weight:<?= $isCurrent ? '700' : '500' ?>;color:<?= $isDone ? '#2d3748' : '#a0aec0' ?>">
                             <?= htmlspecialchars($stepLabel) ?>
+                            <?php if ($isDone && $stepBy): ?>
+                            <span style="font-weight:400;color:#718096"> by <?= htmlspecialchars($stepBy) ?></span>
+                            <?php endif; ?>
                         </div>
-                        <?php if ($stepTime): ?>
+                        <?php if ($isDone && $stepTime): ?>
                         <div style="font-size:0.76rem;color:#a0aec0">
                             <?= htmlspecialchars(substr((string)$stepTime, 0, 16)) ?>
                         </div>
@@ -319,7 +316,7 @@ $csrf = \App\Security\Session::csrfToken();
 </div>
 <?php endif; ?>
 
-<!-- Governance reminder for active events -->
+<!-- Governance reminder for completed events -->
 <?php if ($status === 'returned' && $row['access_action'] !== 'none'): ?>
 <div style="background:#f0fff4;border:1px solid #9ae6b4;border-left:4px solid #38a169;border-radius:8px;padding:12px 18px;margin-top:16px">
     <strong style="color:#276749">&#10003; Governance complete.</strong>

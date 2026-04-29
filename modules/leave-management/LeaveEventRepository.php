@@ -8,7 +8,7 @@ use PDO;
 
 final class LeaveEventRepository
 {
-    private const ACTIVE_STATUSES = ['pending', 'approved', 'on_leave'];
+    private const ACTIVE_STATUSES = ['pending', 'on_leave'];
 
     public function __construct(private PDO $pdo) {}
 
@@ -124,15 +124,19 @@ final class LeaveEventRepository
         $sets   = ['status = :status', 'updated_at = NOW()'];
         $params = [':status' => $status, ':id' => $id];
 
-        if (isset($extra['approved_by'])) {
-            $sets[]                 = 'approved_by = :approved_by';
-            $sets[]                 = 'approved_at = NOW()';
-            $params[':approved_by'] = $extra['approved_by'];
+        if (isset($extra['started_by'])) {
+            $sets[]                = 'started_by = :started_by';
+            $sets[]                = 'started_at = NOW()';
+            $params[':started_by'] = $extra['started_by'];
         }
         if (isset($extra['actual_return'])) {
-            $sets[]                  = 'actual_return = :actual_return';
-            $sets[]                  = 'returned_at = NOW()';
+            $sets[]                   = 'actual_return = :actual_return';
+            $sets[]                   = 'returned_at = NOW()';
             $params[':actual_return'] = $extra['actual_return'];
+        }
+        if (isset($extra['returned_by'])) {
+            $sets[]                 = 'returned_by = :returned_by';
+            $params[':returned_by'] = $extra['returned_by'];
         }
 
         $stmt = $this->pdo->prepare(
