@@ -250,6 +250,36 @@ class BaseController
         return $ids;
     }
 
+    protected function debugLog(string $message, array $context = []): void
+    {
+        static $cfg = null;
+        if ($cfg === null) {
+            $cfg = require __DIR__ . '/../../config/debug.php';
+        }
+
+        if (!($cfg['debug_enabled'] ?? false)) {
+            return;
+        }
+
+        $levels = ['error' => 0, 'warning' => 1, 'info' => 2, 'debug' => 3];
+        $configured = $levels[$cfg['log_level'] ?? 'error'] ?? 0;
+        if ($configured < $levels['debug']) {
+            return;
+        }
+
+        $entry = '[KCC-PORTAL][DEBUG] ' . $message;
+        if (!empty($context)) {
+            $entry .= ' ' . json_encode($context, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+        }
+
+        $path = $cfg['log_path'] ?? '/var/log/php8.3-fpm.log';
+        if ($path === '/var/log/php8.3-fpm.log') {
+            error_log($entry);
+        } else {
+            error_log($entry . PHP_EOL, 3, $path);
+        }
+    }
+
     protected function logAction(string $action, array $details): void
     {
         try {
@@ -325,14 +355,16 @@ class BaseController
         exit;
     }
 
-    protected function sendHrNotification(string $action, array $data): void
+    protected function sendHrNotification(string $action, array $data, ?string $subject = null): void
     {
         try {
             $emailConfig = require __DIR__ . '/../../config/email.php';
             $pdo = $this->getPdo();
             $jcRepo = new \App\Repositories\JobCodeRepository($pdo);
 
-            $subject = ucfirst(str_replace('_', ' ', $action)) . ' - ' . $data['first_name'] . ' ' . $data['last_name'] . ' - ' . $data['effective_date'];
+            if ($subject === null) {
+                $subject = ucfirst(str_replace('_', ' ', $action)) . ' - ' . $data['first_name'] . ' ' . $data['last_name'] . ' - ' . $data['effective_date'];
+            }
             $body = $this->buildEmailBody($action, $data, $jcRepo);
 
             $to = $emailConfig['helpdesk_email'];
@@ -448,6 +480,60 @@ class BaseController
             if (!empty($data['job_codes'])) {
                 $body .= $eol . "Access to Revoke:" . $eol;
                 $body .= $this->formatJobCodeSystems($jcRepo, $data['job_codes'], $eol);
+            }
+        } elseif ($action === 'loa_submitted') {
+            $leaveTypeLabels = [
+                'medical'  => 'Medical Leave',
+                'fmla'     => 'FMLA',
+                'parental' => 'Parental Leave',
+                'military' => 'Military Leave',
+                'personal' => 'Personal Leave',
+                'other'    => 'Other',
+            ];
+            $accessActionLabels = [
+                'suspend' => 'Suspend Access',
+                'revoke'  => 'Revoke Access',
+                'none'    => 'No Access Change',
+            ];
+            $body .= "Leave Type: " . ($leaveTypeLabels[$data['leave_type'] ?? ''] ?? ($data['leave_type'] ?? '')) . $eol;
+            $body .= "Leave Start: " . ($data['leave_start'] ?? '') . $eol;
+            $body .= "Expected Return: " . ((!empty($data['expected_return'])) ? $data['expected_return'] : 'Not specified') . $eol;
+            $body .= "Access Action: " . ($accessActionLabels[$data['access_action'] ?? ''] ?? '') . $eol;
+            $systems = (array)($data['affected_systems'] ?? []);
+            if (!empty($systems)) {
+                $verb = match ($data['access_action'] ?? '') {
+                    'suspend' => 'Suspend',
+                    'revoke'  => 'Revoke',
+                    default   => 'Note',
+                };
+                $body .= $eol . "Systems to {$verb}:" . $eol;
+                foreach ($systems as $sys) {
+                    $body .= "  - " . $sys . $eol;
+                }
+            }
+        } elseif ($action === 'loa_returned') {
+            $leaveTypeLabels = [
+                'medical'  => 'Medical Leave',
+                'fmla'     => 'FMLA',
+                'parental' => 'Parental Leave',
+                'military' => 'Military Leave',
+                'personal' => 'Personal Leave',
+                'other'    => 'Other',
+            ];
+            $body .= "Leave Type: " . ($leaveTypeLabels[$data['leave_type'] ?? ''] ?? ($data['leave_type'] ?? '')) . $eol;
+            $body .= "Return Date: " . ($data['actual_return'] ?? '') . $eol;
+            $accessRestoreLabels = [
+                'suspend' => 'Unsuspend Access',
+                'revoke'  => 'Re-provision Access',
+                'none'    => 'No Access Change',
+            ];
+            $body .= "Action Required: " . ($accessRestoreLabels[$data['access_action'] ?? ''] ?? '') . $eol;
+            $systems = (array)($data['affected_systems'] ?? []);
+            if (!empty($systems)) {
+                $body .= $eol . "Systems to Restore:" . $eol;
+                foreach ($systems as $sys) {
+                    $body .= "  - " . $sys . $eol;
+                }
             }
         }
 

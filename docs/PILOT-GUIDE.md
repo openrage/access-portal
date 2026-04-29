@@ -247,4 +247,5 @@ Honest feedback improves the system. We want to know:
 - [HR-QUICKSTART.md](HR-QUICKSTART.md) — Step-by-step guide for HR staff
 - [IT-QUICKSTART.md](IT-QUICKSTART.md) — Step-by-step guide for IT staff / admins
 - [governance-model.md](governance-model.md) — Product philosophy and scope boundaries
+- [TROUBLESHOOTING.md](TROUBLESHOOTING.md) — CLI log commands, debug logging, and common issue diagnostics
 - [CONFIGURATION.md](CONFIGURATION.md) — Config file reference
