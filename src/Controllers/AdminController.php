@@ -8,9 +8,6 @@ use App\Http\Response;
 use App\Repositories\DepartmentRepository;
 use App\Repositories\JobCodeRepository;
 use App\Repositories\SystemRepository;
-use App\Repositories\AuditLogRepository;
-use App\Repositories\ConnectorConfigRepository;
-use App\Repositories\ConnectorRunRepository;
 use App\Repositories\ReconciliationResultRepository;
 use App\Services\ReconciliationService;
 use App\Security\Session;
@@ -21,51 +18,32 @@ class AdminController extends BaseController
     public function accessMatrix(): Response
     {
         $this->requireAdmin();
-
-        $pdo = $this->getPdo();
-        $jobCodeRepo = new JobCodeRepository($pdo);
-        $systemRepo = new SystemRepository($pdo);
-
-        $jobCodes = $jobCodeRepo->listActive();
-        $systems = $systemRepo->listActive();
-        $mappings = $jobCodeRepo->getAllJobCodeSystemMappings();
-
-        // Rebuild matrix fresh
-        $matrix = [];
-        foreach ($mappings as $mapping) {
-            $matrix[$mapping['job_code_id']][$mapping['system_id']] = true;
-        }
-
-        return $this->render('admin/access-matrix', [
-            'jobCodes' => $jobCodes,
-            'systems' => $systems,
-            'matrix' => $matrix,
-        ]);
+        return $this->render('admin/access-matrix', $this->loadAccessMatrixData());
     }
 
     public function editAccessMatrix(): Response
     {
         $this->requireAdmin();
+        return $this->render('admin/edit-access-matrix', $this->loadAccessMatrixData());
+    }
 
-        $pdo = $this->getPdo();
+    private function loadAccessMatrixData(): array
+    {
+        $pdo         = $this->getPdo();
         $jobCodeRepo = new JobCodeRepository($pdo);
-        $systemRepo = new SystemRepository($pdo);
+        $systemRepo  = new SystemRepository($pdo);
+        $mappings    = $jobCodeRepo->getAllJobCodeSystemMappings();
 
-        $jobCodes = $jobCodeRepo->listActive();
-        $systems = $systemRepo->listActive();
-        $mappings = $jobCodeRepo->getAllJobCodeSystemMappings();
-
-        // Rebuild matrix fresh
         $matrix = [];
         foreach ($mappings as $mapping) {
             $matrix[$mapping['job_code_id']][$mapping['system_id']] = true;
         }
 
-        return $this->render('admin/edit-access-matrix', [
-            'jobCodes' => $jobCodes,
-            'systems' => $systems,
-            'matrix' => $matrix,
-        ]);
+        return [
+            'jobCodes' => $jobCodeRepo->listActive(),
+            'systems'  => $systemRepo->listActive(),
+            'matrix'   => $matrix,
+        ];
     }
 
     public function updateAccessMatrix(): Response
@@ -73,21 +51,15 @@ class AdminController extends BaseController
         $this->requireAdmin();
         $this->checkCsrfToken('/admin/update-access-matrix');
 
-        $pdo = $this->getPdo();
+        $pdo         = $this->getPdo();
         $jobCodeRepo = new JobCodeRepository($pdo);
-        $auditRepo = new AuditLogRepository($pdo);
-
-        $user = Session::user();
-        $username = $user['username'] ?? 'unknown';
 
         $updates = [];
 
-        // Process all submitted job_ arrays
         foreach ($_POST as $key => $value) {
             if (str_starts_with($key, 'job_') && is_array($value)) {
                 $jobCodeId = (int) substr($key, 4);
-                $systemIds = array_map('intval', $value);
-                $updates[$jobCodeId] = $systemIds;
+                $updates[$jobCodeId] = array_map('intval', $value);
             }
         }
 
@@ -99,13 +71,10 @@ class AdminController extends BaseController
                 $jobCodeRepo->setSystemsForJobCode($jobCodeId, $updates[$jobCodeId] ?? []);
             }
 
-            $auditRepo->logAction(
-                $username,
-                'update_access_matrix',
-                null,
-                ['updates' => $updates, 'job_code_count' => count($updates)],
-                $_SERVER['REMOTE_ADDR'] ?? 'unknown'
-            );
+            $this->logAction('update_access_matrix', [
+                'updates'        => $updates,
+                'job_code_count' => count($updates),
+            ]);
 
             \App\Http\Flash::set('success', 'Access matrix updated successfully.');
         } catch (\Exception $e) {
@@ -158,21 +127,16 @@ class AdminController extends BaseController
             ]);
         }
 
-        $pdo = $this->getPdo();
+        $pdo        = $this->getPdo();
         $systemRepo = new SystemRepository($pdo);
-        $auditRepo = new AuditLogRepository($pdo);
 
         try {
             $systemId = $systemRepo->create($systemName, $description);
 
-            $user = Session::user();
-            $auditRepo->logAction(
-                $user['username'] ?? 'unknown',
-                'create_system',
-                null,
-                ['system_id' => $systemId, 'system_name' => $systemName],
-                $_SERVER['REMOTE_ADDR'] ?? 'unknown'
-            );
+            $this->logAction('create_system', [
+                'system_id'   => $systemId,
+                'system_name' => $systemName,
+            ]);
 
             \App\Http\Flash::set('success', 'System created successfully.');
             header("Location: /admin/systems");
@@ -180,8 +144,8 @@ class AdminController extends BaseController
         } catch (\Exception $e) {
             \App\Http\Flash::set('error', 'Failed to create system: ' . $e->getMessage());
             return $this->render('admin/new-system', [
-                'old' => $_POST,
-                'errors' => []
+                'old'    => $_POST,
+                'errors' => [],
             ]);
         }
     }
@@ -230,48 +194,40 @@ class AdminController extends BaseController
         $description = trim($_POST['description'] ?? '');
         $active = ($_POST['active'] ?? '0') === '1';
 
+        $pdo        = $this->getPdo();
+        $systemRepo = new SystemRepository($pdo);
+
         $errors = [];
         if (empty($systemName)) {
             $errors['system_name'] = ['System name is required'];
         }
 
         if (!empty($errors)) {
-            $pdo = $this->getPdo();
-            $systemRepo = new SystemRepository($pdo);
-            $system = $systemRepo->findById($systemId);
             return $this->render('admin/edit-system', [
-                'system' => $system,
-                'old' => $_POST,
-                'errors' => $errors
+                'system' => $systemRepo->findById($systemId),
+                'old'    => $_POST,
+                'errors' => $errors,
             ]);
         }
-
-        $pdo = $this->getPdo();
-        $systemRepo = new SystemRepository($pdo);
-        $auditRepo = new AuditLogRepository($pdo);
 
         try {
             $systemRepo->update($systemId, $systemName, $description, $active);
 
-            $user = Session::user();
-            $auditRepo->logAction(
-                $user['username'] ?? 'unknown',
-                'update_system',
-                null,
-                ['system_id' => $systemId, 'system_name' => $systemName, 'active' => $active],
-                $_SERVER['REMOTE_ADDR'] ?? 'unknown'
-            );
+            $this->logAction('update_system', [
+                'system_id'   => $systemId,
+                'system_name' => $systemName,
+                'active'      => $active,
+            ]);
 
             \App\Http\Flash::set('success', 'System updated successfully.');
             header("Location: /admin/systems");
             exit;
         } catch (\Exception $e) {
             \App\Http\Flash::set('error', 'Failed to update system: ' . $e->getMessage());
-            $system = $systemRepo->findById($systemId);
             return $this->render('admin/edit-system', [
-                'system' => $system,
-                'old' => $_POST,
-                'errors' => []
+                'system' => $systemRepo->findById($systemId),
+                'old'    => $_POST,
+                'errors' => [],
             ]);
         }
     }
@@ -288,9 +244,8 @@ class AdminController extends BaseController
             exit;
         }
 
-        $pdo = $this->getPdo();
+        $pdo        = $this->getPdo();
         $systemRepo = new SystemRepository($pdo);
-        $auditRepo = new AuditLogRepository($pdo);
 
         $system = $systemRepo->findById($systemId);
         if (!$system) {
@@ -302,14 +257,10 @@ class AdminController extends BaseController
         try {
             $systemRepo->delete($systemId);
 
-            $user = Session::user();
-            $auditRepo->logAction(
-                $user['username'] ?? 'unknown',
-                'delete_system',
-                null,
-                ['system_id' => $systemId, 'system_name' => $system['system_name']],
-                $_SERVER['REMOTE_ADDR'] ?? 'unknown'
-            );
+            $this->logAction('delete_system', [
+                'system_id'   => $systemId,
+                'system_name' => $system['system_name'],
+            ]);
 
             \App\Http\Flash::set('success', 'System deleted successfully.');
         } catch (\Exception $e) {
@@ -545,21 +496,16 @@ class AdminController extends BaseController
             ]);
         }
 
-        $pdo = $this->getPdo();
+        $pdo         = $this->getPdo();
         $jobCodeRepo = new JobCodeRepository($pdo);
-        $auditRepo = new AuditLogRepository($pdo);
 
         try {
             $jobCodeId = $jobCodeRepo->create($jobCode, $description);
 
-            $user = Session::user();
-            $auditRepo->logAction(
-                $user['username'] ?? 'unknown',
-                'create_job_code',
-                null,
-                ['job_code_id' => $jobCodeId, 'job_code' => $jobCode],
-                $_SERVER['REMOTE_ADDR'] ?? 'unknown'
-            );
+            $this->logAction('create_job_code', [
+                'job_code_id' => $jobCodeId,
+                'job_code'    => $jobCode,
+            ]);
 
             \App\Http\Flash::set('success', 'Job code created successfully.');
             header("Location: /admin/job-codes");
@@ -567,8 +513,8 @@ class AdminController extends BaseController
         } catch (\Exception $e) {
             \App\Http\Flash::set('error', 'Failed to create job code: ' . $e->getMessage());
             return $this->render('admin/new-job-code', [
-                'old' => $_POST,
-                'errors' => []
+                'old'    => $_POST,
+                'errors' => [],
             ]);
         }
     }
@@ -617,48 +563,40 @@ class AdminController extends BaseController
         $description = trim($_POST['description'] ?? '');
         $active = ($_POST['active'] ?? '0') === '1';
 
+        $pdo         = $this->getPdo();
+        $jobCodeRepo = new JobCodeRepository($pdo);
+
         $errors = [];
         if (empty($jobCode)) {
             $errors['job_code'] = ['Job code is required'];
         }
 
         if (!empty($errors)) {
-            $pdo = $this->getPdo();
-            $jobCodeRepo = new JobCodeRepository($pdo);
-            $jobCodeData = $jobCodeRepo->findById($jobCodeId);
             return $this->render('admin/edit-job-code', [
-                'jobCode' => $jobCodeData,
-                'old' => $_POST,
-                'errors' => $errors
+                'jobCode' => $jobCodeRepo->findById($jobCodeId),
+                'old'     => $_POST,
+                'errors'  => $errors,
             ]);
         }
-
-        $pdo = $this->getPdo();
-        $jobCodeRepo = new JobCodeRepository($pdo);
-        $auditRepo = new AuditLogRepository($pdo);
 
         try {
             $jobCodeRepo->update($jobCodeId, $jobCode, $description, $active);
 
-            $user = Session::user();
-            $auditRepo->logAction(
-                $user['username'] ?? 'unknown',
-                'update_job_code',
-                null,
-                ['job_code_id' => $jobCodeId, 'job_code' => $jobCode, 'active' => $active],
-                $_SERVER['REMOTE_ADDR'] ?? 'unknown'
-            );
+            $this->logAction('update_job_code', [
+                'job_code_id' => $jobCodeId,
+                'job_code'    => $jobCode,
+                'active'      => $active,
+            ]);
 
             \App\Http\Flash::set('success', 'Job code updated successfully.');
             header("Location: /admin/job-codes");
             exit;
         } catch (\Exception $e) {
             \App\Http\Flash::set('error', 'Failed to update job code: ' . $e->getMessage());
-            $jobCodeData = $jobCodeRepo->findById($jobCodeId);
             return $this->render('admin/edit-job-code', [
-                'jobCode' => $jobCodeData,
-                'old' => $_POST,
-                'errors' => []
+                'jobCode' => $jobCodeRepo->findById($jobCodeId),
+                'old'     => $_POST,
+                'errors'  => [],
             ]);
         }
     }
@@ -675,9 +613,8 @@ class AdminController extends BaseController
             exit;
         }
 
-        $pdo = $this->getPdo();
+        $pdo         = $this->getPdo();
         $jobCodeRepo = new JobCodeRepository($pdo);
-        $auditRepo = new AuditLogRepository($pdo);
 
         $jobCode = $jobCodeRepo->findById($jobCodeId);
         if (!$jobCode) {
@@ -689,14 +626,10 @@ class AdminController extends BaseController
         try {
             $jobCodeRepo->delete($jobCodeId);
 
-            $user = Session::user();
-            $auditRepo->logAction(
-                $user['username'] ?? 'unknown',
-                'delete_job_code',
-                null,
-                ['job_code_id' => $jobCodeId, 'job_code' => $jobCode['job_code']],
-                $_SERVER['REMOTE_ADDR'] ?? 'unknown'
-            );
+            $this->logAction('delete_job_code', [
+                'job_code_id' => $jobCodeId,
+                'job_code'    => $jobCode['job_code'],
+            ]);
 
             \App\Http\Flash::set('success', 'Job code deleted successfully.');
         } catch (\Exception $e) {
@@ -747,21 +680,16 @@ class AdminController extends BaseController
             ]);
         }
 
-        $pdo       = $this->getPdo();
-        $repo      = new DepartmentRepository($pdo);
-        $auditRepo = new AuditLogRepository($pdo);
+        $pdo  = $this->getPdo();
+        $repo = new DepartmentRepository($pdo);
 
         try {
             $departmentId = $repo->create($departmentName, $description);
 
-            $user = Session::user();
-            $auditRepo->logAction(
-                $user['username'] ?? 'unknown',
-                'create_department',
-                null,
-                ['department_id' => $departmentId, 'department_name' => $departmentName],
-                $_SERVER['REMOTE_ADDR'] ?? 'unknown'
-            );
+            $this->logAction('create_department', [
+                'department_id'   => $departmentId,
+                'department_name' => $departmentName,
+            ]);
 
             \App\Http\Flash::set('success', 'Department created successfully.');
             header("Location: /admin/departments");
@@ -824,15 +752,16 @@ class AdminController extends BaseController
         $jobCodeIds     = array_values(array_map('intval', (array)($_POST['job_code_ids'] ?? [])));
         $jobCodeIds     = array_filter($jobCodeIds, fn($id) => $id > 0);
 
+        $pdo    = $this->getPdo();
+        $repo   = new DepartmentRepository($pdo);
+        $jcRepo = new JobCodeRepository($pdo);
+
         $errors = [];
         if (empty($departmentName)) {
             $errors['department_name'] = ['Department name is required'];
         }
 
         if (!empty($errors)) {
-            $pdo    = $this->getPdo();
-            $repo   = new DepartmentRepository($pdo);
-            $jcRepo = new JobCodeRepository($pdo);
             return $this->render('admin/edit-department', [
                 'department'         => $repo->findById($departmentId),
                 'allJobCodes'        => $jcRepo->listAll(),
@@ -842,28 +771,16 @@ class AdminController extends BaseController
             ]);
         }
 
-        $pdo       = $this->getPdo();
-        $repo      = new DepartmentRepository($pdo);
-        $jcRepo    = new JobCodeRepository($pdo);
-        $auditRepo = new AuditLogRepository($pdo);
-
         try {
             $repo->update($departmentId, $departmentName, $description, $active);
             $repo->setJobCodes($departmentId, array_values($jobCodeIds));
 
-            $user = Session::user();
-            $auditRepo->logAction(
-                $user['username'] ?? 'unknown',
-                'update_department',
-                null,
-                [
-                    'department_id'   => $departmentId,
-                    'department_name' => $departmentName,
-                    'active'          => $active,
-                    'job_code_ids'    => array_values($jobCodeIds),
-                ],
-                $_SERVER['REMOTE_ADDR'] ?? 'unknown'
-            );
+            $this->logAction('update_department', [
+                'department_id'   => $departmentId,
+                'department_name' => $departmentName,
+                'active'          => $active,
+                'job_code_ids'    => array_values($jobCodeIds),
+            ]);
 
             \App\Http\Flash::set('success', 'Department updated successfully.');
             header("Location: /admin/departments");
@@ -892,9 +809,8 @@ class AdminController extends BaseController
             exit;
         }
 
-        $pdo       = $this->getPdo();
-        $repo      = new DepartmentRepository($pdo);
-        $auditRepo = new AuditLogRepository($pdo);
+        $pdo  = $this->getPdo();
+        $repo = new DepartmentRepository($pdo);
 
         $department = $repo->findById($departmentId);
         if (!$department) {
@@ -906,14 +822,10 @@ class AdminController extends BaseController
         try {
             $repo->delete($departmentId);
 
-            $user = Session::user();
-            $auditRepo->logAction(
-                $user['username'] ?? 'unknown',
-                'delete_department',
-                null,
-                ['department_id' => $departmentId, 'department_name' => $department['department_name']],
-                $_SERVER['REMOTE_ADDR'] ?? 'unknown'
-            );
+            $this->logAction('delete_department', [
+                'department_id'   => $departmentId,
+                'department_name' => $department['department_name'],
+            ]);
 
             \App\Http\Flash::set('success', 'Department deleted successfully.');
         } catch (\Exception $e) {
@@ -1064,7 +976,6 @@ class AdminController extends BaseController
         try {
             $pdo        = $this->getPdo();
             $resultRepo = new ReconciliationResultRepository($pdo);
-            $auditRepo  = new AuditLogRepository($pdo);
             $user       = Session::user();
             $username   = $user['username'] ?? 'unknown';
 
@@ -1087,20 +998,15 @@ class AdminController extends BaseController
             $extId   = $result['external_id'] ?? "ID:{$resultId}";
             $summary = "{$extId} ({$source}) manually linked to {$person['first_name']} {$person['last_name']} by {$username}";
 
-            $auditRepo->logAction(
-                $username,
-                'reconciliation_link_manual',
-                $person['badge_number'],
-                [
-                    'summary'      => $summary,
-                    'result_id'    => $resultId,
-                    'person_id'    => $personId,
-                    'person_name'  => $person['first_name'] . ' ' . $person['last_name'],
-                    'external_id'  => $result['external_id'] ?? null,
-                    'source'       => $result['source_system'] ?? null,
-                ],
-                $_SERVER['REMOTE_ADDR'] ?? 'unknown'
-            );
+            $this->logAction('reconciliation_link_manual', [
+                'badge_number' => $person['badge_number'],
+                'summary'      => $summary,
+                'result_id'    => $resultId,
+                'person_id'    => $personId,
+                'person_name'  => $person['first_name'] . ' ' . $person['last_name'],
+                'external_id'  => $result['external_id'] ?? null,
+                'source'       => $result['source_system'] ?? null,
+            ]);
 
             return new Response(200, ['Content-Type' => 'application/json'], json_encode([
                 'ok'          => true,
@@ -1140,7 +1046,6 @@ class AdminController extends BaseController
         try {
             $pdo        = $this->getPdo();
             $resultRepo = new ReconciliationResultRepository($pdo);
-            $auditRepo  = new AuditLogRepository($pdo);
             $user       = Session::user();
             $username   = $user['username'] ?? 'unknown';
 
@@ -1151,29 +1056,24 @@ class AdminController extends BaseController
                     json_encode(['ok' => false, 'error' => 'Person not found']));
             }
 
-            $preResults = $resultRepo->findByIds($resultIds);
-            $count      = $resultRepo->bulkLinkToPerson($resultIds, $personId, $username);
+            $preResults  = $resultRepo->findByIds($resultIds);
+            $count       = $resultRepo->bulkLinkToPerson($resultIds, $personId, $username);
 
-            $sources    = array_unique(array_filter(array_column($preResults, 'source_system')));
-            $sourceStr  = count($sources) === 1
+            $sources     = array_unique(array_filter(array_column($preResults, 'source_system')));
+            $sourceStr   = count($sources) === 1
                 ? self::formatSourceSystem(reset($sources))
                 : (count($sources) > 1 ? 'multiple systems' : 'Unknown');
             $accountsStr = self::accountsLabel($preResults);
-            $summary = "{$accountsStr} ({$sourceStr}) bulk linked to {$person['first_name']} {$person['last_name']} by {$username}";
+            $summary     = "{$accountsStr} ({$sourceStr}) bulk linked to {$person['first_name']} {$person['last_name']} by {$username}";
 
-            $auditRepo->logAction(
-                $username,
-                'reconciliation_bulk_link_manual',
-                $person['badge_number'],
-                [
-                    'summary'     => $summary,
-                    'result_ids'  => $resultIds,
-                    'person_id'   => $personId,
-                    'person_name' => $person['first_name'] . ' ' . $person['last_name'],
-                    'count'       => $count,
-                ],
-                $_SERVER['REMOTE_ADDR'] ?? 'unknown'
-            );
+            $this->logAction('reconciliation_bulk_link_manual', [
+                'badge_number' => $person['badge_number'],
+                'summary'      => $summary,
+                'result_ids'   => $resultIds,
+                'person_id'    => $personId,
+                'person_name'  => $person['first_name'] . ' ' . $person['last_name'],
+                'count'        => $count,
+            ]);
 
             return new Response(200, ['Content-Type' => 'application/json'], json_encode([
                 'ok'          => true,
@@ -1214,7 +1114,6 @@ class AdminController extends BaseController
         try {
             $pdo        = $this->getPdo();
             $resultRepo = new ReconciliationResultRepository($pdo);
-            $auditRepo  = new AuditLogRepository($pdo);
             $user       = Session::user();
             $username   = $user['username'] ?? 'unknown';
 
@@ -1229,13 +1128,11 @@ class AdminController extends BaseController
             $fromStr = count($linkedNames) === 1 ? ' from ' . reset($linkedNames) : '';
             $summary = "{$accountsStr} unlinked{$fromStr} by {$username}";
 
-            $auditRepo->logAction(
-                $username,
-                'reconciliation_unlink_manual',
-                null,
-                ['summary' => $summary, 'result_ids' => $resultIds, 'unlinked' => $count],
-                $_SERVER['REMOTE_ADDR'] ?? 'unknown'
-            );
+            $this->logAction('reconciliation_unlink_manual', [
+                'summary'    => $summary,
+                'result_ids' => $resultIds,
+                'unlinked'   => $count,
+            ]);
 
             return new Response(200, ['Content-Type' => 'application/json'], json_encode([
                 'ok'         => true,
@@ -1274,7 +1171,6 @@ class AdminController extends BaseController
         try {
             $pdo        = $this->getPdo();
             $resultRepo = new ReconciliationResultRepository($pdo);
-            $auditRepo  = new AuditLogRepository($pdo);
             $user       = Session::user();
             $username   = $user['username'] ?? 'unknown';
 
@@ -1285,12 +1181,9 @@ class AdminController extends BaseController
             $verb        = $flag ? 'marked as service account' : 'unmarked as service account';
             $summary     = "{$accountsStr} {$verb} by {$username}";
 
-            $auditRepo->logAction(
-                $username,
+            $this->logAction(
                 $flag ? 'reconciliation_mark_service_account' : 'reconciliation_unmark_service_account',
-                null,
-                ['summary' => $summary, 'result_ids' => $resultIds, 'count' => $count],
-                $_SERVER['REMOTE_ADDR'] ?? 'unknown'
+                ['summary' => $summary, 'result_ids' => $resultIds, 'count' => $count]
             );
 
             return new Response(200, ['Content-Type' => 'application/json'], json_encode([
@@ -1361,26 +1254,19 @@ class AdminController extends BaseController
             exit;
         }
 
-        $pdo = $this->getPdo();
+        $pdo         = $this->getPdo();
         $mappingRepo = new \App\Repositories\ConnectorGroupSystemRepository($pdo);
-        $auditRepo = new AuditLogRepository($pdo);
+        $systemRepo  = new SystemRepository($pdo);
 
         try {
             $mappingRepo->addConnectorSystemMapping($connectorKey, $systemId);
 
-            $user = Session::user();
-            $sysRow = (new \App\Repositories\SystemRepository($pdo))->findById($systemId);
-            $auditRepo->logAction(
-                $user['username'] ?? 'system',
-                'connector_mapping_added',
-                null,
-                [
-                    'connector_key' => $connectorKey,
-                    'system_id'     => $systemId,
-                    'system_name'   => $sysRow['system_name'] ?? null,
-                ],
-                $_SERVER['REMOTE_ADDR'] ?? 'unknown'
-            );
+            $sysRow = $systemRepo->findById($systemId);
+            $this->logAction('connector_mapping_added', [
+                'connector_key' => $connectorKey,
+                'system_id'     => $systemId,
+                'system_name'   => $sysRow['system_name'] ?? null,
+            ]);
 
             \App\Http\Flash::set('success', 'Connector mapped to system successfully.');
         } catch (\Exception $e) {
@@ -1405,26 +1291,19 @@ class AdminController extends BaseController
             exit;
         }
 
-        $pdo = $this->getPdo();
+        $pdo         = $this->getPdo();
         $mappingRepo = new \App\Repositories\ConnectorGroupSystemRepository($pdo);
-        $auditRepo = new AuditLogRepository($pdo);
+        $systemRepo  = new SystemRepository($pdo);
 
         try {
             $mappingRepo->removeConnectorSystemMapping($connectorKey, $systemId);
 
-            $user = Session::user();
-            $sysRow = (new \App\Repositories\SystemRepository($pdo))->findById($systemId);
-            $auditRepo->logAction(
-                $user['username'] ?? 'system',
-                'connector_mapping_removed',
-                null,
-                [
-                    'connector_key' => $connectorKey,
-                    'system_id'     => $systemId,
-                    'system_name'   => $sysRow['system_name'] ?? null,
-                ],
-                $_SERVER['REMOTE_ADDR'] ?? 'unknown'
-            );
+            $sysRow = $systemRepo->findById($systemId);
+            $this->logAction('connector_mapping_removed', [
+                'connector_key' => $connectorKey,
+                'system_id'     => $systemId,
+                'system_name'   => $sysRow['system_name'] ?? null,
+            ]);
 
             \App\Http\Flash::set('success', 'Mapping removed successfully.');
         } catch (\Exception $e) {

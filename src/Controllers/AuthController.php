@@ -15,7 +15,6 @@ class AuthController extends BaseController
 {
     public function showLogin(): Response
     {
-        // Optional: Show error message if redirected back
         $error = $_GET['error'] ?? '';
 
         return $this->render('auth/login', [

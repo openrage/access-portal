@@ -211,10 +211,8 @@ class HrController extends BaseController
             }
         }
         if ($sysName === '') {
-            // Fetch system name from DB if not in progress (e.g. unexpected system)
-            $sysRow = $pdo->prepare("SELECT system_name FROM systems WHERE system_id = ?");
-            $sysRow->execute([$systemId]);
-            $sysName = (string)($sysRow->fetchColumn() ?: 'Unknown System');
+            $sysRow  = (new \App\Repositories\SystemRepository($pdo))->findById($systemId);
+            $sysName = (string)($sysRow['system_name'] ?? 'Unknown System');
         }
 
         $actionLabel = match ($action) {
@@ -286,6 +284,7 @@ class HrController extends BaseController
 
         $sysActionRepo = new HrRequestSystemActionRepository($pdo);
         $actionRepo    = new HrRequestActionRepository($pdo);
+        $sysRepo       = new \App\Repositories\SystemRepository($pdo);
 
         $actionLabel = match ($action) {
             'access_added'     => 'Access Added',
@@ -302,9 +301,8 @@ class HrController extends BaseController
         foreach ($systemIds as $systemId) {
             $sysActionRepo->log($requestId, $systemId, $actor, $action, $notes);
 
-            $sysRow = $pdo->prepare("SELECT system_name FROM systems WHERE system_id = ?");
-            $sysRow->execute([$systemId]);
-            $sysName = (string)($sysRow->fetchColumn() ?: 'System #' . $systemId);
+            $sysRow  = $sysRepo->findById($systemId);
+            $sysName = (string)($sysRow['system_name'] ?? 'System #' . $systemId);
 
             $logNote = "[{$sysName}] {$actionLabel}" . ($notes !== '' ? " — {$notes}" : '');
             $actionRepo->create($requestId, $actor, 'system_action', $logNote);

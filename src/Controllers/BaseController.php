@@ -9,7 +9,6 @@ use App\Security\Session;
 use App\Views\View;
 use App\Database\Connection;
 use PHPMailer\PHPMailer\PHPMailer;
-use PHPMailer\PHPMailer\Exception;
 
 class BaseController
 {
