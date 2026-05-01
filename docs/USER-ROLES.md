@@ -1,6 +1,6 @@
 # KCC Access Portal — User Roles & Permissions
 
-**Version:** 1.3  
+**Version:** 1.4  
 **Last Updated:** April 2026
 
 ---
@@ -47,7 +47,9 @@ Full access to all portal functionality.
 - Link/unlink reconciliation results
 - Mark accounts as service accounts
 - Manage Portal Users (`/admin/users`)
-- Manage AD Group → Role Mappings (`/admin/users`)
+- Manage AD Group → Role Mappings (`/admin/ad-sync`)
+- Manage Email Events, Templates, and Recipients (`/admin/email-notifications`) — including module-defined events
+- Manage Alerts (`/admin/alerts`) — view, acknowledge, run detection
 
 ### Reports
 - Access all reports and export all data
@@ -57,6 +59,7 @@ Full access to all portal functionality.
 - Reconciliation Report
 - Audit Trail Report
 - All HR reports (turnover, anniversaries, HR activity, employee movement)
+- Leave History (`/m/leave-management/history`)
 
 ### Audit Log
 - View and export full audit log (`/hr/audit-log`)
@@ -103,6 +106,7 @@ All HR reports and compliance dashboards are available to the `hr` role:
 - Connector management
 - Reconciliation engine
 - User and role management
+- Email notification template management
 - Ghost access report
 
 ---
@@ -129,8 +133,18 @@ All reports include a CSV export button available to the `reports` role.
 
 ### Not Available to Reports Role
 - Any HR workflow submission
-- Any admin configuration
+- Any admin configuration (including email notifications)
 - Audit log viewer (full audit log — use Audit Trail report instead)
+
+---
+
+## Module Role Gating
+
+Modules declare a `requires_role` in their `module.json`. Module menu items, dashboard widgets, and report cards are filtered against this role automatically. Module routes must additionally enforce role checks in their handlers (typically with `requireHrOrAdmin()`).
+
+| Module | Required Role |
+|--------|---------------|
+| Leave Management | `hr` (admins also have access via role precedence) |
 
 ---
 
@@ -183,7 +197,7 @@ To immediately invalidate an active session, the admin must clear server-side se
 
 For environments with many AD groups, admins can define flexible mappings in the portal without editing `config/ad.php`:
 
-1. Go to `/admin/users` → **AD Group Role Mappings**
+1. Go to `/admin/ad-sync` → **AD Group Role Mappings**
 2. Enter the full AD group DN and select the target portal role
 3. Save
 

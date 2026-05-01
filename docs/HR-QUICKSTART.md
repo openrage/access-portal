@@ -1,6 +1,6 @@
 # KCC Access Portal — HR Quick Start Guide
 
-**Version:** 2.3  
+**Version:** 2.4  
 **Last Updated:** April 2026  
 **Role:** HR Staff
 
@@ -24,6 +24,7 @@ After login, your dashboard shows:
 
 - **Active Employee count** — total people currently marked active
 - **Recent HR Activity** — your recent submissions with their current status
+- **Module widgets** — quick stats for any installed modules (e.g., Leave of Absence)
 - **Quick links** — New Hire, People Directory, All HR Requests
 
 The top navigation gives you access to **HR**, **Reports**, and (if you have admin rights) **Admin**.
@@ -52,9 +53,11 @@ Use this when a **new employee is starting for the first time**.
 ### What Happens After You Submit
 
 1. The portal records the request with status **Submitted**
-2. IT receives an email immediately listing the employee, start date, and the exact systems to provision (based on job codes)
+2. IT (and any additional configured recipients — e.g., Management) receive an email immediately, listing the employee, start date, and the exact systems to provision (based on job codes)
 3. IT logs their provisioning actions in the portal
 4. Status changes to **In Progress** once IT starts, then **Complete** when done
+
+> Email content and the recipient list for each event are admin-configurable. If a notification needs to go to additional people, ask your portal admin to add a template group at `/admin/email-notifications` — no code change required.
 
 ---
 
@@ -156,7 +159,7 @@ Use this when an employee is going on leave and their system access needs to be 
 | Expected Return Date | Optional — leave blank if unknown |
 | Notes | Internal context: HR contact, manager, reason for governance event |
 
-4. Click **Submit LOA Event** — the event is created with status **Pending Approval**
+4. Click **Submit LOA Event** — the event is created and the configured LOA email is sent to the helpdesk (and any additional configured groups)
 
 ---
 
@@ -164,16 +167,14 @@ Use this when an employee is going on leave and their system access needs to be 
 
 | Status | Meaning | Action Required |
 |--------|---------|-----------------|
-| **Submitted** | Event recorded — access action pending | Confirm Leave Started once access is suspended |
+| **Submitted** | Event recorded — access action pending IT confirmation | IT works the suspension checklist; HR confirms once access is suspended |
 | **On Leave** | Employee is currently on leave, access suspended | Record Return when employee comes back |
 | **Returned** | Employee returned — access should be restored | No action needed; event is closed |
 | **Cancelled** | Event cancelled before leave began | — |
 
-**To confirm leave has started:** once you have verified access has been suspended in the affected systems, open the event and click **⏱ Confirm Leave Started**. The audit trail records who confirmed and when.
+**To confirm leave has started:** once you have verified access has been suspended in the affected systems, open the event and click **Confirm Leave Started**. The audit trail records who confirmed and when.
 
-**To record a return:** click **↩ Record Return**, enter the actual return date, and confirm. This closes the event and records the return in the audit trail.
-
-> After recording a return, restore access in the affected systems per your governance policy. The portal records the return event — the actual provisioning must be done in the relevant systems (or via an IT request).
+**To record a return:** click **Record Return**, enter the actual return date, and confirm. This closes the event and triggers the configured return email so IT can restore access.
 
 ---
 
@@ -262,6 +263,7 @@ Key exports:
 - **HR Compliance report** — per-tab exports for each compliance category
 - **Audit Trail** — complete, filterable record of all portal actions
 - **Turnover report** — by period and by department
+- **Leave History** — all LOA events
 - **Scheduled exports** — IT can configure `bin/export-reports.php` to run nightly and deposit CSVs in `storage/reports/` automatically (see IT Quick Start)
 
 ---
@@ -286,11 +288,14 @@ A: Check **Reports → HR Compliance** (the "Pending" and "Out of Compliance" ta
 **Q: A rehired employee says they can't get into a system. What do I do?**  
 A: Check the rehire request in the portal. If IT has marked it complete but the employee still lacks access, contact IT and reference the request ID. The issue is in the actual system provisioning, not the portal record.
 
+**Q: The email I received looks wrong / is missing a recipient.**  
+A: Email subjects, bodies, and recipient lists are admin-managed at `/admin/email-notifications`. Ask your portal admin to update the template group — changes take effect immediately, no deploy needed.
+
 **Q: Do I need to submit an LOA event for every leave?**  
 A: Submit one when there is an access governance consequence — i.e., the employee should not have access to systems during their leave. For very short leaves (a day or two) or roles where remote access is expected, the **No Access Change** option records the governance decision without requiring IT action.
 
 **Q: When I record a return in the LOA module, does access get automatically restored?**  
-A: No. Recording the return closes the governance event and creates an audit trail entry. You (or IT) must still restore access in the actual systems. For **Suspend** events, the employee's entitlements are preserved in the Access Matrix — IT re-provisions from the same job code mappings. For **Revoke** events, submit a new request (e.g., a Transfer or note in the LOA detail) to re-establish the correct access.
+A: No. Recording the return closes the governance event and triggers the configured return email to IT. You (or IT) must still restore access in the actual systems. For **Suspend** events, the employee's entitlements are preserved in the Access Matrix — IT re-provisions from the same job code mappings. For **Revoke** events, submit a new request (e.g., a Transfer or note in the LOA detail) to re-establish the correct access.
 
 **Q: The employee's affected systems list on the LOA form is empty. Why?**  
 A: The system pulls affected systems from the Access Matrix based on the employee's current job code assignments. If the list is empty, the employee may not have any active job code → system mappings. You can still submit the LOA event — contact IT to verify access separately.

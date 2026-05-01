@@ -9,7 +9,9 @@
 
 Most portal problems leave a trace in the PHP-FPM log. You don't need to be a developer to read these logs — you need three commands: `tail`, `grep`, and occasionally `less`. This guide gives you the exact commands to run.
 
-The log file is: `/var/log/php8.3-fpm.log`
+The default log file is: `/var/log/php8.3-fpm.log`
+
+If a custom debug log path is configured (`config/debug.php` → `log_path`), portal-tagged entries land there instead. Check that file first when debug mode is on.
 
 All portal log entries are prefixed consistently so you can search for them without reading thousands of unrelated lines.
 
@@ -81,7 +83,9 @@ sudo touch /var/log/kcc-portal-debug.log
 sudo chown www-data:www-data /var/log/kcc-portal-debug.log
 ```
 
-**Restart PHP-FPM** is not required — the config is read per-request.
+Config is read per-request — no PHP-FPM restart required.
+
+> **Tip:** Leave `log_level` at `error` in production and bump to `debug` only when actively diagnosing. Verbose debug output across all requests can grow logs quickly.
 
 ---
 
@@ -151,8 +155,10 @@ These are the log prefixes used throughout the portal. Search for them exactly a
 | Prefix | Where it comes from | What it means |
 |--------|--------------------|-----------------------------|
 | `[KCC-PORTAL][DEBUG]` | BaseController::debugLog() | General debug output from any controller |
-| `=== EMAIL ERROR` | BaseController::sendHrNotification() | Email send failed (PHPMailer or native mail) |
-| `=== EMAIL` | BaseController | Any email-related log entry (broad search) |
+| `=== EMAIL ERROR` | EmailNotificationService / BaseController | Email send failed (PHPMailer or native mail) |
+| `=== EMAIL` | EmailNotificationService | Any email-related log entry (broad search) |
+| `=== EMAIL: unknown event` | EmailNotificationService | A `dispatch()` was called for an event key that is not registered |
+| `=== EMAIL: event '...' has no enabled template groups` | EmailNotificationService | Event exists but every template group is disabled |
 | `=== RECONCILIATION` | ReconciliationService | Reconciliation run started, completed, or errored |
 | `=== LOA` | LeaveManagementController | Leave of absence submitted, returned, or IT action taken |
 | `=== ALERT` | AlertService | Alert evaluated, fired, suppressed, or acknowledged |
@@ -204,10 +210,18 @@ sudo tail -500 /var/log/php8.3-fpm.log | grep "=== EMAIL ERROR"
 ```
 
 **What to look for:**
+- `unknown event` → A controller dispatched an event key that was never registered. Check the module's `register()` method.
+- `has no enabled template groups` → The event exists but every template group is disabled at `/admin/email-notifications`. Re-enable at least one group.
 - `PHPMailer failed` → SMTP credentials, host, or port problem
 - `falling back to native mail()` → PHPMailer tried and failed; native mail was used as fallback
 - `native mail() returned false` → The system `mail()` function is broken or `sendmail` is not configured
 - `No email transport available` → Neither PHPMailer nor `mail()` worked
+
+**Verify the template is configured:**
+1. Navigate to `/admin/email-notifications`
+2. Confirm the event is **Enabled**
+3. Confirm at least one template group has a non-empty subject, body, and at least one recipient
+4. Click **Send Test** if available, or submit a test HR action of the matching type
 
 **Config to check:**
 
@@ -223,6 +237,26 @@ telnet <smtp_host> <smtp_port>
 # Or with nc if telnet is not installed:
 nc -zv <smtp_host> <smtp_port>
 ```
+
+---
+
+### Email Sending But Wrong Content / Wrong Recipients
+
+**Symptom:** Emails arrive but the wording, subject, or distribution list is wrong.
+
+This is almost always a template configuration issue — not a code issue.
+
+1. Go to `/admin/email-notifications`
+2. Open the event in question
+3. Inspect each template group:
+   - Subject template (uses `{{placeholder}}` syntax)
+   - Body template
+   - Recipient list (To / CC / BCC)
+4. Edit and save — changes take effect on the next event dispatch (no deploy required)
+
+The list of available `{{placeholders}}` is shown on the edit page for each event.
+
+If the template uses `{{#if some_field}}…{{/if}}` blocks, the conditional is true only when `some_field` is non-empty.
 
 ---
 
@@ -296,11 +330,22 @@ sudo tail -500 /var/log/php8.3-fpm.log | grep "=== LOA"
 sudo tail -500 /var/log/php8.3-fpm.log | grep "=== EMAIL" | grep -i "loa"
 ```
 
+**Check the module is registered:**
+
+```bash
+ls /var/www/access-portal/modules/leave-management/
+cat /var/www/access-portal/modules/leave-management/module.json
+```
+
 **Module config:**
 
 ```bash
 cat /var/www/access-portal/modules/leave-management/config.php
 ```
+
+**Confirm LOA email events were seeded:**
+
+The events `loa_submitted` and `loa_returned` should appear at `/admin/email-notifications`. If they are missing, the module's `register()` did not run. Check the PHP-FPM log for `Module …` errors during boot.
 
 **Database check — pending LOA records:**
 
@@ -308,7 +353,7 @@ cat /var/www/access-portal/modules/leave-management/config.php
 sudo -u www-data php -r "
 \$cfg = require '/var/www/access-portal/config/database.php';
 \$pdo = new PDO('pgsql:host='.\$cfg['host'].';dbname='.\$cfg['dbname'], \$cfg['user'], \$cfg['password']);
-\$rows = \$pdo->query('SELECT id, employee_name, status, created_at FROM loa_requests ORDER BY created_at DESC LIMIT 10')->fetchAll(PDO::FETCH_ASSOC);
+\$rows = \$pdo->query('SELECT id, employee_name, status, created_at FROM loa_events ORDER BY created_at DESC LIMIT 10')->fetchAll(PDO::FETCH_ASSOC);
 foreach(\$rows as \$r) print_r(\$r);
 "
 ```
@@ -337,10 +382,13 @@ cat /var/www/access-portal/config/alerts.php
 - Recipient address in `recipient_email`
 - Alert rules may be disabled individually — check `/admin/alerts` in the UI
 
-**Manually trigger alert evaluation (if a cron runs it):**
+**Manually trigger alert evaluation:**
 
 ```bash
-sudo -u www-data php /var/www/access-portal/bin/check-alerts.php
+sudo -u www-data php /var/www/access-portal/bin/run-alerts.php
+
+# Force-fire all rules ignoring the dedup window (testing only)
+sudo -u www-data php /var/www/access-portal/bin/run-alerts.php --force
 ```
 
 ---
@@ -392,6 +440,6 @@ sudo tail -2000 /var/log/php8.3-fpm.log | grep "\[KCC-PORTAL\]\|=== EMAIL\|=== R
 
 5. **The portal URL / page** where the issue occurred
 6. **The portal version** (check `git log --oneline -1` in `/var/www/access-portal` if you have access)
-7. **Any recent changes** — config edits, PHP-FPM restarts, system updates, cron changes
+7. **Any recent changes** — config edits, PHP-FPM restarts, email template edits, system updates, cron changes
 
 The more of this you can provide upfront, the faster the diagnosis.

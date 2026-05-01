@@ -1,6 +1,6 @@
 # KCC Access Portal — IT Quick Start Guide
 
-**Version:** 2.1  
+**Version:** 2.2  
 **Last Updated:** April 2026  
 **Role:** IT Staff / Portal Admin
 
@@ -10,12 +10,13 @@
 
 As an IT user with the `admin` role, you use the portal to:
 
-1. Receive structured HR event notifications (New Hire, Transfer, Termination, Rehire)
+1. Receive structured HR event notifications (New Hire, Transfer, Termination, Rehire, LOA)
 2. Log the access changes you make in response to those events
 3. Monitor compliance status and SLA windows
 4. Run connectors and reconciliation to detect ghost access and drift
 5. Monitor and acknowledge compliance alerts
 6. Maintain the Access Control Matrix, job codes, departments, and systems
+7. Manage the email notification system — events, templates, and recipient groups
 
 ---
 
@@ -29,11 +30,15 @@ Navigate to the portal URL and log in with your Windows credentials. The `admin`
 
 ### How You Get Notified
 
-Every time HR submits a New Hire, Transfer, Termination, or Rehire, the portal emails `helpdesk@kansascrossingcasino.com`. The email contains:
+Every HR event (New Hire, Transfer, Termination, Rehire, LOA, Never Started) dispatches a configurable email event. Each event has one or more **template groups**, and each template group has its own subject, body, and recipient list.
+
+The default Helpdesk template includes:
 
 - Employee name and badge number
 - Request type and effective date
 - The specific systems to provision or revoke (derived from job codes × Access Control Matrix)
+
+> All templates and recipients are admin-managed at `/admin/email-notifications`. See the **Email Notification System** section below.
 
 ### Finding Requests
 
@@ -69,6 +74,65 @@ When all required access changes are done:
 ### Bulk System Action Logging
 
 For requests touching many systems, use **Bulk Log System Actions** to record multiple system entries in a single form submission. This is faster than logging each system separately.
+
+---
+
+## Email Notification System
+
+The portal ships with a fully configurable email notification system. **Every** notification — core HR events plus any module-defined events — flows through it.
+
+**Manage at:** `/admin/email-notifications`
+
+### Concepts
+
+- **Event** — something that happens in the portal (e.g., `new_hire`, `termination`, `loa_submitted`). Each event is registered by code and seeded with a default template the first time it is seen. Admin edits are never overwritten by deploys.
+- **Template Group** — one set of subject + body + recipients attached to an event. An event can have multiple template groups, each firing in parallel. Use this to send a detailed mail to Helpdesk and a one-line summary to Management for the same event.
+- **Recipients** — per-template-group list of `to` / `cc` / `bcc` addresses with optional labels.
+- **Placeholders** — `{{first_name}}`, `{{badge_number}}`, etc. The available placeholder list is shown on each event's edit page.
+- **Conditionals** — `{{#if field}}…{{/if}}` blocks render only when `field` is non-empty.
+
+### Built-in Events (seeded automatically)
+
+| Event Key | Fires When |
+|-----------|-----------|
+| `new_hire` | HR submits a new hire |
+| `transfer` | HR submits a transfer |
+| `termination` | HR submits a termination |
+| `rehire` | HR submits a rehire |
+| `never_started` | HR marks a request as Never Started |
+| `loa_submitted` | LOA module — leave is submitted |
+| `loa_returned` | LOA module — return is recorded |
+
+### Adding a Template Group
+
+1. Open the event at `/admin/email-notifications`
+2. Click **Add Template Group**
+3. Name the group (e.g., "Management", "Compliance")
+4. Set subject, body, and recipients
+5. Save
+
+The next time the event fires, both the original and new groups receive their own emails.
+
+### Disabling an Event or Group
+
+- Toggle **Enabled** off on the event to silence it entirely
+- Toggle **Enabled** off on a single template group to silence just that group while leaving others active
+
+### Modules and Email Events
+
+Modules can register their own email events with `$registry->addEmailEvent()` in their bootstrap class — see [../modules/README.md](../modules/README.md). Module events appear in the same admin UI alongside core events and behave identically.
+
+The Leave Management module is the canonical example: its `loa_submitted` and `loa_returned` events are seeded on first boot and are admin-editable like any other.
+
+### SMTP Configuration
+
+The transport layer (SMTP host, port, from address, helpdesk inbox) is configured in `config/email.php`:
+
+```bash
+cat /var/www/access-portal/config/email.php
+```
+
+PHPMailer is used first; if it fails the system falls back to native `mail()`. Both failure modes log under `=== EMAIL ERROR` (see [TROUBLESHOOTING.md](TROUBLESHOOTING.md)).
 
 ---
 
@@ -142,6 +206,7 @@ The Access Control Matrix maps **Job Codes → Systems**. This is the portal's a
 
 - **Email notifications** to IT list the exact systems per request (derived from job codes × matrix)
 - **Reconciliation** uses the matrix to determine expected access for each person
+- **LOA workflow** uses the matrix to populate the per-system suspension/restoration checklist
 - **Alerts** use reconciliation results, which depend on an accurate matrix
 
 ### Keeping It Current
@@ -214,7 +279,7 @@ Map each AD group or system role to its corresponding System record. Without the
 
 Reconciliation compares what the matrix says a person should have against what connectors actually found.
 
-**Run at:** `/admin/reconciliation → Run Reconciliation**
+**Run at:** `/admin/reconciliation` → **Run Reconciliation**
 
 ### Reading Results
 
@@ -242,6 +307,21 @@ All reconciliation actions are audit-logged with the user and timestamp.
 ### Compliance Dashboard
 
 `/reports/compliance` — ghost access with risk scoring (Critical / High / Medium / Low based on days since termination) and termination compliance metrics. Export to CSV for audit evidence.
+
+---
+
+## Modules
+
+Modules live under `modules/{key}/` and contribute routes, menu items, dashboard widgets, report types, and email events through the Module Engine. Modules cannot edit `core/` or `src/` and their routes are sandboxed under `/m/{key}/`.
+
+**Reference module:** `modules/leave-management/` — a full LOA governance workflow including:
+- Self-installing schema (`install.sql`)
+- Routes, HR menu item, dashboard widget, and report card
+- Two custom email events (`loa_submitted`, `loa_returned`) editable at `/admin/email-notifications`
+- IT checklist for system-by-system access suspension and restoration
+- Full audit logging on every state transition
+
+To add a new module, see [../modules/README.md](../modules/README.md).
 
 ---
 
@@ -287,7 +367,7 @@ Files include the same UTF-8 BOM + metadata header as browser-triggered CSV expo
 
 ### Chart.js Visual Reports
 
-The Turnover and HR Activity reports now include interactive bar charts (loaded from CDN — no local assets required). Charts render alongside the existing data tables and require no additional configuration.
+The Turnover, HR Activity, and Executive Summary reports include interactive bar charts (loaded from CDN — no local assets required). Charts render alongside the existing data tables and require no additional configuration.
 
 ---
 
@@ -300,6 +380,7 @@ The Turnover and HR Activity reports now include interactive bar charts (loaded 
 | Add / edit / delete systems | `/admin/systems` |
 | Update access matrix | `/admin/access-matrix` |
 | Add / edit custom fields on people | `/admin/custom-fields` |
+| Manage email events / templates / recipients | `/admin/email-notifications` |
 
 Custom fields allow you to track additional per-person data (text, date, boolean, select) without schema changes.
 
@@ -329,7 +410,7 @@ To add or change which AD groups map to which portal roles — without editing c
 
 ## Audit Log
 
-Every action in the portal — HR submissions, IT action logs, admin changes, reconciliation actions, alert acknowledgements — is recorded.
+Every action in the portal — HR submissions, IT action logs, admin changes, reconciliation actions, alert acknowledgements, email-template edits — is recorded.
 
 | Access | Path |
 |--------|------|
@@ -352,6 +433,24 @@ php bin/migrate.php
 
 Already-applied migrations are tracked in `schema_migrations` and skipped automatically. Safe to run multiple times.
 
+Module schemas (e.g., `modules/leave-management/install.sql`) are installed automatically on every boot via the module's `init()` method — they are idempotent and do not need manual invocation.
+
+---
+
+## Debug Logging
+
+Toggle in `config/debug.php`:
+
+```php
+'debug_enabled' => false,         // true to enable
+'log_level'     => 'error',       // error | warning | info | debug
+'log_path'      => '/var/log/php8.3-fpm.log',  // or a custom path
+```
+
+Changes are picked up per-request — no PHP-FPM restart needed. Leave at `error` in production and bump to `debug` only when actively diagnosing.
+
+See [TROUBLESHOOTING.md](TROUBLESHOOTING.md) for the full log dictionary and search recipes.
+
 ---
 
 ## Health Checks
@@ -371,7 +470,10 @@ If `/dbcheck` fails, verify PostgreSQL is running and `config/database.php` cred
 Check that the user is in the correct AD group (WebAdmins / WebHRUsers / WebMktUsers). Verify the LDAP service account configured in `config/ad.php` can query group memberships. Run AD Sync at `/admin/ad-sync` to force an immediate update.
 
 **Problem: Helpdesk emails are not arriving**  
-Check `config/email.php`. Confirm the SMTP relay at `10.65.200.25:25` is reachable from the web server (`telnet 10.65.200.25 25`). Check `logs/app.log` for mail errors.
+First check `/admin/email-notifications` — confirm the event is enabled and at least one template group has recipients. Then check `config/email.php`. Confirm the SMTP relay at `10.65.200.25:25` is reachable from the web server (`telnet 10.65.200.25 25`). Search the log for `=== EMAIL` entries.
+
+**Problem: Email arrives with the wrong wording or recipients**  
+Edit the template at `/admin/email-notifications` — changes take effect on the next dispatch (no deploy). No code edits are needed for content, recipient, or subject changes.
 
 **Problem: Reconciliation shows many false positives**  
 The Access Control Matrix is likely incomplete. Review job code → system mappings and add missing relationships. Also confirm connector group mappings are complete at `/admin/connector-mappings`. Without accurate mappings, reconciliation cannot determine expected vs. actual access.
@@ -384,6 +486,9 @@ Check `config/alerts.php` — the rule may be disabled (`enabled: false`) or the
 
 **Problem: Connector imports succeed but reconciliation results look wrong**  
 Confirm connector group mappings are set up at `/admin/connector-mappings`. Without group → system mappings, the reconciliation engine cannot determine which systems a connector account belongs to.
+
+**Problem: A module is installed in `modules/` but doesn't appear in the menu**  
+Check that `module.json` has `enabled: true` and `requires_role` matches the user's role. Watch the log on first request after install — schema install errors land under the module's own log prefix. See [../modules/README.md](../modules/README.md).
 
 ---
 
