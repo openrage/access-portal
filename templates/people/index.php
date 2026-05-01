@@ -95,8 +95,14 @@
 </div>
 
 <?php else: ?>
-    <div style="background:white;border-radius:8px;padding:40px;text-align:center;color:#666;box-shadow:0 2px 8px rgba(0,0,0,0.06)">
-        No active people found<?php if (!empty($search)): ?> matching "<strong><?= htmlspecialchars($search) ?></strong>"<?php endif; ?>.
+    <div class="empty-state">
+        <div class="empty-state-icon">&#128100;</div>
+        <div class="empty-state-title">No active people found</div>
+        <?php if (!empty($search)): ?>
+            <p>No matches for "<strong><?= htmlspecialchars($search) ?></strong>". Try a different search term.</p>
+        <?php else: ?>
+            <p>Use <a href="/hr/new-hire">New Hire</a> to add an employee.</p>
+        <?php endif; ?>
     </div>
 <?php endif; ?>
 

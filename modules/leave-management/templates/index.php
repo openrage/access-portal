@@ -31,27 +31,26 @@ $actionLabel = [
 ];
 ?>
 
-<div style="display:flex;align-items:baseline;justify-content:space-between;flex-wrap:wrap;gap:12px;margin-bottom:20px">
+<div class="page-header">
     <div>
-        <h2 style="margin:0">Leave of Absence</h2>
-        <p style="margin:4px 0 0;color:#888;font-size:0.88rem">Active access-governance events &mdash; suspend on LOA, restore on return.</p>
+        <h2>Leave of Absence</h2>
+        <p class="page-subtitle">Active access-governance events &mdash; suspend on LOA, restore on return.</p>
     </div>
-    <div style="display:flex;gap:8px;flex-wrap:wrap">
+    <div class="page-header-actions">
         <a href="/m/leave-management/new" class="btn btn-transfer">+ New LOA Event</a>
         <a href="/m/leave-management/history" class="btn btn-secondary">Full History</a>
         <a href="/m/leave-management/export" class="btn btn-export">Export CSV</a>
     </div>
 </div>
 
-<!-- Stat cards -->
-<div style="display:grid;grid-template-columns:repeat(2,1fr);gap:12px;margin-bottom:24px">
-    <div style="background:#fffaf0;border:1px solid #fbd38d;border-left:4px solid #d69e2e;border-radius:8px;padding:14px 18px">
-        <div style="font-size:1.9rem;font-weight:700;color:#744210"><?= (int)($counts['pending'] ?? 0) ?></div>
-        <div style="font-size:0.82rem;color:#975a16;font-weight:600;margin-top:2px">Submitted</div>
+<div class="kpi-grid" style="grid-template-columns:repeat(auto-fit,minmax(200px,1fr));margin-bottom:20px">
+    <div class="kpi-card kpi-warning">
+        <div class="kpi-value"><?= (int)($counts['pending'] ?? 0) ?></div>
+        <div class="kpi-label">Submitted</div>
     </div>
-    <div style="background:#fff5eb;border:1px solid #fbd38d;border-left:4px solid #dd6b20;border-radius:8px;padding:14px 18px">
-        <div style="font-size:1.9rem;font-weight:700;color:#c05621"><?= (int)($counts['on_leave'] ?? 0) ?></div>
-        <div style="font-size:0.82rem;color:#7b341e;font-weight:600;margin-top:2px">Currently On Leave</div>
+    <div class="kpi-card" style="border-left-color:#dd6b20">
+        <div class="kpi-value" style="color:#c05621"><?= (int)($counts['on_leave'] ?? 0) ?></div>
+        <div class="kpi-label">Currently On Leave</div>
     </div>
 </div>
 
@@ -59,11 +58,11 @@ $actionLabel = [
 $pendingItCount = count(array_filter($rows ?? [], fn($r) => $r['it_action_pending'] ?? false));
 if ($pendingItCount > 0):
 ?>
-<div style="background:#fff5eb;border:1px solid #fbd38d;border-left:5px solid #dd6b20;border-radius:6px;padding:12px 16px;margin-bottom:16px;display:flex;align-items:center;gap:10px">
+<div class="callout callout-warning" style="display:flex;align-items:center;gap:10px">
     <span style="font-size:1.1rem">&#9201;</span>
     <div>
-        <strong style="color:#c05621"><?= $pendingItCount ?> event<?= $pendingItCount !== 1 ? 's' : '' ?> with pending IT actions</strong>
-        <span style="font-size:0.86rem;color:#7b341e"> &mdash; access has not been fully suspended in all required systems.</span>
+        <strong><?= $pendingItCount ?> event<?= $pendingItCount !== 1 ? 's' : '' ?> with pending IT actions</strong>
+        <span class="text-sm"> &mdash; access has not been fully suspended in all required systems.</span>
     </div>
 </div>
 <?php endif; ?>
@@ -77,7 +76,7 @@ if ($pendingItCount > 0):
                 <th style="width:90px">Type</th>
                 <th style="width:110px">Leave Start</th>
                 <th style="width:130px">Exp. Return</th>
-                <th style="width:110px">Status</th>
+                <th style="width:130px">Status</th>
                 <th style="width:105px">Access</th>
                 <th style="width:70px"></th>
             </tr>
@@ -85,47 +84,47 @@ if ($pendingItCount > 0):
         <tbody>
             <?php if (empty($rows)): ?>
             <tr>
-                <td colspan="8" style="text-align:center;color:#999;padding:48px 0">
-                    <div style="font-size:1.5rem;margin-bottom:8px">&#10003;</div>
-                    No active leave events on file.
+                <td colspan="8">
+                    <div class="empty-state" style="margin:0;box-shadow:none;padding:36px 0">
+                        <div class="empty-state-icon">&#10003;</div>
+                        <div class="empty-state-title">No active leave events</div>
+                        <p>All employees are accounted for.</p>
+                    </div>
                 </td>
             </tr>
             <?php else: ?>
             <?php foreach ($rows as $r): ?>
             <tr>
-                <td style="font-family:monospace;font-size:0.88rem"><?= htmlspecialchars($r['badge_number']) ?></td>
+                <td class="text-mono text-sm"><?= htmlspecialchars($r['badge_number']) ?></td>
                 <td>
                     <a href="/m/leave-management/detail?id=<?= (int)$r['id'] ?>"
-                       style="color:#2b6cb0;text-decoration:none;font-weight:600">
+                       class="action-link" style="font-weight:600">
                         <?= htmlspecialchars($r['employee_name']) ?>
                     </a>
                 </td>
-                <td style="font-size:0.88rem"><?= htmlspecialchars($typeLabel[$r['leave_type']] ?? $r['leave_type']) ?></td>
-                <td style="font-size:0.88rem"><?= htmlspecialchars((string)$r['leave_start']) ?></td>
-                <td style="font-size:0.88rem">
+                <td class="text-sm"><?= htmlspecialchars($typeLabel[$r['leave_type']] ?? $r['leave_type']) ?></td>
+                <td class="text-sm nowrap"><?= htmlspecialchars((string)$r['leave_start']) ?></td>
+                <td class="text-sm nowrap">
                     <?= $r['expected_return']
                         ? htmlspecialchars((string)$r['expected_return'])
-                        : '<span style="color:#aaa">—</span>' ?>
+                        : '<span class="text-muted">—</span>' ?>
                 </td>
                 <td>
                     <span class="badge <?= $statusBadge[$r['status']] ?? 'badge-secondary' ?>">
                         <?= htmlspecialchars($statusLabel[$r['status']] ?? $r['status']) ?>
                     </span>
                     <?php if ($r['it_action_pending'] ?? false): ?>
-                    <div style="margin-top:3px">
-                        <span style="font-size:0.72rem;font-weight:700;color:#c05621;background:#fff5eb;border:1px solid #fbd38d;border-radius:10px;padding:1px 7px;white-space:nowrap">
-                            &#9201; IT Pending
-                        </span>
+                    <div style="margin-top:4px">
+                        <span class="pill pill-warning">&#9201; IT Pending</span>
                     </div>
                     <?php endif; ?>
                 </td>
-                <td style="font-size:0.82rem;font-weight:600;color:<?= $actionColor[$r['access_action']] ?? '#718096' ?>">
+                <td class="text-sm fw-600" style="color:<?= $actionColor[$r['access_action']] ?? '#718096' ?>">
                     <?= htmlspecialchars($actionLabel[$r['access_action']] ?? $r['access_action']) ?>
                 </td>
                 <td>
                     <a href="/m/leave-management/detail?id=<?= (int)$r['id'] ?>"
-                       class="btn btn-secondary"
-                       style="font-size:0.78rem;padding:4px 10px">View</a>
+                       class="btn btn-secondary btn-sm">View</a>
                 </td>
             </tr>
             <?php endforeach; ?>

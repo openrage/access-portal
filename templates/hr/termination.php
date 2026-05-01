@@ -22,10 +22,7 @@
     </div>
 </div>
 
-<!-- Warning notice -->
-<div style="background:#fde8ea;border:1px solid #f5c6cb;border-left:4px solid #dc3545;
-            border-radius:6px;padding:12px 16px;margin-bottom:24px;
-            font-size:0.92rem;color:#721c24">
+<div class="callout callout-danger" style="margin-bottom:24px">
     This will mark the employee as <strong>terminated</strong> and remove all position assignments.
     This action is logged and can be reviewed in the Audit Log.
 </div>
@@ -36,34 +33,31 @@
 
     <div class="form-section-header">Termination Details</div>
 
-    <!-- Compliance deadline callout -->
-    <div style="background:#fff5f5;border:1px solid #fed7d7;border-left:4px solid #e53e3e;border-radius:6px;padding:14px 18px;margin-bottom:18px">
-        <div style="font-size:0.78rem;font-weight:700;color:#c53030;text-transform:uppercase;letter-spacing:.5px;margin-bottom:4px">
-            &#9888; Compliance Window
-        </div>
-        <div style="font-size:0.88rem;color:#742a2a">
+    <div class="callout callout-danger">
+        <div class="callout-title">&#9888; Compliance Window</div>
+        <div class="text-sm">
             IT must remove all system access within <strong><?= (int)($complianceHours ?? 72) ?> hours</strong> of the
             termination effective date. Requests not completed within this window are automatically flagged
             <strong>Out of Compliance</strong>.
         </div>
     </div>
 
-    <div style="display:grid;grid-template-columns:1fr 1fr;gap:0 24px">
+    <div class="form-grid-2">
         <div class="form-group">
-            <label style="font-weight:700">Last Day / Effective Date <span style="color:#dc3545">*</span></label>
+            <label style="font-weight:700">Last Day / Effective Date <span class="required">*</span></label>
             <input type="date" name="effective_date"
                    value="<?= htmlspecialchars($old['effective_date'] ?? '') ?>" required
                    style="font-size:1rem;font-weight:600">
             <?php if (!empty($errors['effective_date'])): ?>
                 <div class="field-error"><?= htmlspecialchars(implode(' ', $errors['effective_date'])) ?></div>
             <?php endif; ?>
-            <div style="font-size:0.78rem;color:#718096;margin-top:4px">
+            <div class="help-text">
                 IT deadline = this date + <?= (int)($complianceHours ?? 72) ?>h
             </div>
         </div>
 
         <div class="form-group">
-            <label>Prox Card Number <span style="color:#888;font-weight:400">(optional)</span></label>
+            <label>Prox Card Number <span class="text-muted" style="font-weight:400">(optional)</span></label>
             <input type="text" name="prox_card_number" inputmode="numeric"
                    pattern="\d{8}" maxlength="8" placeholder="8 digits"
                    value="<?= htmlspecialchars($old['prox_card_number'] ?? $proxCard) ?>">
