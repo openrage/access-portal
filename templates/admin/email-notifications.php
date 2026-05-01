@@ -5,9 +5,9 @@
 </div>
 
 <p style="color:#555;margin-bottom:20px">
-    Configure which HR and module events trigger email notifications, edit subject and body templates,
-    and manage recipient groups. Events register themselves automatically &mdash; defaults are inserted on
-    first use and never overwrite your edits.
+    Configure which HR and module events trigger email notifications. Each event can have multiple
+    template groups &mdash; for example, a detailed group for Helpdesk and a summary group for
+    Management, each with its own subject, body, and recipient list.
 </p>
 
 <?php if (!empty($events)): ?>
@@ -17,6 +17,7 @@
             <tr>
                 <th>Event</th>
                 <th>Source</th>
+                <th>Template Groups</th>
                 <th>Recipients</th>
                 <th style="width:90px">Status</th>
                 <th>Actions</th>
@@ -24,9 +25,8 @@
         </thead>
         <tbody>
         <?php foreach ($events as $event):
-            $key  = $event['event_key'];
-            $rcps = $recipients[$key] ?? [];
-            $enabledCount = count(array_filter($rcps, fn($r) => $r['enabled']));
+            $key = $event['event_key'];
+            $s   = $summary[$key] ?? ['group_count'=>0, 'enabled_groups'=>0, 'recipient_count'=>0];
             ?>
             <tr>
                 <td>
@@ -38,11 +38,12 @@
                 </td>
                 <td style="font-size:0.85rem;color:#555"><?= htmlspecialchars($event['source']) ?></td>
                 <td style="font-size:0.9rem">
-                    <?= $enabledCount ?> active
-                    <?php if (count($rcps) > $enabledCount): ?>
-                        <span style="color:#888"> / <?= count($rcps) ?> total</span>
+                    <?= $s['enabled_groups'] ?> active
+                    <?php if ($s['group_count'] !== $s['enabled_groups']): ?>
+                        <span style="color:#888"> / <?= $s['group_count'] ?> total</span>
                     <?php endif; ?>
                 </td>
+                <td style="font-size:0.9rem"><?= $s['recipient_count'] ?></td>
                 <td>
                     <?php if ($event['enabled']): ?>
                         <span class="badge badge-success">Enabled</span>

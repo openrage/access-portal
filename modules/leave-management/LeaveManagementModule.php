@@ -50,17 +50,27 @@ final class LeaveManagementModule extends Module
         $this->registerEmailEvent($registry, 'loa_submitted', [
             'label'                  => 'LOA Submitted',
             'description'            => 'Sent when a leave-of-absence event is submitted (notifies IT to suspend or revoke access).',
-            'subject_template'       => 'LOA - {{employee_name}} - {{leave_start}}',
-            'body_template'          => LeaveEmailContext::submittedBodyTemplate(),
             'available_placeholders' => $loaPlaceholders,
+            'default_groups'         => [
+                [
+                    'name'             => 'Helpdesk',
+                    'subject_template' => 'LOA - {{employee_name}} - {{leave_start}}',
+                    'body_template'    => LeaveEmailContext::submittedBodyTemplate(),
+                ],
+            ],
         ]);
 
         $this->registerEmailEvent($registry, 'loa_returned', [
             'label'                  => 'LOA Returned',
             'description'            => 'Sent when an employee returns from leave (notifies IT to restore access).',
-            'subject_template'       => 'LOA Return - {{employee_name}}',
-            'body_template'          => LeaveEmailContext::returnedBodyTemplate(),
             'available_placeholders' => array_merge($loaPlaceholders, ['actual_return', 'access_restore_label']),
+            'default_groups'         => [
+                [
+                    'name'             => 'Helpdesk',
+                    'subject_template' => 'LOA Return - {{employee_name}}',
+                    'body_template'    => LeaveEmailContext::returnedBodyTemplate(),
+                ],
+            ],
         ]);
 
         // Routes

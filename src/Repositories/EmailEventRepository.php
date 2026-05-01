@@ -12,10 +12,15 @@ class EmailEventRepository
     {
     }
 
+    // =========================================================
+    // Events
+    // =========================================================
+
     public function listAll(): array
     {
-        $sql = "SELECT * FROM email_events ORDER BY source, event_key";
-        return $this->pdo->query($sql)->fetchAll(PDO::FETCH_ASSOC) ?: [];
+        return $this->pdo->query(
+            "SELECT * FROM email_events ORDER BY source, event_key"
+        )->fetchAll(PDO::FETCH_ASSOC) ?: [];
     }
 
     public function find(string $key): ?array
@@ -27,14 +32,13 @@ class EmailEventRepository
     }
 
     /**
-     * Insert defaults if event does not exist. Never overwrites admin edits.
-     * Returns true if a new row was inserted, false if it already existed.
+     * Insert event metadata if missing. Never overwrites admin edits.
      */
-    public function insertIfMissing(array $event): bool
+    public function insertEventIfMissing(array $event): bool
     {
         $sql = "INSERT INTO email_events
-                    (event_key, label, description, source, subject_template, body_template, available_placeholders, enabled)
-                VALUES (:k, :label, :desc, :src, :subj, :body, :ph, :en)
+                    (event_key, label, description, source, available_placeholders, enabled)
+                VALUES (:k, :label, :desc, :src, :ph, :en)
                 ON CONFLICT (event_key) DO NOTHING";
         $stmt = $this->pdo->prepare($sql);
         $stmt->execute([
@@ -42,77 +46,157 @@ class EmailEventRepository
             ':label'=> $event['label'],
             ':desc' => $event['description'] ?? '',
             ':src'  => $event['source'] ?? 'core',
-            ':subj' => $event['subject_template'],
-            ':body' => $event['body_template'],
             ':ph'   => json_encode(array_values($event['available_placeholders'] ?? [])),
-            ':en'   => isset($event['enabled']) ? (bool)$event['enabled'] : true,
+            ':en'   => isset($event['enabled']) ? (bool) $event['enabled'] : true,
         ]);
         return $stmt->rowCount() > 0;
     }
 
-    public function update(string $key, string $subject, string $body, bool $enabled): void
+    public function setEventEnabled(string $key, bool $enabled): void
     {
-        $sql = "UPDATE email_events
-                   SET subject_template = :subj,
-                       body_template    = :body,
-                       enabled          = :en,
-                       updated_at       = now()
-                 WHERE event_key = :k";
-        $stmt = $this->pdo->prepare($sql);
-        $stmt->execute([
-            ':subj' => $subject,
-            ':body' => $body,
-            ':en'   => $enabled,
-            ':k'    => $key,
-        ]);
-    }
-
-    public function setEnabled(string $key, bool $enabled): void
-    {
-        $stmt = $this->pdo->prepare("UPDATE email_events SET enabled = :en, updated_at = now() WHERE event_key = :k");
+        $stmt = $this->pdo->prepare(
+            "UPDATE email_events SET enabled = :en, updated_at = now() WHERE event_key = :k"
+        );
         $stmt->execute([':en' => $enabled, ':k' => $key]);
     }
 
-    public function listRecipients(string $key): array
+    // =========================================================
+    // Template Groups
+    // =========================================================
+
+    public function listGroups(string $key): array
     {
         $stmt = $this->pdo->prepare(
-            "SELECT * FROM email_event_recipients WHERE event_key = :k ORDER BY recipient_type, email"
+            "SELECT * FROM email_template_groups WHERE event_key = :k ORDER BY group_id"
         );
         $stmt->execute([':k' => $key]);
         return $stmt->fetchAll(PDO::FETCH_ASSOC) ?: [];
     }
 
-    public function listEnabledRecipients(string $key): array
+    public function listEnabledGroups(string $key): array
     {
         $stmt = $this->pdo->prepare(
-            "SELECT * FROM email_event_recipients
+            "SELECT * FROM email_template_groups
               WHERE event_key = :k AND enabled = TRUE
-              ORDER BY recipient_type, email"
+              ORDER BY group_id"
         );
         $stmt->execute([':k' => $key]);
         return $stmt->fetchAll(PDO::FETCH_ASSOC) ?: [];
     }
 
-    public function countRecipients(string $key): int
+    public function findGroup(int $groupId): ?array
     {
-        $stmt = $this->pdo->prepare("SELECT COUNT(*) FROM email_event_recipients WHERE event_key = :k");
+        $stmt = $this->pdo->prepare("SELECT * FROM email_template_groups WHERE group_id = :id");
+        $stmt->execute([':id' => $groupId]);
+        $row = $stmt->fetch(PDO::FETCH_ASSOC);
+        return $row ?: null;
+    }
+
+    public function countGroups(string $key): int
+    {
+        $stmt = $this->pdo->prepare(
+            "SELECT COUNT(*) FROM email_template_groups WHERE event_key = :k"
+        );
         $stmt->execute([':k' => $key]);
         return (int) $stmt->fetchColumn();
     }
 
-    public function addRecipient(string $key, string $email, string $label, string $type): int
+    public function addGroup(string $key, string $name, string $subject, string $body, bool $enabled = true): int
+    {
+        $stmt = $this->pdo->prepare(
+            "INSERT INTO email_template_groups (event_key, name, subject_template, body_template, enabled)
+                  VALUES (:k, :name, :subj, :body, :en)
+              RETURNING group_id"
+        );
+        $stmt->execute([
+            ':k' => $key, ':name' => $name, ':subj' => $subject, ':body' => $body, ':en' => $enabled,
+        ]);
+        return (int) $stmt->fetchColumn();
+    }
+
+    public function updateGroup(int $groupId, string $name, string $subject, string $body, bool $enabled): void
+    {
+        $stmt = $this->pdo->prepare(
+            "UPDATE email_template_groups
+                SET name = :name, subject_template = :subj, body_template = :body,
+                    enabled = :en, updated_at = now()
+              WHERE group_id = :id"
+        );
+        $stmt->execute([
+            ':name' => $name, ':subj' => $subject, ':body' => $body,
+            ':en'   => $enabled, ':id'  => $groupId,
+        ]);
+    }
+
+    public function setGroupEnabled(int $groupId, bool $enabled): void
+    {
+        $stmt = $this->pdo->prepare(
+            "UPDATE email_template_groups SET enabled = :en, updated_at = now() WHERE group_id = :id"
+        );
+        $stmt->execute([':en' => $enabled, ':id' => $groupId]);
+    }
+
+    public function deleteGroup(int $groupId): void
+    {
+        $stmt = $this->pdo->prepare("DELETE FROM email_template_groups WHERE group_id = :id");
+        $stmt->execute([':id' => $groupId]);
+    }
+
+    // =========================================================
+    // Recipients (hang off a template group)
+    // =========================================================
+
+    public function listRecipients(int $groupId): array
+    {
+        $stmt = $this->pdo->prepare(
+            "SELECT * FROM email_event_recipients
+              WHERE group_id = :g
+              ORDER BY recipient_type, email"
+        );
+        $stmt->execute([':g' => $groupId]);
+        return $stmt->fetchAll(PDO::FETCH_ASSOC) ?: [];
+    }
+
+    public function listEnabledRecipients(int $groupId): array
+    {
+        $stmt = $this->pdo->prepare(
+            "SELECT * FROM email_event_recipients
+              WHERE group_id = :g AND enabled = TRUE
+              ORDER BY recipient_type, email"
+        );
+        $stmt->execute([':g' => $groupId]);
+        return $stmt->fetchAll(PDO::FETCH_ASSOC) ?: [];
+    }
+
+    public function countRecipients(int $groupId): int
+    {
+        $stmt = $this->pdo->prepare(
+            "SELECT COUNT(*) FROM email_event_recipients WHERE group_id = :g"
+        );
+        $stmt->execute([':g' => $groupId]);
+        return (int) $stmt->fetchColumn();
+    }
+
+    public function findRecipient(int $recipientId): ?array
+    {
+        $stmt = $this->pdo->prepare(
+            "SELECT * FROM email_event_recipients WHERE recipient_id = :id"
+        );
+        $stmt->execute([':id' => $recipientId]);
+        $row = $stmt->fetch(PDO::FETCH_ASSOC);
+        return $row ?: null;
+    }
+
+    public function addRecipient(int $groupId, string $email, string $label, string $type): int
     {
         $type = in_array($type, ['to', 'cc', 'bcc'], true) ? $type : 'to';
         $stmt = $this->pdo->prepare(
-            "INSERT INTO email_event_recipients (event_key, email, label, recipient_type)
-                  VALUES (:k, :email, :label, :type)
+            "INSERT INTO email_event_recipients (group_id, email, label, recipient_type)
+                  VALUES (:g, :email, :label, :type)
               RETURNING recipient_id"
         );
         $stmt->execute([
-            ':k'     => $key,
-            ':email' => $email,
-            ':label' => $label,
-            ':type'  => $type,
+            ':g' => $groupId, ':email' => $email, ':label' => $label, ':type' => $type,
         ]);
         return (int) $stmt->fetchColumn();
     }

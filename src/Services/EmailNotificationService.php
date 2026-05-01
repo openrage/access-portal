@@ -12,25 +12,32 @@ use PHPMailer\PHPMailer\PHPMailer;
 /**
  * Configurable email notification dispatcher.
  *
- * Events (core or module-registered) carry their own subject/body templates
- * and recipient lists. Admins manage everything from /admin/email-notifications.
+ * An event can have multiple template groups; each group owns its own
+ * subject, body, and recipient list. So one event (e.g. new_hire) can fire
+ * a detailed mail to Helpdesk and a one-line summary to Management at the
+ * same time, all admin-editable at /admin/email-notifications.
  *
  * To register a new event from a module:
  *
  *     $registry->addEmailEvent('my_event_key', [
  *         'label'                  => 'My Event',
  *         'description'            => 'Fired when …',
- *         'subject_template'       => 'My Event - {{first_name}}',
- *         'body_template'          => "Hello {{first_name}}\n…",
  *         'available_placeholders' => ['first_name', 'last_name'],
- *         'default_recipients'     => [
- *             ['email' => 'helpdesk@example.com', 'label' => 'Helpdesk', 'type' => 'to'],
+ *         'default_groups' => [
+ *             [
+ *                 'name'             => 'Helpdesk',
+ *                 'subject_template' => 'My Event - {{first_name}}',
+ *                 'body_template'    => "Hi,\n…",
+ *                 'recipients'       => [
+ *                     ['email' => 'helpdesk@example.com', 'type' => 'to'],
+ *                 ],
+ *             ],
  *         ],
  *     ]);
  *
- * Then dispatch from anywhere:
- *
- *     $service->dispatch('my_event_key', ['first_name' => 'Jane']);
+ * (The legacy single-template shape — subject_template + body_template +
+ * default_recipients at the top level — is still accepted and synthesized
+ * into one "Default" group.)
  */
 final class EmailNotificationService
 {
@@ -56,8 +63,8 @@ final class EmailNotificationService
     }
 
     /**
-     * Dispatch an event. Loads template + recipients, renders, and sends.
-     * Silently no-ops if the event is disabled or has no enabled recipients.
+     * Dispatch an event. Iterates each enabled template group and sends a
+     * separate email to that group's recipients using its own template.
      */
     public function dispatch(string $eventKey, array $data, ?string $subjectOverride = null): void
     {
@@ -73,42 +80,50 @@ final class EmailNotificationService
                 return;
             }
 
-            $recipients = $this->repo->listEnabledRecipients($eventKey);
-            if (empty($recipients)) {
-                error_log("=== EMAIL: event '{$eventKey}' has no enabled recipients — skipping send");
+            $groups = $this->repo->listEnabledGroups($eventKey);
+            if (empty($groups)) {
+                error_log("=== EMAIL: event '{$eventKey}' has no enabled template groups");
                 return;
             }
 
-            $subject = $subjectOverride !== null && $subjectOverride !== ''
-                ? self::renderTemplate($subjectOverride, $data)
-                : self::renderTemplate($event['subject_template'], $data);
-            $body    = self::renderTemplate($event['body_template'], $data);
+            foreach ($groups as $group) {
+                $recipients = $this->repo->listEnabledRecipients((int) $group['group_id']);
+                if (empty($recipients)) {
+                    continue;
+                }
 
-            $to  = [];
-            $cc  = [];
-            $bcc = [];
-            foreach ($recipients as $r) {
-                switch ($r['recipient_type']) {
-                    case 'cc':  $cc[]  = $r['email']; break;
-                    case 'bcc': $bcc[] = $r['email']; break;
-                    default:    $to[]  = $r['email']; break;
+                $subject = $subjectOverride !== null && $subjectOverride !== ''
+                    ? self::renderTemplate($subjectOverride, $data)
+                    : self::renderTemplate($group['subject_template'], $data);
+                $body    = self::renderTemplate($group['body_template'], $data);
+
+                $to = $cc = $bcc = [];
+                foreach ($recipients as $r) {
+                    switch ($r['recipient_type']) {
+                        case 'cc':  $cc[]  = $r['email']; break;
+                        case 'bcc': $bcc[] = $r['email']; break;
+                        default:    $to[]  = $r['email']; break;
+                    }
+                }
+                if (empty($to) && !empty($cc)) {
+                    $to = $cc; $cc = [];
+                }
+
+                try {
+                    $this->send($subject, $body, $to, $cc, $bcc);
+                } catch (\Throwable $e) {
+                    error_log("=== EMAIL ERROR: dispatch('{$eventKey}', group '{$group['name']}') failed: " . $e->getMessage());
                 }
             }
-
-            if (empty($to) && !empty($cc)) {
-                $to = $cc;
-                $cc = [];
-            }
-
-            $this->send($subject, $body, $to, $cc, $bcc);
         } catch (\Throwable $e) {
             error_log("=== EMAIL ERROR: dispatch('{$eventKey}') failed: " . $e->getMessage());
         }
     }
 
     /**
-     * Lazily sync registered (core + module) events into the DB.
-     * Defaults are inserted only when missing — admin edits are preserved.
+     * Lazily sync registered (core + module) event defaults into the DB.
+     * Defaults are only inserted when an event is brand new — admin edits
+     * are never overwritten on subsequent boots.
      */
     public function ensureSynced(): void
     {
@@ -116,13 +131,11 @@ final class EmailNotificationService
             return;
         }
         $this->registrySynced = true;
-        $defs = self::collectRegisteredEvents();
-        foreach ($defs as $def) {
+        foreach (self::collectRegisteredEvents() as $def) {
             $this->syncEvent($def);
         }
     }
 
-    /** Force a re-sync (e.g. when the admin page lists events). */
     public function syncFromRegistry(): void
     {
         $this->registrySynced = false;
@@ -131,24 +144,67 @@ final class EmailNotificationService
 
     public function syncEvent(array $def): void
     {
-        if (empty($def['key']) || empty($def['subject_template']) || empty($def['body_template'])) {
+        if (empty($def['key']) || empty($def['label'])) {
             return;
         }
-        $inserted = $this->repo->insertIfMissing($def);
-        if ($inserted && !empty($def['default_recipients']) && $this->repo->countRecipients($def['key']) === 0) {
-            foreach ($def['default_recipients'] as $r) {
-                $email = trim((string)($r['email'] ?? ''));
+
+        $groups = self::normalizeDefaultGroups($def);
+        if (empty($groups)) {
+            error_log("=== EMAIL: event '{$def['key']}' registered without any default templates — skipping");
+            return;
+        }
+
+        $inserted = $this->repo->insertEventIfMissing($def);
+        if (!$inserted) {
+            return;
+        }
+
+        foreach ($groups as $g) {
+            $groupId = $this->repo->addGroup(
+                $def['key'],
+                (string) ($g['name'] ?? 'Default'),
+                (string) $g['subject_template'],
+                (string) $g['body_template'],
+                (bool) ($g['enabled'] ?? true)
+            );
+
+            foreach (($g['recipients'] ?? []) as $r) {
+                $email = trim((string) ($r['email'] ?? ''));
                 if ($email === '') {
                     continue;
                 }
                 $this->repo->addRecipient(
-                    $def['key'],
+                    $groupId,
                     $email,
-                    (string)($r['label'] ?? ''),
-                    (string)($r['type']  ?? 'to')
+                    (string) ($r['label'] ?? ''),
+                    (string) ($r['type']  ?? 'to')
                 );
             }
         }
+    }
+
+    /**
+     * Accept either {default_groups: […]} (preferred) or the legacy
+     * {subject_template, body_template, default_recipients} shape, returning
+     * a normalized list of groups.
+     */
+    private static function normalizeDefaultGroups(array $def): array
+    {
+        if (!empty($def['default_groups']) && is_array($def['default_groups'])) {
+            return array_values(array_filter($def['default_groups'], function ($g) {
+                return !empty($g['subject_template']) && !empty($g['body_template']);
+            }));
+        }
+        if (!empty($def['subject_template']) && !empty($def['body_template'])) {
+            return [[
+                'name'             => 'Default',
+                'subject_template' => $def['subject_template'],
+                'body_template'    => $def['body_template'],
+                'enabled'          => true,
+                'recipients'       => $def['default_recipients'] ?? [],
+            ]];
+        }
+        return [];
     }
 
     public function repo(): EmailEventRepository
@@ -156,11 +212,6 @@ final class EmailNotificationService
         return $this->repo;
     }
 
-    /**
-     * Aggregate registered event definitions from the core registry and the
-     * module engine's registry. Core events are bootstrapped via
-     * CoreEmailEvents::definitions().
-     */
     public static function collectRegisteredEvents(): array
     {
         $events = \App\Services\CoreEmailEvents::definitions();

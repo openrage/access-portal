@@ -7,9 +7,10 @@ namespace App\Services;
 /**
  * Default definitions for core HR email events.
  *
- * These are bootstrapped into email_events on first use and after that the
- * admin can edit subject/body/recipients freely. New events here are picked
- * up automatically (insertIfMissing — never overwrites admin edits).
+ * Each event ships with one "Helpdesk" template group as its default.
+ * Admins can add additional groups (e.g. "Management") with their own
+ * subject/body and recipient list at /admin/email-notifications. Defaults
+ * are inserted only on first use — admin edits are never overwritten.
  */
 final class CoreEmailEvents
 {
@@ -32,57 +33,61 @@ final class CoreEmailEvents
             'effective_date', 'submitted_by', 'notes', 'action_label',
         ];
 
+        $event = function (string $key, string $label, string $description,
+                           string $subject, string $body, array $extraPh) use ($defaultRecipients, $commonPlaceholders) {
+            return [
+                'key'         => $key,
+                'label'       => $label,
+                'description' => $description,
+                'source'      => 'core',
+                'available_placeholders' => array_merge($commonPlaceholders, $extraPh),
+                'default_groups' => [
+                    [
+                        'name'             => 'Helpdesk',
+                        'subject_template' => $subject,
+                        'body_template'    => $body,
+                        'recipients'       => $defaultRecipients,
+                    ],
+                ],
+            ];
+        };
+
         return [
-            [
-                'key'              => 'new_hire',
-                'label'            => 'New Hire',
-                'description'      => 'Sent when HR submits a new hire request.',
-                'source'           => 'core',
-                'subject_template' => 'New Hire - {{first_name}} {{last_name}} - {{effective_date}}',
-                'body_template'    => self::accessRequestedBody(),
-                'available_placeholders' => array_merge($commonPlaceholders, ['access_requested']),
-                'default_recipients' => $defaultRecipients,
-            ],
-            [
-                'key'              => 'transfer',
-                'label'            => 'Transfer',
-                'description'      => 'Sent when HR submits an employee transfer.',
-                'source'           => 'core',
-                'subject_template' => 'Transfer - {{first_name}} {{last_name}} - {{effective_date}}',
-                'body_template'    => self::transferBody(),
-                'available_placeholders' => array_merge($commonPlaceholders, ['access_requested', 'access_removed']),
-                'default_recipients' => $defaultRecipients,
-            ],
-            [
-                'key'              => 'termination',
-                'label'            => 'Termination',
-                'description'      => 'Sent when HR submits a termination.',
-                'source'           => 'core',
-                'subject_template' => 'Termination - {{first_name}} {{last_name}} - {{effective_date}}',
-                'body_template'    => self::terminationBody(),
-                'available_placeholders' => array_merge($commonPlaceholders, ['access_removed']),
-                'default_recipients' => $defaultRecipients,
-            ],
-            [
-                'key'              => 'rehire',
-                'label'            => 'Rehire',
-                'description'      => 'Sent when HR submits a rehire.',
-                'source'           => 'core',
-                'subject_template' => 'Rehire - {{first_name}} {{last_name}} - {{effective_date}}',
-                'body_template'    => self::accessRequestedBody(),
-                'available_placeholders' => array_merge($commonPlaceholders, ['access_requested']),
-                'default_recipients' => $defaultRecipients,
-            ],
-            [
-                'key'              => 'never_started',
-                'label'            => 'Never Started',
-                'description'      => 'Sent when HR marks a request as never started — IT must revoke any provisioned access.',
-                'source'           => 'core',
-                'subject_template' => 'Never Started - {{first_name}} {{last_name}} - {{effective_date}}',
-                'body_template'    => self::neverStartedBody(),
-                'available_placeholders' => array_merge($commonPlaceholders, ['access_to_revoke']),
-                'default_recipients' => $defaultRecipients,
-            ],
+            $event(
+                'new_hire', 'New Hire',
+                'Sent when HR submits a new hire request.',
+                'New Hire - {{first_name}} {{last_name}} - {{effective_date}}',
+                self::accessRequestedBody(),
+                ['access_requested']
+            ),
+            $event(
+                'transfer', 'Transfer',
+                'Sent when HR submits an employee transfer.',
+                'Transfer - {{first_name}} {{last_name}} - {{effective_date}}',
+                self::transferBody(),
+                ['access_requested', 'access_removed']
+            ),
+            $event(
+                'termination', 'Termination',
+                'Sent when HR submits a termination.',
+                'Termination - {{first_name}} {{last_name}} - {{effective_date}}',
+                self::terminationBody(),
+                ['access_removed']
+            ),
+            $event(
+                'rehire', 'Rehire',
+                'Sent when HR submits a rehire.',
+                'Rehire - {{first_name}} {{last_name}} - {{effective_date}}',
+                self::accessRequestedBody(),
+                ['access_requested']
+            ),
+            $event(
+                'never_started', 'Never Started',
+                'Sent when HR marks a request as never started — IT must revoke any provisioned access.',
+                'Never Started - {{first_name}} {{last_name}} - {{effective_date}}',
+                self::neverStartedBody(),
+                ['access_to_revoke']
+            ),
         ];
     }
 

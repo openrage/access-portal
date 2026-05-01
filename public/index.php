@@ -134,8 +134,11 @@ $router->post("/admin/users/delete", [UserManagementController::class, 'deleteUs
 // Email Notifications
 $router->get("/admin/email-notifications",                       [EmailNotificationsController::class, 'index']);
 $router->get("/admin/email-notifications/edit",                  [EmailNotificationsController::class, 'editForm']);
-$router->post("/admin/email-notifications/update",               [EmailNotificationsController::class, 'update']);
-$router->post("/admin/email-notifications/toggle",               [EmailNotificationsController::class, 'toggleEnabled']);
+$router->post("/admin/email-notifications/toggle",               [EmailNotificationsController::class, 'toggleEvent']);
+$router->post("/admin/email-notifications/groups/add",           [EmailNotificationsController::class, 'addGroup']);
+$router->post("/admin/email-notifications/groups/update",        [EmailNotificationsController::class, 'updateGroup']);
+$router->post("/admin/email-notifications/groups/toggle",        [EmailNotificationsController::class, 'toggleGroup']);
+$router->post("/admin/email-notifications/groups/delete",        [EmailNotificationsController::class, 'deleteGroup']);
 $router->post("/admin/email-notifications/recipients/add",       [EmailNotificationsController::class, 'addRecipient']);
 $router->post("/admin/email-notifications/recipients/delete",    [EmailNotificationsController::class, 'deleteRecipient']);
 $router->post("/admin/email-notifications/recipients/toggle",    [EmailNotificationsController::class, 'toggleRecipient']);

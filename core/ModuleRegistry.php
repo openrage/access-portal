@@ -223,13 +223,12 @@ final class ModuleRegistry
     /**
      * Register a configurable email event from a module.
      *
-     * Required keys: 'label', 'subject_template', 'body_template'.
-     * Optional:      'description', 'available_placeholders' (string[]),
-     *                'default_recipients' (array of ['email','label','type']).
+     * Required: 'label' plus at least one default template — provide either
+     * 'default_groups' (preferred, supports multiple template+recipient
+     * groups) or the legacy 'subject_template' + 'body_template' shape.
      *
-     * Defaults are inserted into the database the first time the system
-     * sees them; subsequent admin edits in /admin/email-notifications are
-     * preserved on every boot.
+     * Defaults are inserted the first time the system sees an event;
+     * subsequent admin edits in /admin/email-notifications are preserved.
      */
     public function addEmailEvent(string $key, array $definition): void
     {
@@ -237,17 +236,27 @@ final class ModuleRegistry
         if (!preg_match('/^[a-z][a-z0-9_]*$/', $key)) {
             throw new \InvalidArgumentException("Email event key must be snake_case lowercase: {$key}");
         }
-        if (empty($definition['label']) || empty($definition['subject_template']) || empty($definition['body_template'])) {
-            throw new \InvalidArgumentException("Email event '{$key}' requires 'label', 'subject_template', and 'body_template'.");
+        if (empty($definition['label'])) {
+            throw new \InvalidArgumentException("Email event '{$key}' requires a 'label'.");
         }
+
+        $hasGroups = !empty($definition['default_groups']) && is_array($definition['default_groups']);
+        $hasLegacy = !empty($definition['subject_template']) && !empty($definition['body_template']);
+        if (!$hasGroups && !$hasLegacy) {
+            throw new \InvalidArgumentException(
+                "Email event '{$key}' requires either 'default_groups' or 'subject_template' + 'body_template'."
+            );
+        }
+
         $this->emailEvents[] = [
             'key'                    => $key,
             'label'                  => (string) $definition['label'],
             'description'            => (string) ($definition['description'] ?? ''),
             'source'                 => 'module:' . $this->currentModuleKey,
-            'subject_template'       => (string) $definition['subject_template'],
-            'body_template'          => (string) $definition['body_template'],
             'available_placeholders' => array_values($definition['available_placeholders'] ?? []),
+            'default_groups'         => $hasGroups ? array_values($definition['default_groups']) : [],
+            'subject_template'       => (string) ($definition['subject_template'] ?? ''),
+            'body_template'          => (string) ($definition['body_template']    ?? ''),
             'default_recipients'     => array_values($definition['default_recipients'] ?? []),
             'enabled'                => (bool) ($definition['enabled'] ?? true),
             'module'                 => $this->currentModuleKey,
