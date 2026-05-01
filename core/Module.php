@@ -15,7 +15,7 @@ abstract class Module
 {
     /**
      * Register the module's contributions (routes, menu items, widgets,
-     * report types). Called once during ModuleEngine::boot().
+     * report types, email events). Called once during ModuleEngine::boot().
      */
     abstract public function register(ModuleRegistry $registry): void;
 
@@ -25,5 +25,14 @@ abstract class Module
      */
     public function init(): void
     {
+    }
+
+    /**
+     * Convenience helper for registering an email event from inside register().
+     * Equivalent to $registry->addEmailEvent($key, $def).
+     */
+    protected function registerEmailEvent(ModuleRegistry $registry, string $key, array $definition): void
+    {
+        $registry->addEmailEvent($key, $definition);
     }
 }

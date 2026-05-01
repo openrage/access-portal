@@ -35,7 +35,33 @@ final class LeaveManagementModule extends Module
     public function register(ModuleRegistry $registry): void
     {
         require_once __DIR__ . '/LeaveEventRepository.php';
+        require_once __DIR__ . '/LeaveEmailContext.php';
         require_once __DIR__ . '/LeaveController.php';
+
+        // Configurable email events — admin manages templates/recipients
+        // at /admin/email-notifications.
+        $loaPlaceholders = [
+            'first_name', 'last_name', 'badge_number', 'employee_name',
+            'effective_date', 'submitted_by', 'leave_type', 'leave_type_label',
+            'leave_start', 'expected_return', 'access_action', 'access_action_label',
+            'access_verb', 'systems_list', 'notes',
+        ];
+
+        $this->registerEmailEvent($registry, 'loa_submitted', [
+            'label'                  => 'LOA Submitted',
+            'description'            => 'Sent when a leave-of-absence event is submitted (notifies IT to suspend or revoke access).',
+            'subject_template'       => 'LOA - {{employee_name}} - {{leave_start}}',
+            'body_template'          => LeaveEmailContext::submittedBodyTemplate(),
+            'available_placeholders' => $loaPlaceholders,
+        ]);
+
+        $this->registerEmailEvent($registry, 'loa_returned', [
+            'label'                  => 'LOA Returned',
+            'description'            => 'Sent when an employee returns from leave (notifies IT to restore access).',
+            'subject_template'       => 'LOA Return - {{employee_name}}',
+            'body_template'          => LeaveEmailContext::returnedBodyTemplate(),
+            'available_placeholders' => array_merge($loaPlaceholders, ['actual_return', 'access_restore_label']),
+        ]);
 
         // Routes
         $registry->addRoute('GET',  '/m/leave-management',         [LeaveController::class, 'index'],      'hr');

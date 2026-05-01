@@ -8,7 +8,7 @@ use App\Http\Response;
 use App\Security\Session;
 use App\Views\View;
 use App\Database\Connection;
-use PHPMailer\PHPMailer\PHPMailer;
+use App\Services\EmailNotificationService;
 
 class BaseController
 {
@@ -355,216 +355,74 @@ class BaseController
         exit;
     }
 
+    /**
+     * Dispatch a configurable email event by key.
+     * Templates and recipients live in the database (admin-editable at
+     * /admin/email-notifications). Modules call this directly with their
+     * own event key after registering it via $registry->addEmailEvent().
+     */
+    protected function dispatchEmailEvent(string $eventKey, array $data, ?string $subjectOverride = null): void
+    {
+        EmailNotificationService::instance()->dispatch($eventKey, $data, $subjectOverride);
+    }
+
+    /**
+     * Convenience wrapper for the five core HR events. Pre-renders the
+     * action-specific blocks (access_requested, access_removed, etc.) from
+     * job-code IDs, then dispatches via the configurable system.
+     */
     protected function sendHrNotification(string $action, array $data, ?string $subject = null): void
     {
         try {
-            $emailConfig = require __DIR__ . '/../../config/email.php';
-            $pdo = $this->getPdo();
-            $jcRepo = new \App\Repositories\JobCodeRepository($pdo);
+            $jcRepo = new \App\Repositories\JobCodeRepository($this->getPdo());
+            $eol    = "\r\n";
 
-            if ($subject === null) {
-                $subject = ucfirst(str_replace('_', ' ', $action)) . ' - ' . $data['first_name'] . ' ' . $data['last_name'] . ' - ' . $data['effective_date'];
+            $data['action_label'] = ucfirst(str_replace('_', ' ', $action));
+
+            switch ($action) {
+                case 'new_hire':
+                case 'rehire':
+                    $data['access_requested'] = $this->formatJobCodeAccessBlock($jcRepo, $data['job_codes'] ?? [], $eol);
+                    break;
+                case 'transfer':
+                    $data['access_removed']   = $this->formatJobCodeAccessBlock($jcRepo, $data['old_job_codes'] ?? [], $eol);
+                    $data['access_requested'] = $this->formatJobCodeAccessBlock($jcRepo, $data['job_codes'] ?? [], $eol);
+                    break;
+                case 'termination':
+                    $data['access_removed']   = $this->formatJobCodeAccessBlock($jcRepo, $data['job_codes'] ?? [], $eol);
+                    break;
+                case 'never_started':
+                    $data['access_to_revoke'] = $this->formatJobCodeAccessBlock($jcRepo, $data['job_codes'] ?? [], $eol);
+                    break;
             }
-            $body = $this->buildEmailBody($action, $data, $jcRepo);
 
-            $to = $emailConfig['helpdesk_email'];
-            $from = $emailConfig['from_email'];
-            $fromName = $emailConfig['from_name'];
-            $cc = $emailConfig['cc_email'] ?? null;
-
-            if (class_exists('PHPMailer\PHPMailer\PHPMailer')) {
-                try {
-                    $this->sendViaPhpMailer($subject, $body, $to, $from, $fromName, $cc, $emailConfig);
-                } catch (\Throwable $e) {
-                    error_log('=== EMAIL ERROR: PHPMailer failed, falling back to native mail(): ' . $e->getMessage());
-                    if (function_exists('mail')) {
-                        $this->sendViaNativeMail($subject, $body, $to, $from, $cc, $emailConfig['message_id_domain'] ?? 'localhost');
-                    } else {
-                        throw $e;
-                    }
-                }
-            } elseif (function_exists('mail')) {
-                $this->sendViaNativeMail($subject, $body, $to, $from, $cc, $emailConfig['message_id_domain'] ?? 'localhost');
-            } else {
-                throw new \RuntimeException('No email transport available');
+            if (!empty($data['notes'])) {
+                $data['notes'] = trim((string) $data['notes']);
             }
+
+            $this->dispatchEmailEvent($action, $data, $subject);
         } catch (\Throwable $e) {
             error_log('=== EMAIL ERROR: sendHrNotification failed: ' . $e->getMessage());
         }
     }
 
-    private function sendViaPhpMailer(string $subject, string $body, string $to, string $from, string $fromName, ?string $cc = null, array $emailConfig = []): void
-    {
-        try {
-            $mail = new PHPMailer(true);
-            $mail->isSMTP();
-            $mail->Host = $emailConfig['smtp_host'];
-            $mail->Port = (int)$emailConfig['smtp_port'];
-            $mail->SMTPAuth = (bool)$emailConfig['smtp_auth'];
-
-            if (!empty($emailConfig['smtp_secure'])) {
-                $mail->SMTPSecure = $emailConfig['smtp_secure'];
-            } else {
-                $mail->SMTPAutoTLS = false;
-            }
-
-            $mail->setFrom($from, $fromName);
-            $mail->addAddress($to);
-
-            if ($cc) {
-                $mail->addCC($cc);
-            }
-
-            $mail->isHTML(false);
-            $mail->Subject = $subject;
-            $mail->Body = $body;
-            $mail->MessageID = $this->generateMessageId($emailConfig['message_id_domain'] ?? 'localhost');
-
-            $mail->send();
-        } catch (\Exception $e) {
-            error_log('=== EMAIL ERROR: PHPMailer send failed: ' . $e->getMessage());
-            throw $e;
-        }
-    }
-
-    private function sendViaNativeMail(string $subject, string $body, string $to, string $from, ?string $cc = null, string $domain = 'localhost'): void
-    {
-        try {
-            $headers = "From: " . $from . "\r\n";
-            if ($cc !== null && $cc !== '') {
-                $headers .= "Cc: " . $cc . "\r\n";
-            }
-            $headers .= "Message-ID: " . $this->generateMessageId($domain) . "\r\n";
-            $headers .= "MIME-Version: 1.0\r\n";
-            $headers .= "Content-Type: text/plain; charset=UTF-8\r\n";
-
-            $additionalParameters = '-f ' . escapeshellarg($from);
-            $mailResult = mail($to, $subject, $body, $headers, $additionalParameters);
-
-            if (!$mailResult) {
-                throw new \RuntimeException('Native mail() function returned false');
-            }
-        } catch (\Throwable $e) {
-            error_log('=== EMAIL ERROR: native mail() failed: ' . $e->getMessage());
-            throw $e;
-        }
-    }
-
-
-
-    private function buildEmailBody(string $action, array $data, \App\Repositories\JobCodeRepository $jcRepo): string
-    {
-        $eol = "\r\n";
-        $body = "HR Action: " . ucfirst(str_replace('_', ' ', $action)) . $eol;
-        $body .= "First Name: " . $data['first_name'] . $eol;
-        $body .= "Last Name: " . $data['last_name'] . $eol;
-        $body .= "Badge Number: " . $data['badge_number'] . $eol;
-        if (!empty($data['prox_card_number'])) {
-            $body .= "Prox Card Number: " . $data['prox_card_number'] . $eol;
-        }
-        $body .= "Effective Date: " . $data['effective_date'] . $eol;
-        $body .= "Submitted By: " . $data['submitted_by'] . $eol;
-
-        if ($action === 'new_hire' || $action === 'rehire') {
-            $body .= $eol . "Access Requested:" . $eol;
-            $body .= $this->formatJobCodeSystems($jcRepo, $data['job_codes'] ?? [], $eol);
-        } elseif ($action === 'transfer') {
-            $body .= $eol . "Access Removed:" . $eol;
-            $body .= $this->formatJobCodeSystems($jcRepo, $data['old_job_codes'] ?? [], $eol);
-            $body .= $eol . "Access Requested:" . $eol;
-            $body .= $this->formatJobCodeSystems($jcRepo, $data['job_codes'] ?? [], $eol);
-        } elseif ($action === 'termination') {
-            $body .= $eol . "Access Removed:" . $eol;
-            $body .= $this->formatJobCodeSystems($jcRepo, $data['job_codes'] ?? [], $eol);
-        } elseif ($action === 'never_started') {
-            if (!empty($data['job_codes'])) {
-                $body .= $eol . "Access to Revoke:" . $eol;
-                $body .= $this->formatJobCodeSystems($jcRepo, $data['job_codes'], $eol);
-            }
-        } elseif ($action === 'loa_submitted') {
-            $leaveTypeLabels = [
-                'medical'  => 'Medical Leave',
-                'fmla'     => 'FMLA',
-                'parental' => 'Parental Leave',
-                'military' => 'Military Leave',
-                'personal' => 'Personal Leave',
-                'other'    => 'Other',
-            ];
-            $accessActionLabels = [
-                'suspend' => 'Suspend Access',
-                'revoke'  => 'Revoke Access',
-                'none'    => 'No Access Change',
-            ];
-            $body .= "Leave Type: " . ($leaveTypeLabels[$data['leave_type'] ?? ''] ?? ($data['leave_type'] ?? '')) . $eol;
-            $body .= "Leave Start: " . ($data['leave_start'] ?? '') . $eol;
-            $body .= "Expected Return: " . ((!empty($data['expected_return'])) ? $data['expected_return'] : 'Not specified') . $eol;
-            $body .= "Access Action: " . ($accessActionLabels[$data['access_action'] ?? ''] ?? '') . $eol;
-            $systems = (array)($data['affected_systems'] ?? []);
-            if (!empty($systems)) {
-                $verb = match ($data['access_action'] ?? '') {
-                    'suspend' => 'Suspend',
-                    'revoke'  => 'Revoke',
-                    default   => 'Note',
-                };
-                $body .= $eol . "Systems to {$verb}:" . $eol;
-                foreach ($systems as $sys) {
-                    $body .= "  - " . $sys . $eol;
-                }
-            }
-        } elseif ($action === 'loa_returned') {
-            $leaveTypeLabels = [
-                'medical'  => 'Medical Leave',
-                'fmla'     => 'FMLA',
-                'parental' => 'Parental Leave',
-                'military' => 'Military Leave',
-                'personal' => 'Personal Leave',
-                'other'    => 'Other',
-            ];
-            $body .= "Leave Type: " . ($leaveTypeLabels[$data['leave_type'] ?? ''] ?? ($data['leave_type'] ?? '')) . $eol;
-            $body .= "Return Date: " . ($data['actual_return'] ?? '') . $eol;
-            $accessRestoreLabels = [
-                'suspend' => 'Unsuspend Access',
-                'revoke'  => 'Re-provision Access',
-                'none'    => 'No Access Change',
-            ];
-            $body .= "Action Required: " . ($accessRestoreLabels[$data['access_action'] ?? ''] ?? '') . $eol;
-            $systems = (array)($data['affected_systems'] ?? []);
-            if (!empty($systems)) {
-                $body .= $eol . "Systems to Restore:" . $eol;
-                foreach ($systems as $sys) {
-                    $body .= "  - " . $sys . $eol;
-                }
-            }
-        }
-
-        if (!empty($data['notes'])) {
-            $body .= $eol . "Notes: " . trim($data['notes']) . $eol;
-        }
-
-        return trim($body, "\r\n") . $eol;
-    }
-
-    private function formatJobCodeSystems(\App\Repositories\JobCodeRepository $jcRepo, array $jobCodeIds, string $eol): string
-    {
+    protected function formatJobCodeAccessBlock(
+        \App\Repositories\JobCodeRepository $jcRepo,
+        array $jobCodeIds,
+        string $eol = "\r\n"
+    ): string {
         $body = '';
         foreach ($jobCodeIds as $jobCodeId) {
-            $jc = $jcRepo->findById((int)$jobCodeId);
+            $jc = $jcRepo->findById((int) $jobCodeId);
             if (!$jc) {
                 continue;
             }
             $body .= "- " . $jc['job_code'] . " (" . ($jc['description'] ?: 'No description') . ")" . $eol;
-            $systems = $jcRepo->getSystemsForJobCode((int)$jobCodeId);
-            foreach ($systems as $system) {
+            foreach ($jcRepo->getSystemsForJobCode((int) $jobCodeId) as $system) {
                 $body .= "  System: " . $system['system_name'] . $eol;
             }
             $body .= $eol;
         }
-        return $body;
-    }
-
-    private function generateMessageId(string $domain = 'kansascrossingcasino.com'): string
-    {
-        $uniquePart = bin2hex(random_bytes(8));
-        return '<KCC-WEB-' . time() . '-' . $uniquePart . '@' . $domain . '>';
+        return rtrim($body, "\r\n");
     }
 }

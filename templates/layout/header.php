@@ -107,6 +107,7 @@
                         <div class="dropdown-divider"></div>
                         <a href="/admin/users">Users &amp; Roles</a>
                         <a href="/admin/ad-sync">AD Group Sync</a>
+                        <a href="/admin/email-notifications">Email Notifications</a>
                         <div class="dropdown-divider"></div>
                         <a href="/hr/audit-log">Audit Log</a>
                         <?php if (!empty($adminModuleItems)): ?>

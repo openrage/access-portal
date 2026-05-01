@@ -172,7 +172,7 @@ final class LeaveController extends BaseController
             fn($n) => in_array(strtolower($n), array_map('strtolower', $onlySystems), true)
         ));
 
-        $this->sendHrNotification('loa_submitted', [
+        $this->dispatchEmailEvent('loa_submitted', LeaveEmailContext::buildSubmittedContext([
             'first_name'       => $person['first_name'] ?? '',
             'last_name'        => $person['last_name']  ?? '',
             'badge_number'     => $badge,
@@ -184,7 +184,8 @@ final class LeaveController extends BaseController
             'access_action'    => $action,
             'affected_systems' => $emailSystems,
             'notes'            => $notes,
-        ], 'LOA - ' . $employeeName . ' - ' . $start);
+            'employee_name'    => $employeeName,
+        ]));
 
         Flash::set('success', "LOA event submitted for {$employeeName}.");
         header("Location: /m/leave-management/detail?id={$id}");
@@ -312,7 +313,7 @@ final class LeaveController extends BaseController
         ));
 
         $nameParts = explode(' ', $row['employee_name'], 2);
-        $this->sendHrNotification('loa_returned', [
+        $this->dispatchEmailEvent('loa_returned', LeaveEmailContext::buildReturnedContext([
             'first_name'       => $nameParts[0] ?? $row['employee_name'],
             'last_name'        => $nameParts[1] ?? '',
             'badge_number'     => $row['badge_number'],
@@ -322,7 +323,8 @@ final class LeaveController extends BaseController
             'actual_return'    => $actualReturn,
             'access_action'    => $row['access_action'],
             'affected_systems' => $emailSystems,
-        ], 'LOA Return - ' . $row['employee_name']);
+            'employee_name'    => $row['employee_name'],
+        ]));
 
         Flash::set('success', "Return recorded for {$row['employee_name']} on {$actualReturn}. Restore access per governance policy.");
         header("Location: /m/leave-management/detail?id={$id}");

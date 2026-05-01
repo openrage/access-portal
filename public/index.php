@@ -14,6 +14,7 @@ use App\Controllers\PersonController;
 use App\Controllers\ReportingController;
 use App\Controllers\AlertController;
 use App\Controllers\UserManagementController;
+use App\Controllers\EmailNotificationsController;
 
 // Start Session
 $sessionCfg = require __DIR__ . '/../config/session.php';
@@ -129,6 +130,15 @@ $router->post("/admin/users/create", [UserManagementController::class, 'createUs
 $router->get("/admin/users/edit",    [UserManagementController::class, 'editUserForm']);
 $router->post("/admin/users/update", [UserManagementController::class, 'updateUser']);
 $router->post("/admin/users/delete", [UserManagementController::class, 'deleteUser']);
+
+// Email Notifications
+$router->get("/admin/email-notifications",                       [EmailNotificationsController::class, 'index']);
+$router->get("/admin/email-notifications/edit",                  [EmailNotificationsController::class, 'editForm']);
+$router->post("/admin/email-notifications/update",               [EmailNotificationsController::class, 'update']);
+$router->post("/admin/email-notifications/toggle",               [EmailNotificationsController::class, 'toggleEnabled']);
+$router->post("/admin/email-notifications/recipients/add",       [EmailNotificationsController::class, 'addRecipient']);
+$router->post("/admin/email-notifications/recipients/delete",    [EmailNotificationsController::class, 'deleteRecipient']);
+$router->post("/admin/email-notifications/recipients/toggle",    [EmailNotificationsController::class, 'toggleRecipient']);
 
 // AD Group Sync
 $router->get("/admin/ad-sync",                       [UserManagementController::class, 'adSync']);
