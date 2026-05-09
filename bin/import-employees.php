@@ -107,13 +107,22 @@ $customFieldDefs = [
     'hire_date'       => ['name' => 'hire_date',       'label' => 'Hire Date',        'type' => 'date',   'sort' => 30, 'show' => false],
     'license_level'   => ['name' => 'license',         'label' => 'License',          'type' => 'number', 'sort' => 40, 'show' => true],
     'term_date'       => ['name' => 'term_date',       'label' => 'Termination Date', 'type' => 'date',   'sort' => 50, 'show' => false],
-    'departments'     => ['name' => 'departments',     'label' => 'All Departments',  'type' => 'text',   'sort' => 60, 'show' => true],
+    'departments'     => ['name' => 'all_departments',     'label' => 'All Departments',  'type' => 'text',   'sort' => 60, 'show' => true],
 ];
 
 // Required headers — import aborts if any are missing.
 $expectedHeaders = [
-    'employee_number', 'last_name', 'first_name', 'job_codes', 'department',
-    'badge_number', 'hire_date', 'prox_card', 'license_level', 'status', 'term_date',
+    'employee_number',
+    'last_name',
+    'first_name',
+    'job_codes',
+    'department',
+    'badge_number',
+    'hire_date',
+    'prox_card',
+    'license_level',
+    'status',
+    'term_date',
 ];
 
 // Optional headers — read if present, otherwise ignored. Lets HR add
@@ -279,8 +288,14 @@ while (($row = fgetcsv($fp)) !== false) {
 
     $status = $normalizeStatus($statusR, $term);
     if ($statusR !== '' && !in_array(strtolower($statusR), [
-        'active', 'active - rehire', 'rehire',
-        'voluntary', 'involuntary', 'released', 'resigned', 'terminated',
+        'active',
+        'active - rehire',
+        'rehire',
+        'voluntary',
+        'involuntary',
+        'released',
+        'resigned',
+        'terminated',
     ], true)) {
         $warnings[] = "line {$lineNo}: unknown status '{$statusR}', defaulted to '{$status}'";
     }
@@ -583,7 +598,8 @@ try {
             $findByBadge->execute([':b' => $canonical['badge_number']]);
             $existing = $findByBadge->fetch() ?: null;
         }
-        if ($existing === null && $canonical['employee_number'] !== null
+        if (
+            $existing === null && $canonical['employee_number'] !== null
             && isset($customFieldIds['employee_number'])
             && $customFieldIds['employee_number'] > 0
         ) {

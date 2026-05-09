@@ -1,7 +1,7 @@
 # KCC Access Portal — HR Quick Start Guide
 
-**Version:** 2.4  
-**Last Updated:** April 2026  
+**Version:** 2.5  
+**Last Updated:** May 2026  
 **Role:** HR Staff
 
 ---
@@ -189,15 +189,34 @@ The history view supports filtering by status, leave type, date range, and free-
 
 ---
 
+## Working with Data Tables
+
+People, HR Requests, Terminated Employees, and Leave History all load **every
+matching record in one shot** (no pagination), then let you slice them in the
+browser:
+
+- **Global filter** — toolbar above the table; matches anywhere in the row.
+  Type to filter, click the **×** to clear; **Esc** also clears.
+- **Per-column filter** — slim "Filter…" input under each header; matches
+  only that column. Per-column filters compose with the global one (AND).
+- **Click any header** to sort ascending; click again for descending.
+  Sort arrows (▲ / ▼) show the current sort.
+- **Search position** — global search and per-column filters both persist
+  for the session, so navigating away and back keeps your view.
+
+This is the same UX everywhere a `data-table` appears, including admin lists
+and the reconciliation grid.
+
+---
+
 ## Finding and Reviewing Requests
 
 **All HR Requests:** Top menu → HR → HR Requests
 
-You can filter the list by:
-- **Type:** New Hire, Transfer, Termination, Rehire
-- **Status:** Submitted, In Progress, Complete, Out of Compliance, Never Started
-- **Date range**
-- **Employee name or badge number**
+The full list loads at once. Use the toolbar search to narrow by anything
+visible (name, badge, type, status, submitter), or use a per-column filter to
+target one field. Click headers to sort by ID, effective date, IT deadline,
+etc.
 
 Click any request to open its **detail view**, which shows:
 - All the submitted employee details
@@ -231,7 +250,7 @@ Click any request to open its **detail view**, which shows:
 | HR Activity | Counts, monthly trend chart, and details of all HR requests | `/reports/hr-activity` |
 | Employee Movement | Filterable list of all hires, transfers, terminations; date quick-picks (30d / 90d / YTD) | `/reports/employee-movement` |
 | Turnover | Hires vs. terminations by period and department with monthly bar chart | `/reports/turnover` |
-| Service Anniversaries | Upcoming and milestone anniversaries | `/reports/anniversaries` |
+| Service Anniversaries | Upcoming and milestone anniversaries — covers BOTH employees with HR-submitted hire history and employees seeded via the bulk roster import | `/reports/anniversaries` |
 | HR Compliance | SLA status, missing data, out-of-compliance requests | `/reports/hr-compliance` |
 | **Leave History** | All LOA governance events — access suspensions, approvals, and returns | `/m/leave-management/history` |
 | Audit Trail | Complete log of every action in the portal | `/reports/audit-trail` |

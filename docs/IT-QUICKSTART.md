@@ -1,7 +1,7 @@
 # KCC Access Portal — IT Quick Start Guide
 
-**Version:** 2.2  
-**Last Updated:** April 2026  
+**Version:** 2.3  
+**Last Updated:** May 2026  
 **Role:** IT Staff / Portal Admin
 
 ---
@@ -200,7 +200,8 @@ Edit `config/alerts.php` to:
 
 The Access Control Matrix maps **Job Codes → Systems**. This is the portal's authoritative definition of who should have access to what.
 
-**Manage at:** `/admin/access-matrix`
+**Edit at:** `/admin/access-matrix` (per-job-code editor)
+**Browse full grid:** `/admin/access-matrix/full` (read-only)
 
 ### How It Drives the System
 
@@ -209,13 +210,29 @@ The Access Control Matrix maps **Job Codes → Systems**. This is the portal's a
 - **LOA workflow** uses the matrix to populate the per-system suspension/restoration checklist
 - **Alerts** use reconciliation results, which depend on an accurate matrix
 
+### Editing One Job Code at a Time
+
+The editor is a focused two-step picker:
+
+1. Pick a **Department** (or "All Departments").
+2. Pick a **Job Code** — the dropdown filters to that department's codes.
+3. Tick the systems that role grants. **Select all / Clear all** honor the
+   in-card system filter, so you can mass-toggle by name. **Save Changes**
+   updates only that job code; the page reloads with the same selections so
+   you can immediately move to the next role.
+
+> Manual links and service-account flags on existing reconciliation rows are
+> never disturbed by matrix edits — only new reconciliation runs pick up the
+> change.
+
 ### Keeping It Current
 
 When a new system is deployed or job code access requirements change:
 
 1. Add the system at `/admin/systems` (if new)
-2. Update the matrix at `/admin/access-matrix` — link the system to the correct job codes
-3. Re-run reconciliation to see what changed
+2. Open `/admin/access-matrix`, pick the role, tick the system, **Save Changes**
+3. Re-run reconciliation to see what changed (or just rerun the relevant
+   connector — reconciliation runs automatically after each connector)
 
 An outdated matrix produces misleading reconciliation results and incorrect IT notifications.
 
@@ -277,26 +294,61 @@ Map each AD group or system role to its corresponding System record. Without the
 
 ## Reconciliation
 
-Reconciliation compares what the matrix says a person should have against what connectors actually found.
+Reconciliation compares what the matrix says a person should have against what
+connectors actually found. The grid is **one row per real account** plus one
+row per **genuine matrix-driven access gap** — no more "no_import" placeholder
+rows for every employee in every system.
 
-**Run at:** `/admin/reconciliation` → **Run Reconciliation**
+**Manage at:** `/admin/reconciliation`
+
+### Run Buttons
+
+- **▶ Reconcile All** — re-evaluates every source against current imports.
+- **▶ Per-Connector** — same, scoped to one connector.
+- **🗑 Clear All Results** — operator nuke. Two-step prompt: the first asks
+  whether to proceed at all; the second asks whether to also wipe **manual
+  links** and **service-account flags**. Cancel on either step aborts.
+  Use this only when you want a guaranteed-clean rebuild.
+
+> Connectors auto-purge stale imports on a successful run (every account the
+> source no longer returns is dropped from `connector_imports`, and the
+> related reconciliation rows cascade away). For surgical cleanup you should
+> never need Clear All — re-run the connector instead.
 
 ### Reading Results
 
 | Finding | What It Means | Recommended Action |
 |---------|--------------|-------------------|
 | **Correct** | Person's actual access matches expected | No action needed |
-| **Ghost Access** | Terminated person still has active accounts | Revoke immediately |
-| **Missing Access** | Person should have access they don't have | Provision or investigate |
-| **Extra Access** | Person has access beyond their entitlements | Revoke or add formal justification |
-| **Orphan Account** | Account with no matching employee | Investigate — may be ghost or service account |
+| **Ghost Access** | Real imported account that maps to no employee, or to a terminated one | Revoke or mark as service account |
+| **Missing Access** | Person is matrix-entitled to a system this connector covers but has no account there | Provision or investigate |
+| **Extra Access** | Matched account has more groups than the matrix grants | Revoke or add formal justification |
+| **Service Account** | Operator-flagged shared account; excluded from ghost counts | — |
+
+### Filtering and Sorting
+
+The grid is a `data-table`:
+- **Toolbar search** narrows by anything visible (name, badge, source, etc.)
+- **Per-column "Filter…" inputs** under each header narrow one column at a
+  time; they compose with the toolbar search using AND
+- **Click any header** to sort
+- The 5-card source-system summary at the top doubles as a one-click
+  source-filter
 
 ### Resolving Results
 
-- **Link** — attach an orphan account to a known person (removes it from the orphan list)
-- **Bulk Link** — link multiple accounts to one person in a single action
-- **Mark as Service Account** — flag a shared/system account to exclude it from ghost detection
-- **Unlink** — detach an incorrectly linked account
+- **✓ Mark Correct** — green button on rows with confidence > 30 % and a
+  candidate person attached. One click promotes the auto-match to a manual
+  link AND sets status to Correct. The button is hidden once a row is already
+  Correct or flagged as a service account.
+- **🔗 Link…** — opens a search modal to attach an orphan/ghost row to a
+  known person. The modal defaults to **Hide terminated employees** so you
+  don't accidentally relink to a terminated record; uncheck the toggle if a
+  ghost truly belongs to a terminated person.
+- **Bulk select + Link** — link multiple selected rows to the same person.
+- **🔒 Svc Acct / ✗ Unsvc** — mark or unmark as a service account; service
+  accounts are excluded from ghost detection.
+- **✖ Unlink** — detach an incorrectly linked account.
 
 All reconciliation actions are audit-logged with the user and timestamp.
 
@@ -383,6 +435,94 @@ The Turnover, HR Activity, and Executive Summary reports include interactive bar
 | Manage email events / templates / recipients | `/admin/email-notifications` |
 
 Custom fields allow you to track additional per-person data (text, date, boolean, select) without schema changes.
+
+---
+
+## Bulk Data Operations (`bin/`)
+
+Batch tools live under `bin/`. Every script supports `--dry-run` (parse,
+report, write nothing) and an interactive confirmation that can be skipped
+with `--yes`. CSV templates live in [csv-templates/](csv-templates/).
+
+### Importing the HR Roster
+
+```bash
+php bin/import-employees.php --file=/path/to/roster.csv --dry-run
+php bin/import-employees.php --file=/path/to/roster.csv          # interactive
+php bin/import-employees.php --file=/path/to/roster.csv --yes    # cron
+```
+
+Treats the CSV as authoritative. Upserts by `badge_number` (primary) or
+`employee_number` (fallback). Auto-creates departments and job codes that
+don't exist. Multi-row history per employee is supported — the most-recent
+row drives the `people` table; every row is replayed as a `person_job_codes`
+history entry. Multi-value cells: the `department`, `departments`, and
+`job_codes` columns each accept comma-separated lists.
+
+Status mapping:
+
+| CSV value | Mapped `people.status` |
+| --- | --- |
+| `active`, `active - rehire` | `active` |
+| `voluntary`, `involuntary`, `released`, `resigned` | `terminated` |
+| _(any value with a non-empty `term_date`)_ | `terminated` |
+
+Extended attributes (employee_number, job_title, hire_date, license, term_date,
+all_departments) land on the People custom fields system; field defs are
+auto-created on first run.
+
+### Importing Departments + Job Codes
+
+```bash
+php bin/import-job-codes.php --file=/path/to/jobcodes.csv --dry-run
+php bin/import-job-codes.php --file=/path/to/jobcodes.csv
+```
+
+CSV columns: `department, job_code, description`. Auto-creates departments
+and codes; links each `(department, job_code)` pair via `department_job_codes`.
+Idempotent — re-running with the same file is a no-op.
+
+### Purging Test / Pilot Data
+
+```bash
+php bin/purge-test-data.php --dry-run
+php bin/purge-test-data.php          # asks for 'PURGE' confirmation
+php bin/purge-test-data.php --yes    # automated reset
+```
+
+Wipes transactional and test data (HR requests, leave events, reconciliation
+results, connector imports, audit logs, custom field values, people, etc.)
+while preserving configuration (departments, job codes, systems, access
+matrix, email rules, portal users, custom field definitions, connector
+configurations). Use this to reset a pilot environment to "configured but
+empty".
+
+### Healing Duplicate Active Job-Code Rows
+
+```bash
+php bin/cleanup-duplicate-jobcodes.php --dry-run
+php bin/cleanup-duplicate-jobcodes.php          # asks for 'CLEANUP'
+php bin/cleanup-duplicate-jobcodes.php --yes
+```
+
+A pre-fix transfer flow could create two active rows for the same
+`(person_id, job_code_id)`, surfacing as `Bartender, Bartender` on the
+People page. The repository fix prevents new duplicates; this script
+end-dates any pre-existing ones, keeping the earliest `start_date` per pair.
+Idempotent — re-running finds nothing once healed.
+
+### Reconciliation, Alerts, Reports (recap)
+
+```bash
+php bin/reconcile.php                          # all sources
+php bin/reconcile.php cmp                      # one source
+php bin/run-alerts.php                         # detection
+php bin/run-alerts.php --force                 # ignore dedup window
+php bin/export-reports.php                     # all CSV exports
+php bin/export-reports.php --report=turnover   # one set
+```
+
+See the cron snippet under **Connectors → Scheduling Connector Runs**.
 
 ---
 
