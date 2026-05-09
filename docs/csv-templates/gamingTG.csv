@@ -1,0 +1,261 @@
+employee_number,last_name,first_name,job_title,department,badge_number,hire_date,prox_card,license_level,status,term_date,job_codes,departments
+9,Burggraf,Alex,Director of Gaming,Gaming,2001169,11/28/2016,14459134,1,Active,,DIRGAM,Gaming
+19,Billam,Teresa,Table Games Casino Shift Manager,Gaming,2002175,12/27/2016,14459221,1,Active,,GAMTBLSHM,Gaming
+23,Casey,Matthew,Table Games Casino Shift Manager,Gaming,2002176,1/9/2017,14459217,1,Voluntary,1/26/2019,"GAMTBLSHM,GAMTBLSUP",Gaming
+25,Shinkle,Lori,Director of Gaming,Gaming,2003954,1/19/2017,14459214,1,Voluntary,10/28/2021,GAMTBLSHM,Gaming
+29,Ritchey,Raymond,Table Games Casino Shift Manager,Gaming,2000788,1/23/2017,14459211,1,Involuntary,7/29/2017,GAMTBLSHM,Gaming
+40,Turner,Jody,Table Games Casino Shift Manager,Gaming,2008940,2/2/2017,14459201,1,Active,,GAMTBLSHM,Gaming
+54,Newby,Jesse,Dealer,Gaming,2009194,10/27/2017,14539691,2,Voluntary,7/19/2019,GAMDEALER,Gaming
+126,Newby,Meghan,Dealer,Gaming,2009267,3/2/2017,14539742,2,Involuntary,1/3/2021,GAMDEALER,Gaming
+163,Zacarello,Brett,Dealer,Gaming,2008974,3/4/2017,14459453,2,Voluntary,3/10/2025,GAMDEALER,Gaming
+178,Reitan,Thomas,Table Games Supervisor,Gaming,2001000,3/4/2017,14539690,2,Voluntary,8/23/2017,GAMTBLSUP,Gaming
+178,Reitan,Thomas,Dealer,Gaming,2001000,8/13/2020,14459554,2,Voluntary,4/9/2023,GAMDEALER,Gaming
+179,Johnson,David,Table Games Supervisor,Gaming,2009387,3/4/2017,14539689,2,Voluntary,10/10/2017,GAMTBLSUP,Gaming
+180,Shepherd,David,Table Games Supervisor,Gaming,2008462,3/4/2017,14539688,2,Involuntary,8/22/2017,GAMTBLSUP,Gaming
+181,Blankenship-Reitan,Janie,Table Games Supervisor,Gaming,2000999,3/4/2017,14539687,2,Active,,GAMTBLSUP,Gaming
+182,Laymon,Bryon,Table Games Supervisor,Gaming,2004299,3/4/2017,14539686,2,Voluntary,5/31/2017,GAMTBLSUP,Gaming
+183,Thomas,Patricia,Table Games Supervisor,Gaming,2009184,3/4/2017,14539685,2,Involuntary,5/8/2017,GAMTBLSUP,Gaming
+184,Kelly,James,Table Games Casino Shift Manager,Gaming,2009369,3/4/2017,14539684,1,Voluntary,7/20/2023,GAMTBLSHM,Gaming
+185,Beaty,Myranda,Table Games Supervisor,Gaming,2009138,3/4/2017,14539683,2,Voluntary,7/28/2018,"GAMDEALER,GAMTBLSUP",Gaming
+185,Beaty,Myranda,Dealer,Gaming,2009138,9/21/2022,14539756,2,Voluntary,1/18/2024,GAMDEALER,Gaming
+186,Grider,Brandy,Table Games Supervisor,Gaming,2009328,3/4/2017,14539682,2,Voluntary,6/12/2017,"GAMDEALER,GAMTBLSUP",Gaming
+187,Frost,Joshua,Table Games Supervisor,Gaming,2009228,3/4/2017,14539681,2,Voluntary,5/16/2017,"GAMDEALER,GAMTBLSUP",Gaming
+188,Coviello,Sabrina,Table Games Supervisor,Gaming,2009262,3/4/2017,14539680,2,Voluntary,4/18/2017,"GAMDEALER,GAMTBLSUP",Gaming
+189,Abram,Allen,Table Games Supervisor,Gaming,2009255,3/4/2017,14539679,2,Involuntary,8/22/2017,"GAMDEALER,GAMTBLSUP",Gaming
+190,Mays,Stephen,Table Games Supervisor,Gaming,2009388,3/4/2017,14539678,2,Voluntary,6/10/2017,"GAMDEALER,GAMTBLSUP",Gaming
+191,Murphy,Larry,Table Games Supervisor,Gaming,2009237,3/4/2017,14539677,2,Active,,"GAMDEALER,GAMTBLSUP",Gaming
+192,Grooms,Matthew,Table Games Supervisor,Gaming,2009320,3/4/2017,14539676,2,Involuntary,8/19/2017,"GAMDEALER,GAMTBLSUP",Gaming
+215,Morton,Kathy,Dealer,Gaming,2009133,3/4/2017,14459554,2,Voluntary,7/15/2020,GAMDEALER,Gaming
+232,Beach,Brandy,Table Games Casino Shift Manager,Gaming,2003159,3/7/2017,14459539,2,Voluntary,3/7/2018,"GAMTBLSHM,GAMTBLSUP",Gaming
+264,Queen,Dylan,Dealer,Gaming,2009318,3/11/2017,14459517,2,Involuntary,1/9/2019,GAMDEALER,Gaming
+264,Queen,Dylan,Dealer,Gaming,2009318,3/11/2020,14459481,2,Voluntary,10/27/2021,GAMDEALER,Gaming
+265,Meador,Ronda,Dealer,Gaming,2009118,3/11/2017,14459516,2,Involuntary,5/24/2017,GAMDEALER,Gaming
+266,Mesplay,Cynthia,Dealer,Gaming,2009164,3/11/2017,14539427,2,Voluntary,10/17/2019,GAMDEALER,Gaming
+267,Brancecum,Amanda,Dealer,Gaming,2009365,3/11/2017,14539667,2,Voluntary,5/20/2017,GAMDEALER,Gaming
+268,Armstrong,Ryan,Dealer,Gaming,2009339,3/11/2017,14539695,2,Voluntary,6/28/2017,GAMDEALER,Gaming
+269,Rounds,Candice,Dealer,Gaming,2009373,3/11/2017,14539733,2,Voluntary,3/12/2023,GAMDEALER,Gaming
+270,Facklam,Timothy,Dealer,Gaming,2000674,3/11/2017,14539669,2,Voluntary,6/22/2017,GAMDEALER,Gaming
+271,Baker,Kyler,Dealer,Gaming,2009319,3/11/2017,14459515,2,Voluntary,7/13/2017,GAMDEALER,Gaming
+272,Derringer,Chyla,Dealer,Gaming,2009381,3/11/2017,14459514,2,Involuntary,7/19/2017,GAMDEALER,Gaming
+273,Brand,Benjamin,Dealer,Gaming,2009162,3/11/2017,14459513,2,Voluntary,7/2/2017,GAMDEALER,Gaming
+274,Huffine,Kyle,Dealer,Gaming,2009199,3/11/2017,14459512,2,Voluntary ,5/26/2017,GAMDEALER,Gaming
+275,Spiers,Marla,Table Games Supervisor,Gaming,2009334,3/11/2017,14459511,2,Active,,"GAMDEALER,GAMTBLSUP",Gaming
+276,Ball,Gerald,Table Games Casino Shift Manager,Gaming,2009258,3/11/2017,14539436,1,Active,,GAMTBLSHM,Gaming
+277,Davis,Brooke,Dealer,Gaming,2009244,3/11/2017,14459509,2,Voluntary,6/25/2017,GAMDEALER,Gaming
+278,Ashcraft,Valerie,Dealer,Gaming,2009380,3/11/2017,14459508,2,Voluntary,6/26/2017,GAMDEALER,Gaming
+278,Ashcraft,Valerie,Dealer,Gaming,2009380,11/14/2018,14539280,2,Active - Rehire,,GAMDEALER,Gaming
+310,Reynolds,Marian,Dealer,Gaming,2000848,3/11/2017,14459481,2,Voluntary,2/10/2020,"GAMDEALER,GAMDRP",Gaming
+310,Reynolds,Marian,Dealer,Gaming,2000848,5/5/2021,14539710,2,Voluntary,8/20/2021,GAMDEALER,Gaming
+311,Queen,Jesse,Dealer,Gaming,2009124,3/11/2017,14459480,2,Active,,GAMDEALER,Gaming
+312,Kiser,Zane,Dealer,Gaming,2007138,3/11/2017,14459479,2,Involuntary,5/26/2017,GAMDEALER,Gaming
+313,Thao,Mai,Dealer,Gaming,2009311,3/11/2017,14459478,2,Voluntary,2/19/2018,GAMDEALER,Gaming
+314,McPhail,Valarie,Dealer,Gaming,2000172,3/11/2017,14459118,2,Voluntary,2/28/2022,GAMDEALER,Gaming
+315,Nicklaus,Jordan,Dealer,Gaming,2007632,3/11/2017,14459476,2,Voluntary,7/8/2017,GAMDEALER,Gaming
+316,Castellani,Kathleen,Dealer,Gaming,2009113,3/11/2017,14459475,2,Voluntary,9/18/2018,GAMDEALER,Gaming
+316,Castellani,Kathleen,Dealer,Gaming,2009113,5/1/2019,14539316,2,Voluntary,5/29/2019,GAMDEALER,Gaming
+317,Peltzer,Carla,Dealer,Gaming,2009326,3/11/2017,14459474,2,Voluntary,10/4/2017,GAMDEALER,Gaming
+318,Nadeau,LaDonna,Dealer,Gaming,2009139,3/11/2017,14459473,2,Voluntary,4/3/2017,GAMDEALER,Gaming
+319,Simms,Kelssie,Dealer,Gaming,2009238,3/11/2017,14459472,2,Voluntary,5/23/2017,GAMDEALER,Gaming
+320,McClaskey,Mary,Dealer,Gaming,2009257,3/11/2017,14459471,2,Voluntary,8/10/2017,GAMDEALER,Gaming
+321,Ledbetter,Amy,Dealer,Gaming,2009386,3/11/2017,14459470,2,Voluntary,7/22/2017,GAMDEALER,Gaming
+322,Lawrence,Charity,Dealer,Gaming,2009314,3/11/2017,14459469,2,Involuntary,8/22/2017,GAMDEALER,Gaming
+322,Lawrence,Charity,Dealer,Gaming,2009314,10/27/2017,14539274,2,Voluntary ,3/8/2018,GAMDEALER,Gaming
+323,Lawrence,Ted,Dealer,Gaming,2009313,3/11/2017,14459468,2,Involuntary,1/2/2018,GAMDEALER,Gaming
+324,Wood,Gavin,Dealer,Gaming,2009391,3/11/2017,14459467,2,Involuntary,6/12/2017,GAMDEALER,Gaming
+325,Smith,Kenneth,Dealer,Gaming,2009249,3/11/2017,14459466,2,Involuntary,8/22/2017,GAMDEALER,Gaming
+325,Smith,Kenneth,Table Games Supervisor,Gaming,2009249,3/21/2018,14539708,2,Voluntary,9/12/2019,GAMTBLSUP,Gaming
+325,Smith,Kenneth,Dealer,Gaming,2009249,9/29/2021,14459475,2,Voluntary,3/2/2022,GAMDEALER,Gaming
+326,Meehan,Michael,Table Games Supervisor,Gaming,2004406,3/11/2017,14459386,2,Active,,GAMTBLSUP,Gaming
+327,Meehan,Teresa,Table Games Supervisor,Gaming,2004597,3/11/2017,14459440,2,Active,,GAMTBLSUP,Gaming
+329,Robinson,Samantha,Table Games Supervisor,Gaming,2007909,3/11/2017,14539313,2,Voluntary,2/22/2018,"GAMDEALER,GAMTBLSUP",Gaming
+330,Brown,Alysia,Dealer,Gaming,2009140,3/12/2017,14539311,2,Voluntary,5/16/2021,GAMDEALER,Gaming
+331,Cooper,Stachia,Dealer,Gaming,2009312,3/12/2017,14539310,2,Voluntary,10/19/2018,GAMDEALER,Gaming
+334,Klauman,Chad,Dealer,Gaming,2009363,3/13/2017,14539307,2,Involuntary,8/22/2017,GAMDEALER,Gaming
+335,Oakleaf,Coree,Dealer,Gaming,2009241,3/11/2017,14539305,2,Voluntary,4/6/2017,GAMDEALER,Gaming
+336,Brown,Doug,Table Games Casino Shift Manager,Gaming,2009413,3/14/2017,14539304,1,Voluntary,8/24/2019,"GAMTBLSHM,GAMTBLSUP",Gaming
+345,Black,Danielle,Table Games Supervisor,Gaming,2009317,3/18/2017,14539286,2,Voluntary,12/9/2019,GAMTBLSUP,Gaming
+345,Black,Danielle,Dealer,Gaming,2009317,1/24/2020,14539755,2,Voluntary,7/24/2021,GAMDEALER,Gaming
+346,Free,Scott,Dealer,Gaming,2009254,3/18/2017,14539285,2,Involuntary,5/23/2019,"GAMDEALER,GAMDRP",Gaming
+347,Green,Danielle,Table Games Casino Shift Manager,Gaming,2009239,3/18/2017,14459129,1,Active,,GAMTBLSHM,Gaming
+348,Potts,Candice,Dealer,Gaming,2009252,3/18/2017,14539283,2,Involuntary,1/20/2020,GAMDEALER,Gaming
+349,Hall,Allen,Dealer,Gaming,2009246,3/18/2017,14539282,2,Voluntary,4/6/2017,GAMDEALER,Gaming
+350,Totman,Paula,Dealer,Gaming,2009248,3/18/2017,14539281,2,Involuntary,4/25/2017,GAMDEALER,Gaming
+351,Larson,Richard,Dealer,Gaming,2009200,3/18/2017,14539280,2,Voluntary,4/9/2017,GAMDEALER,Gaming
+352,Clifford,John,Dealer,Gaming,2009207,3/18/2017,14539279,2,Voluntary,6/27/2019,GAMDEALER,Gaming
+353,Haubein,Darla,Dealer,Gaming,2009325,3/18/2017,14539278,2,Voluntary,6/8/2017,GAMDEALER,Gaming
+354,Lashley,Reggie,Dealer,Gaming,2009250,3/18/2017,14539277,2,Voluntary,10/30/2017,GAMDEALER,Gaming
+354,Lashley,Reggie,Dealer,Gaming,2009250,12/26/2017,14459212,2,Involuntary,1/2/2018,GAMDEALER,Gaming
+355,Kukovich,Kimberly,Table Games Supervisor,Gaming,2009198,3/18/2017,14539276,2,Active,,GAMTBLSUP,Gaming
+356,Kammer,Adam,Dealer,Gaming,2009392,3/18/2017,14539275,2,Voluntary,1/1/2019,"GAMDEALER,GAMDRP",Gaming
+356,Kammer,Adam,Dealer,Gaming,2009392,3/27/2019,14459104,2,Voluntary,9/17/2019,GAMDEALER,Gaming
+357,Barto ,Blake,Dealer,Gaming,2009323,3/18/2017,14539274,2,Voluntary,9/23/2017,GAMDEALER,Gaming
+357,Barto ,Blake,Dealer,Gaming,2009323,10/31/2018,14539419,2,Voluntary,12/30/2018,GAMDEALER,Gaming
+358,Allen,Bobby,Dealer,Gaming,2009379,3/18/2017,14539273,2,Involuntary,8/22/2017,GAMDEALER,Gaming
+358,Allen,Bobby,Dealer,Gaming,2009379,1/2/2018,14539723,2,Voluntary,10/31/2023,GAMDEALER,Gaming
+358,Allen,Bobby,Dealer,Gaming,2009379,7/10/2024,14459367,2,Active - Rehire,,GAMDEALER,Gaming
+359,Cronister,Taylor,Dealer,Gaming,2009332,3/18/2017,14539272,2,Involuntary,1/20/2018,GAMDEALER,Gaming
+360,Eisele,Amy,Dealer,Gaming,2009330,3/18/2017,14539439,2,Voluntary,2/22/2021,GAMDEALER,Gaming
+362,Barto ,Douglas,Dealer,Gaming,2009341,3/18/2017,14539269,2,Voluntary,10/4/2017,GAMDEALER,Gaming
+363,Cline,Devin,Dealer,Gaming,2009259,3/18/2017,14539268,2,Involuntary,5/23/2017,GAMDEALER,Gaming
+364,Crockett,Chase,Dealer,Gaming,2009378,3/18/2017,14539267,2,Involuntary,3/9/2018,GAMDEALER,Gaming
+365,Hampshire,William,Dealer,Gaming,2009260,3/18/2017,14539266,2,Voluntary,7/26/2018,GAMDEALER,Gaming
+370,Travis,Michael,Dealer,Gaming,2009430,3/18/2017,14539296,2,Voluntary,6/2/2017,GAMDEALER,Gaming
+371,Rokos,Anthony,Dealer,Gaming,2009441,3/18/2017,14539295,2,Voluntary,5/23/2017,GAMDEALER,Gaming
+372,Purdy,Caylin,Dealer,Gaming,2009433,3/18/2017,14539294,2,Voluntary,5/8/2017,GAMDEALER,Gaming
+373,Goode,Bethany,Dealer,Gaming,2009445,3/18/2017,14539293,2,Involuntary,8/10/2018,"GAMDEALER,GAMDRP",Gaming
+373,Goode,Bethany,Dealer,Gaming,2009445,3/27/2019,14459533,2,Voluntary,8/4/2019,GAMDEALER,Gaming
+374,Walker,Jessica,Table Games Supervisor,Gaming,2009243,3/18/2017,14539365,2,Voluntary,6/12/2018,"GAMDEALER,GAMTBLSUP",Gaming
+375,Pitts,Elijah,Dealer,Gaming,2009253,3/18/2017,14539364,2,Involuntary,6/21/2019,GAMDEALER,Gaming
+376,Parkman,Scott,Dealer,Gaming,2009203,3/18/2017,14539457,2,Voluntary,6/2/2018,GAMDEALER,Gaming
+377,Miller,Cline,Dealer,Gaming,2009375,3/18/2017,14539362,2,Voluntary,11/27/2023,GAMDEALER,Gaming
+378,Whitaker,James,Dealer,Gaming,2009235,3/18/2017,14539437,2,Voluntary,7/23/2017,GAMDEALER,Gaming
+379,Mitchell,LaGene,Dealer,Gaming,2009205,3/18/2017,14539360,2,Voluntary,12/29/2017,GAMDEALER,Gaming
+380,Tirawi,Daniel,Table Games Supervisor,Gaming,2009256,3/18/2017,14539359,2,Voluntary,12/25/2018,"GAMDEALER,GAMTBLSUP",Gaming
+381,Weber,Elizabeth,Dealer,Gaming,2009329,3/18/2017,14539358,2,Involuntary,12/19/2019,GAMDEALER,Gaming
+382,Tyler,Melanie,Dealer,Gaming,2009335,3/18/2017,14539357,2,Voluntary,8/10/2017,GAMDEALER,Gaming
+383,Moore,Dale,Dealer,Gaming,2009315,3/18/2017,14539356,2,Involuntary,5/30/2017,GAMDEALER,Gaming
+384,Weikel,Peter,Dealer,Gaming,2009383,3/18/2017,14539355,2,Voluntary,4/18/2017,GAMDEALER,Gaming
+385,Lindsey,Joshua,Dealer,Gaming,2009247,3/18/2017,14539354,2,Voluntary,5/14/2017,GAMDEALER,Gaming
+386,Coates,Kimbra,Dealer,Gaming,2009370,3/18/2017,14539353,2,Involuntary,5/26/2017,GAMDEALER,Gaming
+387,Hopkins,Kelly,Dealer,Gaming,2009424,3/18/2017,14539352,2,Voluntary,7/13/2017,GAMDEALER,Gaming
+388,Taylor,Russell,Dealer,Gaming,2009376,3/18/2017,14539351,2,Involuntary,8/22/2017,GAMDEALER,Gaming
+389,Jones,Raymie,Table Games Supervisor,Gaming,2004346,3/18/2017,14539350,2,Voluntary,5/30/2017,GAMTBLSUP,Gaming
+390,Merchant,Carlee,Dealer,Gaming,2009384,3/18/2017,14459286,2,Active,,GAMDEALER,Gaming
+391,Wippman,Alan,Dealer,Gaming,2009201,3/18/2017,14539348,2,Voluntary,9/6/2017,GAMDEALER,Gaming
+392,Torchia,Danny,Dealer,Gaming,2009321,3/18/2017,14539347,2,Active,,GAMDEALER,Gaming
+393,Scott,James,Dealer,Gaming,2009327,3/18/2017,14539346,2,Voluntary,4/17/2017,GAMDEALER,Gaming
+394,Phillips,Robert,Table Games Supervisor,Gaming,2009333,3/18/2017,14539345,2,Active,,GAMTBLSUP,Gaming
+395,Walker,Chelsey,Dealer,Gaming,2009223,3/18/2017,14539344,2,Voluntary,4/24/2017,GAMDEALER,Gaming
+397,Gallagher,Angelia,Table Games Supervisor,Gaming,2003072,3/21/2017,14539316,2,Voluntary,6/2/2018,GAMTBLSUP,Gaming
+398,Pond,Rose,Table Games Supervisor,Gaming,2009488,3/22/2017,14539342,2,Voluntary,4/28/2018,"GAMDEALER,GAMTBLSUP",Gaming
+399,Woodall,Nicole,Table Games Supervisor,Gaming,2009486,3/22/2017,14539341,2,Voluntary,7/15/2018,"GAMTBLSUP,GAMDRP",Gaming
+400,West,Michelle,Dealer,Gaming,2009489,3/22/2017,14539339,2,Voluntary,4/18/2017,GAMDEALER,Gaming
+401,Commons,Patrick,Dealer,Gaming,2009485,3/22/2017,14539340,2,Voluntary,8/17/2020,"GAMDEALER,GAMDRP",Gaming
+408,Sturek,Jenifer,Table Games Supervisor,Gaming,2009511,3/25/2017,14539332,2,Voluntary,6/23/2018,"GAMDEALER,GAMTBLSUP",Gaming
+409,Barrett,Kelly,Table Games Supervisor,Gaming,2009501,3/25/2017,14539331,2,Voluntary,7/13/2018,GAMTBLSUP,Gaming
+415,Ashburn,Kaylea,Dealer,Gaming,2009545,3/31/2017,14539325,2,Involuntary,4/25/2017,GAMDEALER,Gaming
+416,Hawk,Robert,Dealer,Gaming,2009546,3/31/2017,14539324,2,Involuntary,2/27/2025,GAMDEALER,Gaming
+427,York,Brian,Table Games Supervisor,Gaming,2009487,4/5/2017,14459132,2,Voluntary,6/17/2018,GAMTBLSUP,Gaming
+432,Pisko,Brandon,Table Games Supervisor,Gaming,2004332,4/12/2017,14459473,2,Voluntary,6/2/2018,GAMTBLSUP,Gaming
+448,Price,Jennifer,Dealer,Gaming,2009657,8/1/2018,14539428,2,Voluntary,9/12/2018,GAMDEALER,Gaming
+449,Hill,Kyle,Dealer,Gaming,2009622,4/26/2017,14539421,2,Involuntary,7/11/2017,GAMDEALER,Gaming
+453,Buckles,Timothy,Dealer,Gaming,2009639,5/3/2017,14539463,2,Voluntary,9/4/2018,GAMDEALER,Gaming
+473,Tirawi,Khalid,Table Games Supervisor,Gaming,2009892,7/5/2017,14539436,2,Voluntary,5/11/2019,"GAMDEALER,GAMTBLSUP",Gaming
+505,Ivey,Hannah,Dealer,Gaming,2010351,11/15/2017,14539441,2,Involuntary,11/23/2017,GAMDEALER,Gaming
+540,Brennan,James,Dealer,Gaming,2007821,1/10/2018,14459154,2,Voluntary,6/30/2018,GAMDEALER,Gaming
+541,Brown,Sarah,Dealer,Gaming,2010566,1/10/2018,14459540,2,Voluntary,9/29/2018,GAMDEALER,Gaming
+547,Brundage,Eddie,Dealer,Gaming,2010660,2/14/2018,14459212,2,Voluntary,2/20/2018,GAMDEALER,Gaming
+567,Barron,Darrin,Dealer,Gaming,2010825,4/18/2018,14539710,2,Voluntary,12/21/2020,GAMDEALER,Gaming
+570,Stotler,Lori,Dealer,Gaming,2010852,4/25/2018,14539306,2,Voluntary,7/17/2022,GAMDEALER,Gaming
+571,Smith,Brittany,Dealer,Gaming,2010697,4/18/2018,14459547,2,Involuntary,5/17/2019,GAMDEALER,Gaming
+582,Buzard,Braden,Dealer,Gaming,2010816,5/9/2018,14539757,2,Voluntary,11/18/2018,GAMDEALER,Gaming
+582,Buzard,Braden,Dealer,Gaming,2010816,3/26/2025,14459320,2,Active - Rehire,,GAMDEALER,Gaming
+583,Zachary,Steven ,Table Games Casino Shift Manager,Gaming,2010815,5/9/2018,14539452,1,Voluntary,1/31/2023,"GAMTBLSHM,GAMTBLSUP",Gaming
+595,Griggs,Shawn,Dealer,Gaming,2011006,6/6/2018,14539673,2,Active,,GAMDEALER,Gaming
+600,Faucett,Teresa,Dealer,Gaming ,2011041,6/13/2018,14539356,2,Involuntary,8/22/2018,GAMDEALER,Gaming
+611,Shultz,Brandon,Dealer,Gaming,2011159,7/18/2018,14459259,2,Voluntary,12/19/2019,GAMDEALER,Gaming
+612,Reyes,William,Dealer,Gaming,2011157,7/18/2018,14539309,2,Voluntary,10/18/2018,GAMDEALER,Gaming
+616,Crow ,Dalton,Dealer,Gaming,2011185,7/25/2018,14539316,2,Voluntary,10/18/2018,GAMDEALER,Gaming
+620,Smith,Willis,Table Games Supervisor,Gaming,2011211,8/1/2018,14539269,2,Voluntary,9/28/2018,"GAMDEALER,GAMTBLSUP",Gaming
+621,Brown,Jeffrey,Table Games Supervisor,Gaming,2011178,8/1/2018,14539752,2,Voluntary,4/11/2021,GAMTBLSUP,Gaming
+622,Butler,Jonathan,Dealer,Gaming,2011179,8/1/2018,14539320,2,Voluntary,1/23/2020,GAMDEALER,Gaming
+623,Larson,Alexander,Dealer,Gaming,2011171,8/1/2018,14459512,2,Voluntary,5/25/2022,GAMDEALER,Gaming
+625,Howard,Rita,Table Games Supervisor,Gaming,2011186,8/8/2018,14539322,2,Voluntary,4/29/2021,GAMTBLSUP,Gaming
+637,Beasley,Andy,Table Games Supervisor,Gaming,2011326,9/5/2018,14459108,2,Voluntary,12/23/2018,GAMTBLSUP,Gaming
+637,Beasley,Andy,Table Games Supervisor,Gaming,2011326,9/27/2023,14459408,2,Voluntary,10/15/2023,GAMTBLSUP,Gaming
+644,Smith,Stephanie,Dealer,Gaming,2011154,9/26/2018,14459228,2,Active,,GAMDEALER,Gaming
+657,Emory,Crystal,Dealer,Gaming,2011539,10/31/2018,14539332,2,Involuntary,7/24/2020,GAMDEALER,Gaming
+659,Dougherty,Patrick,Dealer,Gaming,2011536,11/7/2018,14459066,2,Voluntary,5/14/2019,GAMDEALER,Gaming
+660,Spears,Gary,Dealer,Gaming,2011528,11/7/2018,14539727,2,Voluntary,5/2/2019,GAMDEALER,Gaming
+663,Martinez,Obed,Dealer,Gaming,2011563,11/14/2018,14459513,2,Involuntary,7/15/2019,GAMDEALER,Gaming
+664,Laidler,Kennade,Dealer,Gaming,2011547,11/14/2018,14539731,2,Voluntary,6/20/2019,GAMDEALER,Gaming
+667,Lewis,Kelli ,Dealer,Gaming,2011582,11/21/2018,14459133,2,Voluntary,1/3/2019,GAMDEALER,Gaming
+712,Anderson,Ian,Dealer,Gaming,2011911,2/27/2019,14459213,2,Voluntary,8/13/2021,GAMDEALER,Gaming
+713,Stapelkamp,Zachary,Dealer,Gaming,2011904,2/27/2019,14539348,2,Involuntary,2/7/2021,GAMDEALER,Gaming
+714,Daly,Breanna,Dealer,Gaming,2011892,2/27/2019,14459077,2,Voluntary,3/15/2020,GAMDEALER,Gaming
+719,Giger,Emily,Dealer,Gaming,2011953,3/6/2019,14459507,2,Released,6/26/2020,GAMDEALER,Gaming
+722,Little,Tyler,Dealer,Gaming,2011935,3/13/2019,14459068,2,Involuntary,5/29/2019,GAMDEALER,Gaming
+731,Hudson,Jacob,Table Games Casino Shift Manager,Gaming,2012099,4/24/2019,14539344,1,Released,6/26/2020,"GAMTBLSHM,GAMTBLSUP",Gaming
+752,George,Carol ,Table Games Supervisor,Gaming,2012340,6/12/2019,14459102,2,Voluntary,8/2/2019,"GAMDEALER,GAMTBLSUP",Gaming
+10107,Mjelde,Lesley,Dealer,Gaming,2012538,7/24/2019,14539666,2,Involuntary,2/15/2020,GAMDEALER,Gaming
+10108,Reeves,Kelsey,Dealer,Gaming,2012537,7/24/2019,14539727,2,Voluntary,6/29/2020,GAMDEALER,Gaming
+10108,Reeves,Kelsey,Table Games Supervisor,Gaming,2012537,2/16/2022,14539379,2,Active - Rehire,,GAMTBLSUP,Gaming
+10109,Warner,Raimon,Table Games Supervisor,Gaming,2012521,7/24/2019,14459191,2,Voluntary,8/28/2025,"GAMDEALER,GAMTBLSUP",Gaming
+10110,Dunlap,Brant,Dealer,Gaming,2012518,7/24/2019,14459516,2,Involuntary,3/15/2022,GAMDEALER,Gaming
+10112,Johnston,Suzanne,Dealer,Gaming,2012519,7/31/2019,14459544,2,Voluntary,1/9/2020,GAMDEALER,Gaming
+10113,Miller ,Anthony,Dealer,Gaming,2012550,7/31/2019,14459109,2,Involuntary,6/5/2020,GAMDEALER,Gaming
+10114,Kolarik,Joseph,Dealer,Gaming,2012566,7/31/2019,14539279,2,Voluntary,5/29/2020,GAMDEALER,Gaming
+10122,Winningham,Sydnea,Table Games Supervisor,Gaming,2012606,8/14/2019,14539417,2,Involuntary,8/28/2020,"GAMDEALER,GAMTBLSUP",Gaming
+10123,Cason,Austin,Dealer,Gaming,2012565,8/14/2019,14459111,2,Involuntary,9/17/2019,GAMDEALER,Gaming
+10125,Robertson,Samantha,Dealer,Gaming,2012660,8/21/2019,14459557,2,Involuntary,2/15/2022,GAMDEALER,Gaming
+10125,Robertson,Samantha,Dealer,Gaming,2012660,11/9/2022,14459104,2,Active - Rehire,,GAMDEALER,Gaming
+10145,Cook,Brittney,Dealer,Gaming,2012835,10/30/2019,14459494,2,Voluntary,8/4/2020,GAMDEALER,Gaming
+10158,Braz,Deomar,Table Games Supervisor,Gaming,2013040,12/30/2019,14539303,2,Involuntary,4/30/2021,GAMTBLSUP,Gaming
+10162,Quattlebaum,Letisha,Dealer,Gaming,2013061,12/30/2019,14539679,2,Involuntary,9/3/2020,GAMDEALER,Gaming
+10185,Meyer,Andrea,Dealer,Gaming,2013248,3/4/2020,14539692,2,Voluntary,3/17/2020,GAMDEALER,Gaming
+10258,Rafferty,Jasper,Dealer,Gaming,2014048,5/5/2021,14539322,2,Voluntary,1/16/2024,GAMDEALER,Gaming
+10267,Milner,Skylar,Table Games Supervisor,Gaming,2007044,5/26/2021,14539460,2,Voluntary,8/2/2022,"GAMDEALER,GAMTBLSUP",Gaming
+10270,Day,Evan,Dealer,Gaming,2014137,5/26/2021,14539762,2,Active,,GAMDEALER,Gaming
+10271,Trujillo,Jessica,Table Games Supervisor,Gaming,2008465,6/2/2021,14539683,2,Voluntary,1/24/2023,"GAMDEALER,GAMTBLSUP",Gaming
+10293,Adamson,Crystal,Table Games Supervisor,Gaming,2014292,7/14/2021,14539749,2,Active,,"GAMDEALER,GAMTBLSUP",Gaming
+10335,Mullinix,Haley,Dealer,Gaming,2009959,11/3/2021,14459351,2,Active,,GAMDEALER,Gaming
+10336,Hughes,Kyesha,Dealer,Gaming,2014623,11/3/2021,14539398,2,Involuntary,4/14/2022,GAMDEALER,Gaming
+10336,Hughes,Kyesha,Dealer,Gaming,2014623,8/31/2022,14459213,2,Involuntary,12/3/2022,GAMDEALER,Gaming
+10337,Ratliff,Kaitlyn,Dealer,Gaming,2014643,11/3/2021,14539397,2,Involuntary,8/14/2022,GAMDEALER,Gaming
+10338,Taylor,Micah,Dealer,Gaming,2014674,11/3/2021,14539395,2,Voluntary,3/17/2023,GAMDEALER,Gaming
+10341,Richardson,Miranda,Dealer,Gaming,2014681,11/3/2021,14539400,2,Involuntary,3/5/2023,GAMDEALER,Gaming
+10343,Shafe,Gillian,Dealer,Gaming,2014665,11/10/2021,14539396,2,Involuntary,5/28/2022,GAMDEALER,Gaming
+10400,Rice,Adam,Dealer,Gaming,2015113,3/30/2022,14459213,2,Voluntary,7/25/2022,GAMDEALER,Gaming
+10409,Kerby,Sabbatha,Dealer,Gaming,2015075,4/27/2022,14539386,2,Active,,GAMDEALER,Gaming
+10425,Coles,Holly,Dealer,Gaming,2015332,8/2/2023,14459401,2,Active - Rehire,,GAMDEALER,Gaming
+10443,Brown,William,Dealer,Gaming,2015499,7/6/2022,14459195,2,Voluntary,7/29/2022,GAMDEALER,Gaming
+10445,Sharp,Dalton,Dealer,Gaming,2015500,7/13/2022,14539510,2,Voluntary,11/17/2022,GAMDEALER,Gaming
+10446,Jefferson,Sasha,Dealer,Gaming,2015514,7/13/2022,14539415,2,Voluntary,10/8/2022,GAMDEALER,Gaming
+10452,Sebek,Margaret,Dealer,Gaming,2015483,7/20/2022,14459537,2,Involuntary,8/14/2022,GAMDEALER,Gaming
+10464,Beckley,Taylor,Table Games Supervisor,Gaming,2015628,8/31/2022,14539357,2,Voluntary,3/1/2025,"GAMDEALER,GAMTBLSUP",Gaming
+10465,Jameson,Trevin,Dealer,Gaming,2015651,8/31/2022,14539391,2,Voluntary,5/14/2023,GAMDEALER,Gaming
+10465,Jameson,Trevin,Dealer,Gaming,2015651,3/6/2024,14459348,2,Voluntary,6/1/2024,GAMDEALER,Gaming
+10467,Barker,Timothy,Dealer,Gaming,2015718,9/7/2022,14539397,2,Involuntary,11/19/2022,GAMDEALER,Gaming
+10470,Hartley,Mason,Dealer,Gaming,2015777,9/14/2022,14539407,2,Voluntary,8/11/2023,GAMDEALER,Gaming
+10472,Ashley,Bruce,Dealer,Gaming,2015794,9/21/2022,14539551,2,Involuntary,9/30/2024,GAMDEALER,Gaming
+10506,Hedgecorth,Stacy,Dealer,Gaming,2016148,1/25/2023,14539331,2,Voluntary,9/6/2023,GAMDEALER,Gaming
+10507,Fields,Blaine,Dealer,Gaming,2016151,1/25/2023,14459464,2,Involuntary,1/5/2024,GAMDEALER,Gaming
+10524,Wilson,Camron,Dealer,Gaming,2016291,3/22/2023,14459388,2,Involuntary,12/5/2023,GAMDEALER,Gaming
+10525,Farrow,Cindel,Dealer,Gaming,2016325,3/22/2023,14459387,2,Involuntary,9/5/2023,GAMDEALER,Gaming
+10535,Thomason,Calie  ,Table Games Supervisor,Gaming,2016524,5/17/2023,14459379,2,Voluntary,6/20/2023,"GAMDEALER,GAMTBLSUP",Gaming
+10540,Martinez,Trey,Dealer,Gaming,2016510,5/31/2023,14459381,2,Active,,GAMDEALER,Gaming
+10541,Shutters,Shannon,Dealer,Gaming,2016525,5/31/2023,14459382,2,Involuntary,6/13/2023,GAMDEALER,Gaming
+10542,Scott,Rachel,Dealer,Gaming,2016526,5/31/2023,14459383,2,Voluntary,8/14/2024,GAMDEALER,Gaming
+10543,Cooper,Mariah,Dealer,Gaming,2016528,5/31/2023,14459384,2,Voluntary,3/25/2024,GAMDEALER,Gaming
+10551,Carr,Demetrius,Dealer,Gaming,2016677,7/5/2023,14539299,2,Voluntary,7/30/2023,GAMDEALER,Gaming
+10557,Zellner,Michael,Dealer,Gaming,2016799,7/26/2023,14459365,2,Active,,GAMDEALER,Gaming
+10576,Pell,Kimberly,Table Games Supervisor,Gaming,2016966,9/13/2023,14459368,2,Voluntary,6/17/2025,"GAMDEALER,GAMTBLSUP",Gaming
+10588,Milleson,Alex,Dealer,Gaming,2017015,10/4/2023,14539282,2,Voluntary,3/13/2025,GAMDEALER,Gaming
+10589,Briggs,John,Dealer,Gaming,2017034,10/4/2023,14539393,2,Active,,GAMDEALER,Gaming
+10591,Weaver,Jacob,Dealer,Gaming,2017042,10/4/2023,14459377,2,Voluntary,10/19/2023,GAMDEALER,Gaming
+10595,Gardner,Triston,Dealer,Gaming,2017071,10/4/2023,14539392,2,Voluntary,8/15/2025,GAMDEALER,Gaming
+10634,Sims-Davis,William,Dealer,Gaming,2017441,1/31/2024,14459398,2,Voluntary,6/12/2024,GAMDEALER,Gaming
+10647,Rios,Skyler,Table Games Supervisor,Gaming,2017574,3/6/2024,14459349,2,Voluntary,7/23/2024,"GAMDEALER,GAMTBLSUP",Gaming
+10648,Rogers,Kaylor,Dealer,Gaming,2017584,3/13/2024,14459365,2,Voluntary,8/8/2024,GAMDEALER,Gaming
+10649,Barker,Bayley,Dealer,Gaming,2017585,3/20/2024,14459345,2,Voluntary,8/19/2024,GAMDEALER,Gaming
+10650,Spatafora,Sage,Dealer,Gaming,2017586,3/20/2024,14459346,2,Involuntary,4/25/2024,GAMDEALER,Gaming
+10651,Ashcraft,Katrina,Dealer,Gaming,2017593,3/20/2024,14459347,2,Active,,GAMDEALER,Gaming
+10652,Shawn,Madelin,Dealer,Gaming,2017594,3/20/2024,14459350,2,Voluntary,8/11/2025,GAMDEALER,Gaming
+10658,Shelton,Trevon,Dealer,Gaming,2017641,4/3/2024,14459331,2,Voluntary,4/13/2024,GAMDEALER,Gaming
+10658,Shelton,Trevon,Dealer,Gaming,2017641,7/17/2024,14459411,2,Involuntary,7/20/2024,GAMDEALER,Gaming
+10669,Blair,McKenzie,Dealer,Gaming,2017762,5/15/2024,14459323,2,Voluntary,3/25/2026,GAMDEALER,Gaming
+10717,Deibert,Margaret,Table Games Supervisor,Gaming,2000447,10/16/2024,14459391,2,Active,,"GAMDEALER,GAMTBLSUP",Gaming
+10719,Fontenot,Roberta,Dealer,Gaming,2018264,10/23/2024,14459364,2,Active,,GAMDEALER,Gaming
+10722,Mitchell,Cade,Dealer,Gaming,2018283,10/30/2024,14459317,2,Voluntary,2/19/2025,GAMDEALER,Gaming
+10752,Kilburn,Brad,Table Games Supervisor,Gaming,2018730,3/19/2025,14459453,2,Active,,"GAMDEALER,GAMTBLSUP",Gaming
+10756,Martin,Shelby,Dealer,Gaming,2018784,4/2/2025,14459312,2,Active,,GAMDEALER,Gaming
+10758,Rosenberg,Katelynn,Dealer,Gaming,2018786,4/2/2025,14459310,2,Active,,GAMDEALER,Gaming
+10759,Hill,Brandi ,Dealer,Gaming,2018787,4/2/2025,14459309,2,Voluntary,4/25/2025,GAMDEALER,Gaming
+10762,Keidel,Rylan,Dealer,Gaming,2018812,4/9/2025,14459308,2,Voluntary,7/31/2025,GAMDEALER,Gaming
+10763,Noe,Arlie,Dealer,Gaming,2018813,4/9/2025,14459361,2,Active,,GAMDEALER,Gaming
+10768,Harris,Morgan,Table Games Supervisor,Gaming,2018871,4/23/2025,14459294,2,Voluntary,7/27/2025,"GAMDEALER,GAMTBLSUP",Gaming
+10796,Preaus,Chloe,Dealer,Gaming,2019310,9/3/2025,14459293,2,Active,,GAMDEALER,Gaming
+10801,Duncan,Robert,Dealer,Gaming,2019347,9/17/2025,14459303,2,Active,,GAMDEALER,Gaming
+10812,Cook,Colby,Dealer,Gaming,2019441,10/22/2025,14459308,2,Active,,GAMDEALER,Gaming
+10831,Merick,Steven ,Table Games Supervisor,Gaming,2020094,1/28/2026,14459272,2,Active,,"GAMDEALER,GAMTBLSUP",Gaming
+10832,Quinton,William,Table Games Supervisor,Gaming,2020098,1/28/2026,14459342,2,Active,,"GAMDEALER,GAMTBLSUP",Gaming

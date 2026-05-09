@@ -1,0 +1,152 @@
+employee_number,last_name,first_name,job_title,department,badge_number,hire_date,prox_card,license_level,status,term_date,job_codes,departments
+10,Rayl,Richard,Facilities Manager,Facilities,2006157,11/30/2016,14459216,2,Active,,FACMAN,Facilities
+34,Doherty,Darren,Engineer,Facilities,2008854,1/30/2017,14459207,2,Voluntary,3/30/2019,FACENGIN,Facilities
+35,Wagner,Brian,Engineer,Facilities,2008872,1/30/2017,14459206,2,Voluntary,3/24/2017,FACENGIN,Facilities
+49,Cirillo,John,Engineer,Facilities,2008852,2/7/2017,14459192,2,Voluntary,10/26/2022,FACENGIN,Facilities
+79,Soliday,Collin,Engineer,Facilities,2009141,2/20/2017,14459091,2,Voluntary,12/14/2018,FACENGIN,Facilities
+80,Fenske,Edmund,Engineer,Facilities,2009070,2/20/2017,14459090,2,Voluntary,5/23/2019,FACENGIN,Facilities
+81,Saporito,Robert,Chief Engineer,Facilities,2009125,2/20/2017,14459089,2,Active,,FACCHFENGINE,Facilities
+87,Wilson,Jesse,Engineer,Facilities,2009195,2/20/2017,14459182,3,Voluntary,2/11/2021,FACENGIN,Facilities
+93,Post,Troy,Engineer,Facilities,2009014,2/27/2017,14459078,2,Active,,FACENGIN,Facilities
+109,Hall,Anna,EVS Lead,Facilities,2009076,2/27/2017,14539757,3,Involuntary,10/6/2017,FACEVSLEAD,Facilities
+126,Newby,Meghan,EVS Attendant,Facilities,2009237,6/9/2021,14539280,3,Voluntary,6/21/2021,FACEVSATT,Facilities
+129,Perkins,Brandon,Engineer,Facilities,2008873,3/4/2017,14539739,2,Active,,FACENGIN,Facilities
+130,Replogle,Sarah,EVS Attendant,Facilities,2008884,3/4/2017,14539738,3,Voluntary,4/17/2017,FACEVSATT,Facilities
+131,Messinger,Billie,EVS Attendant,Facilities,2008883,3/4/2017,14539737,3,Voluntary,3/30/2017,FACEVSATT,Facilities
+132,Niffen,Cheyenne,EVS Attendant,Facilities,2009023,3/4/2017,14539736,3,Voluntary,5/13/2019,FACEVSATT,Facilities
+132,Niffen,Cheyenne,EVS Attendant,Facilities,2009023,7/24/2019,14459516,3,Voluntary,8/21/2020,FACEVSATT,Facilities
+132,Stradley,Cheyenne,EVS Attendant,Facilities,2009023,6/25/2025,14459267,3,Involuntary,8/21/2025,FACEVSATT,Facilities
+133,Waltrip,James,EVS Attendant,Facilities,2009009,3/4/2017,14539735,3,Voluntary,2/15/2018,FACEVSATT,Facilities
+133,Waltrip,James,EVS Attendant,Facilities,2009009,6/12/2019,14459170,3,Involuntary,7/1/2019,FACEVSATT,Facilities
+134,Wilson,Alexis,EVS Lead,Facilities,2009011,3/4/2017,14539734,3,Voluntary,9/3/2020,FACEVSLEAD,Facilities
+134,Wilson,Alexis,EVS Attendant,Facilities,2009011,1/13/2021,14539268,3,Involuntary,12/8/2021,FACEVSATT,Facilities
+136,Sanders,Teresa,EVS Lead,Facilities,2009005,3/4/2017,14539732,3,Voluntary,6/10/2019,FACEVSLEAD,Facilities
+137,Hawkins,Kyle,EVS Attendant,Facilities,2009081,3/4/2017,14539731,3,Voluntary,7/6/2017,FACEVSATT,Facilities
+138,Faucett,Marcelina,EVS Lead,Facilities,2009084,3/4/2017,14539730,3,Voluntary,7/20/2019,"FACEVSATT,FACEVSLEAD",Facilities
+139,Faucett,James,EVS Attendant,Facilities,2009085,3/4/2017,14539729,3,Active,,FACEVSATT,Facilities
+140,Ryan,Mildred,EVS Attendant,Facilities,2008922,3/4/2017,14539728,3,Involuntary,10/11/2017,FACEVSATT,Facilities
+141,Adcock,Kim,EVS Attendant,Facilities,2009064,3/4/2017,14539727,3,Involuntary,7/20/2017,FACEVSATT,Facilities
+142,Dellasega,Staci,EVS Attendant,Facilities,2009089,3/4/2017,14539726,3,Involuntary,10/11/2017,FACEVSATT,Facilities
+143,Elrod,Terry,EVS Attendant,Facilities,2009092,3/4/2017,14539725,3,Involuntary,7/20/2017,FACEVSATT,Facilities
+233,Beye,Laurie,EVS Attendant,Facilities,2009404,3/11/2017,14459490,3,Involuntary,1/15/2018,FACEVSATT,Facilities
+257,Still,Cory,Engineer,Facilities,2009385,3/11/2017,14459521,2,Voluntary,4/24/2019,FACENGIN,Facilities
+258,Pierce,Ralph,Engineer,Facilities,2009407,3/11/2017,14459520,2,Voluntary,3/19/2018,FACENGIN,Facilities
+259,Reno,Robert,EVS Lead,Facilities,2009268,3/11/2017,14459184,3,Involuntary,10/5/2022,FACEVSLEAD,Facilities
+260,Adkins,Michelle,EVS Attendant,Facilities,2009361,3/14/2017,14459518,3,Voluntary,3/30/2017,FACEVSATT,Facilities
+306,Parker,Myra,EVS Attendant,Facilities,2009294,3/11/2017,14459485,3,Involuntary,6/27/2024,FACEVSATT,Facilities
+307,Patton,Alisha,EVS Attendant,Facilities,2009408,3/11/2017,14459484,3,Voluntary,5/24/2017,FACEVSATT,Facilities
+308,Fox,Christina,EVS Attendant,Facilities,2009211,3/11/2017,14459483,3,Voluntary ,5/22/2017,FACEVSATT,Facilities
+309,Letchworth,Karen,EVS Lead,Facilities,2009362,3/11/2017,14459482,3,Voluntary,6/15/2023,"FACEVSATT,FACEVSLEAD",Facilities
+309,Letchworth,Karen,EVS Lead,Facilities,2009362,6/30/2023,14459374,3,Voluntary,1/27/2025,"FACEVSATT,FACEVSLEAD",Facilities
+402,Collins,William,EVS Attendant,Facilities,2009508,3/23/2017,14539337,3,Involuntary,4/24/2017,FACEVSATT,Facilities
+403,Ashbacher,Peggy,EVS Attendant,Facilities,2009509,3/23/2017,14539338,3,Active,,FACEVSATT,Facilities
+406,Stapelkamp,Zoie,Receiving Agent,Facilities,2009519,2/27/2019,14459225,2,Voluntary,6/7/2024,FACRECAGENT,Facilities
+411,Phillips,James,EVS Attendant,Facilities,2009518,3/27/2017,14459225,3,Voluntary,4/11/2017,FACEVSATT,Facilities
+412,Sorden,Heather,EVS Attendant,Facilities,2009526,3/27/2017,14539329,3,Involuntary,3/30/2017,FACEVSATT,Facilities
+421,Zwahlen,Chris,Engineer,Facilities,2009548,4/5/2017,14539321,2,Involuntary,1/29/2019,FACENGIN,Facilities
+422,Hines,Leslie,EVS Attendant,Facilities,2009564,4/5/2017,14539322,3,Involuntary,6/7/2017,FACEVSATT,Facilities
+423,Johnson,James,Engineer,Facilities,2009566,4/5/2017,14539737,2,Voluntary,11/26/2019,FACENGIN,Facilities
+426,Brooks,Mitch,Engineer,Facilities,2009570,4/5/2017,14459131,2,Voluntary,9/22/2017,FACENGIN,Facilities
+440,Schneider,Adelinde,EVS Lead,Facilities,2009620,4/26/2017,14539430,3,Voluntary,11/30/2017,"FACEVSATT,FACEVSLEAD",Facilities
+454,Guffey,Timothy,EVS Attendant,Facilities,2009684,5/10/2017,14539462,3,Voluntary,8/18/2017,FACEVSATT,Facilities
+457,Lehman,Terri,EVS Attendant,Facilities,2009687,5/3/2017,14539459,3,Involuntary,7/20/2017,FACEVSATT,Facilities
+459,Stevens,Jack,EVS Attendant,Facilities,2009698,5/3/2017,14539457,3,Voluntary,5/18/2017,FACEVSATT,Facilities
+460,Hatfield,Anna,EVS Attendant,Facilities,2009700,5/3/2017,14539456,3,Involuntary,10/11/2017,FACEVSATT,Facilities
+499,Martin,Burlinda,EVS Attendant,Facilities,2009828,11/1/2017,14459111,3,Involuntary,8/8/2019,FACEVSATT,Facilities
+500,Easom,Michel ,EVS Attendant,Facilities,2009829,11/1/2017,14459564,3,Voluntary,11/6/2017,FACEVSATT,Facilities
+500,Easom,Michel ,EVS Attendant,Facilities,2009829,9/12/2018,14539293,3,Voluntary,6/13/2019,FACEVSATT,Facilities
+517,Smith,Aaron,EVS Attendant,Facilities,2010384,12/13/2017,14539757,3,Involuntary,1/2/2018,FACEVSATT,Facilities
+517,Smith,Aaron,EVS Attendant,Facilities,2010384,10/10/2018,14539425,3,Involuntary,1/31/2019,FACEVSATT,Facilities
+518,Letchworth,Patrick,EVS Attendant,Facilities,2009957,12/13/2017,14539464,3,Involuntary,7/10/2020,FACEVSATT,Facilities
+550,Hibdon,Jessica,EVS Attendant,Facilities,2010681,2/21/2018,14459478,3,Voluntary,8/18/2018,FACEVSATT,Facilities
+551,Graham,Vicki ,EVS Attendant,Facilities,2010693,2/21/2018,14459394,3,Active,,FACEVSATT,Facilities
+553,Herman,Michael,EVS Attendant,Facilities,2010708,2/28/2018,14459180,3,Voluntary,3/28/2019,FACEVSATT,Facilities
+566,Chapman,Kaysha,EVS Attendant,Facilities,2010826,4/18/2018,14539303,3,Involuntary,5/6/2018,FACEVSATT,Facilities
+589,Garrett,Brandy,EVS Attendant,Facilities,2010986,5/23/2018,14459491,3,Involuntary,9/25/2018,FACEVSATT,Facilities
+594,Stultz,Kathryn,EVS Attendant,Facilities,2010999,6/6/2018,14459536,3,Voluntary,6/19/2018,FACEVSATT,Facilities
+640,Marney,Gunnar,Engineer,Facilities,2011372,9/12/2018,14539334,2,Voluntary,12/10/2019,FACENGIN,Facilities
+647,Tindle,Kylee,EVS Attendant,Facilities,2011463,10/3/2018,14539269,3,Voluntary,12/12/2018,FACEVSATT,Facilities
+696,Pressley,Harry,EVS Attendant,Facilities,2011844,2/6/2019,14459516,3,Voluntary,3/1/2019,FACEVSATT,Facilities
+704,Weitkamp,Danielle,EVS Attendant,Facilities,2011893,2/20/2019,14539671,3,Voluntary,2/28/2019,FACEVSATT,Facilities
+750,Peters,James,EVS Attendant,Facilities,2012323,6/12/2019,14459174,3,Voluntary,7/1/2019,FACEVSATT,Facilities
+751,Edwards,Shawn,EVS Lead,Facilities,2012339,6/12/2019,14459195,3,Voluntary,5/13/2021,"FACEVSATT,FACEVSLEAD",Facilities
+10072,Peters,James,EVS Attendant,Facilities,2012323,7/24/2019,14539302,3,Voluntary,8/11/2019,FACEVSATT,Facilities
+10072,Peters,James,Engineer,Facilities,2012323,8/9/2023,14459385,2,Voluntary,8/26/2024,FACENGIN,Facilities
+10089,Schlagel-Teague,Jeffrey,Engineer,Facilities,2012407,6/26/2019,14539267,2,Voluntary,8/12/2025,FACENGIN,Facilities
+10094,Hembrough,Bryan,Engineer,Facilities,2012442,7/3/2019,14459188,2,Voluntary,4/25/2020,FACENGIN,Facilities
+10132,Hatfield,Trenton,EVS Attendant,Facilities,2012686,9/11/2019,14539676,3,Voluntary,1/14/2020,FACEVSATT,Facilities
+10135,Barnard,Rebecca,EVS Attendant,Facilities,2012738,9/18/2019,14539686,3,Voluntary,6/27/2020,FACEVSATT,Facilities
+10143,Smith,April,EVS Attendant,Facilities,2012866,10/23/2019,14539427,3,Involuntary,10/31/2019,FACEVSATT,Facilities
+10147,Troth,William,Engineer,Facilities,2012910,11/6/2019,14539711,2,Active,,FACENGIN,Facilities
+10148,Saling,Katelee,EVS Attendant,Facilities,2012953,11/27/2019,14459209,3,Involuntary,12/9/2019,FACEVSATT,Facilities
+10182,Donaldson,Halie,EVS Lead,Facilities,2013242,2/26/2020,14459536,3,Voluntary,7/16/2023,FACEVSLEAD,Facilities
+10182,Donaldson,Halie,EVS Lead,Facilities,2013242,9/13/2023,14459378,3,Active - Rehire,,FACEVSLEAD,Facilities
+10201,Benskin,Deanna,EVS Attendant,Facilities,2013447,7/29/2020,14539275,3,Voluntary,10/19/2020,FACEVSATT,Facilities
+10202,Benskin,Rebecca,EVS Attendant,Facilities,2013448,7/29/2020,14459175,3,Involuntary,10/26/2020,FACEVSATT,Facilities
+10205,Cronk,Zackary,Engineer,Facilities,2013456,8/12/2020,14459176,2,Voluntary,7/26/2021,FACENGIN,Facilities
+10208,Goodwin,Michael,Engineer,Facilities,2013477,8/26/2020,14539462,3,Voluntary,10/2/2021,FACENGIN,Facilities
+10214,Foster,Anna,EVS Lead,Facilities,2010069,9/16/2020,14539351,3,Involuntary,12/7/2020,FACEVSLEAD,Facilities
+10218,Radspinner,Stacy,EVS Attendant,Facilities,2013530,9/30/2020,14539526,3,Involuntary,10/7/2020,FACEVSATT,Facilities
+10227,Donaldson,Sean,EVS Attendant,Facilities,2013625,11/18/2020,14459499,3,Involuntary,5/12/2021,FACEVSATT,Facilities
+10228,James,Lorrie,EVS Attendant,Facilities,2013627,11/18/2020,14539461,3,Involuntary,1/7/2021,FACEVSATT,Facilities
+10253,Thompson,Kiernan,EVS Lead,Facilities,2013907,3/17/2021,14539514,3,Active,,FACEVSLEAD,Facilities
+10268,Oliver,Dale,EVS Attendant,Facilities,2014135,5/26/2021,14539683,3,Voluntary,5/31/2021,FACEVSATT,Facilities
+10276,Bell,Mark,EVS Attendant,Facilities,2014195,6/9/2021,14459413,3,Voluntary,12/22/2025,FACEVSATT,Facilities
+10281,Shelton,Rebecca,EVS Attendant,Facilities,2014210,6/16/2021,14459552,2,Voluntary,7/19/2021,FACEVSATT,Facilities
+10283,Michael,John,EVS Attendant,Facilities,2014212,6/16/2021,14539332,3,Voluntary,9/20/2023,FACEVSATT,Facilities
+10283,Michael,John,EVS Attendant,Facilities,2014212,6/11/2025,14459289,3,Active - Rehire,,FACEVSATT,Facilities
+10284,Martin,Claire,EVS Attendant,Facilities,2014213,6/16/2021,14539358,3,Voluntary,7/2/2021,FACEVSATT,Facilities
+10292,Kloer,Holly,EVS Attendant,Facilities,2014279,7/14/2021,14459493,3,Involuntary,8/3/2022,FACEVSATT,Facilities
+10322,Zimmerman,Joel,EVS Attendant,Facilities,2014535,9/22/2021,14539702,3,Voluntary,9/27/2021,FACEVSATT,Facilities
+10323,Wiggs,Zackary,EVS Attendant,Facilities,2014536,9/22/2021,14539286,3,Voluntary,9/27/2021,FACEVSATT,Facilities
+10351,Worthington,Dawsen,Engineer,Facilities,2014761,12/7/2021,14459491,2,Involuntary,1/4/2022,FACENGIN,Facilities
+10373,Boehm,Colby,Engineer,Facilities,2014864,2/9/2022,14539385,2,Involuntary,2/14/2022,FACENGIN,Facilities
+10377,Stringer,Dalton,Engineer,Facilities,2014921,2/9/2022,14539369,2,Involuntary,3/22/2022,FACENGIN,Facilities
+10419,Reed,Mary,EVS Attendant,Facilities,2015285,5/4/2022,14539268,3,Involuntary,5/9/2022,FACEVSATT,Facilities
+10419,Reed,Mary,EVS Attendant,Facilities,2015285,5/20/2022,14459557,3,Voluntary,8/29/2022,FACEVSATT,Facilities
+10436,Nesbitt-Towery,Corey,Engineer,Facilities,2015450,6/29/2022,14459507,2,Involuntary,11/6/2022,FACENGIN,Facilities
+10439,Kirby,Deven,EVS Attendant,Facilities,2015482,6/29/2022,14459468,3,Voluntary,8/3/2022,FACEVSATT,Facilities
+10479,Sutton,Hayley,EVS Attendant,Facilities,2015844,10/5/2022,14539750,3,Voluntary,10/18/2022,FACEVSATT,Facilities
+10487,Bridgewater,Tabitha,EVS Attendant,Facilities,2015970,11/9/2022,14459181,3,Involuntary,7/31/2023,FACEVSATT,Facilities
+10491,Montgomery,Cash,Engineer,Facilities,2015986,11/16/2022,14539750,2,Involuntary,11/30/2022,FACENGIN,Facilities
+10503,Cashero,Mark,EVS Attendant,Facilities,2016123,1/18/2023,14459366,3,Voluntary,11/3/2023,FACEVSATT,Facilities
+10505,Black,Caleb,Engineer,Facilities,2016149,1/18/2023,14459258,2,Involuntary,7/27/2023,FACENGIN,Facilities
+10516,Saling,Jennifer,EVS Attendant,Facilities,2016228,2/22/2023,14539308,3,Involuntary,3/22/2023,FACEVSATT,Facilities
+10521,Lake,Robert,Engineer,Facilities,2016294,3/8/2023,14459092,2,Voluntary,11/6/2023,FACENGIN,Facilities
+10527,Wheeler,Aron,EVS Attendant,Facilities,2016424,4/19/2023,14539422,3,Voluntary,5/20/2023,FACEVSATT,Facilities
+10558,Ritter,Ryan,EVS Attendant,Facilities,2016798,8/2/2023,14459400,3,Involuntary,9/11/2023,FACEVSATT,Facilities
+10579,Morgan,Moriah,EVS Lead,Facilities,2016989,9/20/2023,14459406,3,Voluntary,10/21/2024,FACEVSLEAD,Facilities
+10582,Moomey,Amylynne,EVS Attendant,Facilities,2017008,9/27/2023,14459405,3,Voluntary,11/2/2023,FACEVSATT,Facilities
+10598,Kirby,Lisa,EVS Attendant,Facilities,2017102,10/25/2023,14539299,3,Voluntary,3/27/2024,FACEVSATT,Facilities
+10609,Kocher,Diann,EVS Attendant,Facilities,2017202,11/15/2023,14459407,3,Voluntary,11/20/2023,FACEVSATT,Facilities
+10619,Arrowood,William,EVS Attendant,Facilities,2017265,12/6/2023,14539674,3,Voluntary,1/25/2024,FACEVSATT,Facilities
+10622,Couch,Caleb,Engineer,Facilities,2017285,12/13/2023,14459388,2,Voluntary,12/12/2024,FACENGIN,Facilities
+10642,Scanlon,Melissa,EVS Attendant,Facilities,2016590,2/21/2024,14459364,3,Voluntary,9/16/2024,FACEVSATT,Facilities
+10642,Scanlon,Melissa,EVS Attendant,Facilities,2016590,3/4/2026,14459349,3,Active - Rehire,,FACEVSATT,Facilities
+10656,Abbey,Shyane,EVS Lead,Facilities,2017628,3/27/2024,14459360,3,Active,,FACEVSLEAD,Facilities
+10664,Utley,Breanna,EVS Attendant,Facilities,2017716,4/24/2024,14459354,3,Involuntary,5/10/2024,FACEVSATT,Facilities
+10675,"Jameson, JR",Danny,Engineer,Facilities,2017819,6/5/2024,14459341,2,Active,,FACENGIN,Facilities
+10676,Cavener,Cheyeanne,EVS Attendant,Facilities,2017828,6/5/2024,14459342,3,Involuntary,6/24/2024,FACEVSATT,Facilities
+10691,Cain,Haley,Receiving Agent,Facilities,2017984,7/17/2024,14459355,2,Voluntary,4/25/2025,FACRECAGENT,Facilities
+10693,Pepper,Vera,EVS Attendant,Facilities,2017986,7/17/2024,14459317,3,Voluntary,8/6/2024,FACEVSATT,Facilities
+10695,Gower,Crystal,EVS Attendant,Facilities,2018008,7/24/2024,14459358,3,Voluntary,3/14/2025,FACEVSATT,Facilities
+10707,Collins,Madison,EVS Attendant,Facilities,2018160,9/18/2024,14459091,3,Voluntary,3/18/2025,FACEVSATT,Facilities
+10712,Reynolds,Gregory,EVS Attendant,Facilities,2018218,10/2/2024,14459458,3,Involuntary,5/6/2025,FACEVSATT,Facilities
+10716,McManus,Justin,Engineer,Facilities,2018250,10/16/2024,14539431,2,Involuntary,12/30/2024,FACENGIN,Facilities
+10739,Perkins,Robert,Engineer,Facilities,2018510,1/15/2025,14539364,2,Involuntary,3/3/2025,FACENGIN,Facilities
+10741,Pryor,Jennefer,EVS Lead,Facilities,2018580,1/29/2025,14459258,3,Voluntary,4/21/2025,FACEVSLEAD,Facilities
+10747,Ketcham,Lexi,EVS Attendant,Facilities,2018635,2/26/2025,14539283,3,Involuntary,3/5/2025,FACEVSATT,Facilities
+10748,Honeycutt,Jessiah,Engineer,Facilities,2018642,2/26/2025,14539316,2,Active,,FACENGIN,Facilities
+10749,Cobb,Jimi,EVS Lead,Facilities,2009623,2/26/2025,14459181,3,Active,,"FACEVSATT,FACEVSLEAD",Facilities
+10755,Crow,Tyleah,EVS Lead,Facilities,2018765,4/2/2025,14459314,3,Voluntary,2/1/2026,"FACEVSATT,FACEVSLEAD",Facilities
+10761,Brown,Jacob,Receiving Agent,Facilities,2018766,4/9/2025,14459313,2,Involuntary,6/20/2025,FACRECAGENT,Facilities
+10776,Stevens,Autumn,EVS Attendant,Facilities,2018152,6/18/2025,14459274,3,Voluntary,7/7/2025,FACEVSATT,Facilities
+10783,Center,Clint,Engineer,Facilities,2019121,7/9/2025,14459300,2,Involuntary,10/4/2025,FACENGIN,Facilities
+10784,Dennis,Chaley,Receiving Agent,Facilities,2018764,7/9/2025,14459275,2,Active,,FACRECAGENT,Facilities
+10793,Center,Ramsey,Engineer,Facilities,2019285,8/20/2025,14459281,2,Active,,FACENGIN,Facilities
+10804,Brace,Thelma,EVS Attendant,Facilities,2019391,10/1/2025,14459461,3,Voluntary,3/2/2026,FACEVSATT,Facilities
+10833,Applegate,Kyran,Engineer,Facilities,2020130,2/4/2026,14459295,2,Involuntary,4/1/2026,FACENGIN,Facilities
+10837,Simpson,Amanda,EVS Attendant,Facilities,2020165,2/18/2026,14459290,3,Voluntary,2/23/2026,FACEVSATT,Facilities
+10852,Dardenne,Ayreann,EVS Attendant,Facilities,2020319,4/1/2026,14539614,3,Involuntary,4/15/2026,FACEVSATT,Facilities
+10856,Kaneer,Sabrena,EVS Attendant,Facilities,2020351,4/15/2026,14539571,3,Voluntary,4/20/2026,FACEVSATT,Facilities
+10861,Aiken,Jayda,EVS Attendant,Facilities,2020352,4/23/2026,14539572,3,Active,,FACEVSATT,Facilities

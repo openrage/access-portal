@@ -1,0 +1,31 @@
+employee_number,last_name,first_name,job_title,department,badge_number,hire_date,prox_card,license_level,status,term_date,job_codes,departments
+5,Spiers,Jonathan,Director of Marketing,Marketing,2008684,10/31/2016,14459253,1,Active,,DIRMAR,Marketing
+8,Logan,Rachel,Marketing Coordinator,Marketing,2008663,11/7/2016,14459227,1,Voluntary,11/2/2023,MARCOORD,Marketing
+17,Bair,Carter,Director of Marketing,Marketing,2001764,12/27/2016,14459222,1,Voluntary,6/2/2018,DIRMAR,Marketing
+33,Hicks,Jacob,Casino Host,Marketing,2009030,1/26/2017,14459208,2,Involuntary,6/28/2018,MARHOST,Marketing
+37,Forbes,Alexandria,Marketing Coordinator,Marketing,2009062,2/1/2017,14459204,2,Voluntary,4/4/2019,MARCOORD,Marketing
+53,Coach,Stacey,Player Development Manager,Marketing,2008969,2/13/2017,14459189,2,Active,,MARPDMAN,Marketing
+119,Martinez,Devinaire,Marketing Manager,Marketing,2009229,2/27/2017,14539749,1,Voluntary,2/9/2019,MARMAN,Marketing
+124,Schalk,Grant,Player Development Manager,Marketing,2009316,3/1/2017,14539744,2,Involuntary,12/29/2018,MARPDMAN,Marketing
+184,Kelly,James,Marketing Manager,Marketing,2009369,9/25/2024,14539704,1,Active - Rehire,,MARMAN,Marketing
+490,Sidenstricker,Kevin,Player Development Manager,Marketing,2010224,10/11/2017,14539351,2,Voluntary,9/24/2020,MARPDMAN,Marketing
+516,Borland,Austin,Casino Host,Marketing,2010419,12/6/2017,14539423,2,Voluntary,11/28/2019,MARHOST,Marketing
+604,Stewart,David,Director of Marketing,Marketing,2011051,6/26/2018,14459099,1,Voluntary,10/24/2019,DIRMAR,Marketing
+626,Sockwell,Cynthia,Casino Host,Marketing,2011209,8/8/2018,14459116,2,Voluntary ,9/27/2019,MARHOST,Marketing
+629,Hardee,Theron,Marketing Coordinator,Marketing,2011234,8/8/2018,14539703,2,Voluntary,11/24/2018,MARCOORD,Marketing
+694,Huff,Margaret,Marketing Coordinator,Marketing,2011826,2/6/2019,14459522,2,Voluntary,12/27/2019,MARCOORD,Marketing
+694,Huff,Margaret,Marketing Manager,Marketing,2011826,11/18/2020,14459175,1,Voluntary,3/24/2024,MARMAN,Marketing
+700,Schuh,Angela,Casino Host,Marketing,2011863,2/13/2019,14459544,2,Active,,MARHOST,Marketing
+756,VanWagner,Trent,Casino Host,Marketing,2012366,6/12/2019,14539275,2,Voluntary,7/27/2020,MARHOST,Marketing
+10056,Buck,Brandon,Casino Host,Marketing,2012232,5/19/2021,14539311,2,Involuntary,3/30/2022,MARHOST,Marketing
+10101,Wright,Sarah,Marketing Coordinator,Marketing,2008662,7/9/2019,14459205,2,Voluntary,6/28/2022,"MARCOORD,FBBARTEN","Marketing,F&B"
+10111,Smith,Jacob,Marketing Coordinator,Marketing,2012545,7/24/2019,14459499,2,Voluntary,10/29/2020,MARCOORD,Marketing
+10170,Graham,Matthew,Marketing Coordinator,Marketing,2013133,1/15/2020,14539676,2,Released,6/26/2020,MARCOORD,Marketing
+10233,Mayfield,Cassondra,Player Development Manager,Marketing,2013686,12/16/2020,14539506,2,Voluntary,12/14/2022,MARPDMAN,Marketing
+10272,Phelps,Colton,Casino Host,Marketing,2014161,10/19/2022,14459091,2,Voluntary,3/15/2024,MARHOST,Marketing
+10420,Chicoine,Caleb,Marketing Coordinator,Marketing,2015292,5/11/2022,14539716,2,Voluntary,11/5/2022,MARCOORD,Marketing
+10523,Peyton,Zane,Marketing Coordinator,Marketing,2016339,3/22/2023,14459389,2,Voluntary,8/19/2023,MARCOORD,Marketing
+10597,Newton,Kelcyn,Marketing Coordinator,Marketing,2017092,10/18/2023,14459380,2,Involuntary,1/5/2024,MARCOORD,Marketing
+10645,Jones,Jacob,Senior Marketing Coordinator,Marketing,2017552,3/6/2024,14459352,2,Active,,MARSRCOORD,Marketing
+10673,Brewer,Stephen ,Casino Host,Marketing,2017810,5/29/2024,14459325,2,Active,,MARHOST,Marketing
+10777,Springer,Grace,Marketing Coordinator,Marketing,2018959,6/18/2025,14459273,2,Active,,MARCOORD,Marketing

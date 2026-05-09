@@ -1,0 +1,69 @@
+employee_number,last_name,first_name,job_title,department,badge_number,hire_date,prox_card,license_level,status,term_date,job_codes,departments
+12,Bullmer,Christopher,Surveillance Manager,Surveillance,2000130,12/8/2016,14459226,1,Involuntary,7/6/2023,SURMAN,Surveillance
+36,Eckles,Troy,Surveillance Technician,Surveillance,2008979,2/1/2017,14459205,2,Voluntary,7/13/2017,SURTECH,Surveillance
+38,Hurley,Kyle,Surveillance Supervisor,Surveillance,2008924,2/1/2017,14459203,2,Voluntary,8/18/2017,SURSUP,Surveillance
+45,Pennington,Alec,Surveillance Supervisor,Surveillance,2009128,2/6/2017,14459196,2,Voluntary,6/10/2020,"SURTECH,SURSUP",Surveillance
+51,Sanchez-Pena,RaeLynn,Surveillance Supervisor,Surveillance,2008931,2/13/2017,14459191,2,Involuntary,10/11/2018,SURSUP,Surveillance
+55,Colyer,Paul,Surveillance Agent,Surveillance,2009112,2/18/2017,14459187,2,Involuntary,11/21/2017,SURAGENT,Surveillance
+56,Cruse,James,Surveillance Agent,Surveillance,2009143,2/18/2017,14459186,2,Voluntary,3/22/2017,SURAGENT,Surveillance
+58,Johnston,Troy,Surveillance Agent,Surveillance,2009116,2/18/2017,14459184,2,Involuntary,4/10/2018,SURAGENT,Surveillance
+59,McBeth,Stephanie,Surveillance Supervisor,Surveillance,2009130,2/18/2017,14459183,2,Voluntary,3/7/2019,"SURSUP,SURAGENT",Surveillance
+60,Scott,Janice,Surveillance Agent,Surveillance,2009122,2/18/2017,14459122,2,Involuntary,10/10/2018,SURAGENT,Surveillance
+61,Knedgen,Derek,Surveillance Technician,Surveillance,2009073,2/18/2017,14459181,2,Involuntary,10/4/2018,SURTECH,Surveillance
+62,Barnett,Justin,Surveillance Agent,Surveillance,2009068,2/18/2017,14459180,2,Voluntary,5/15/2017,SURAGENT,Surveillance
+207,Byrd,Christopher,Surveillance Agent,Surveillance,2009366,3/4/2017,14459561,2,Voluntary,6/1/2018,SURAGENT,Surveillance
+208,Collins,Tammy,Surveillance Agent,Surveillance,2009401,3/4/2017,14459560,2,Voluntary,10/26/2018,SURAGENT,Surveillance
+467,Selsor,Heather,Surveillance Agent,Surveillance,2009751,5/24/2017,14539448,2,Voluntary,4/2/2018,SURAGENT,Surveillance
+489,Spencer,James,Surveillance Assistant Manager,Surveillance,2010200,10/11/2017,14539462,2,Voluntary,8/11/2020,SURASSMAN,Surveillance
+491,Sill,Kyle,Surveillance Supervisor,Surveillance,2010264,10/13/2017,14539421,2,Voluntary,1/14/2022,SURSUP,Surveillance
+552,Brown Faulkner,Jessica,Director of Surveillance,Surveillance,2010704,2/21/2018,14459429,1,Active,,DIRSURV,Surveillance
+577,Phillips,David,Surveillance Supervisor,Surveillance,2010882,5/2/2018,14539461,2,Involuntary,3/9/2020,SURSUP,Surveillance
+635,Holmes,Keegan,Surveillance Agent,Surveillance,2011307,8/29/2018,14459478,2,Voluntary,9/20/2018,SURAGENT,Surveillance
+658,Tracy,William,Surveillance Agent,Surveillance,2011537,10/31/2018,14539713,2,Involuntary,12/31/2018,SURAGENT,Surveillance
+661,Sisk,Stephen ,Surveillance Agent,Surveillance,2011548,11/7/2018,14539453,2,Involuntary,12/28/2018,SURAGENT,Surveillance
+665,Wycough,Michael,Surveillance Agent,Surveillance,2011562,11/14/2018,14539451,2,Voluntary,1/4/2019,SURAGENT,Surveillance
+677,Oglesby,Jon,Surveillance Supervisor,Surveillance,2011660,12/5/2018,14539344,2,Voluntary,4/22/2019,SURSUP,Surveillance
+678,Marshall,Justin,Surveillance Agent,Surveillance,2011583,12/12/2018,14539282,2,Involuntary,9/24/2019,SURAGENT,Surveillance
+681,Merando,Anthony,Surveillance Agent,Surveillance,2011722,1/9/2019,14539451,2,Voluntary,9/8/2019,SURAGENT,Surveillance
+683,Mescall,Eric,Surveillance Assistant Manager,Surveillance,2011659,1/9/2019,14459133,2,Voluntary,3/28/2019,SURASSMAN,Surveillance
+699,Goings,James,Surveillance Supervisor,Surveillance,2011862,2/13/2019,14459517,2,Voluntary,3/21/2022,SURSUP,Surveillance
+702,Henderson,Scott,Surveillance Agent,Surveillance,2011872,2/13/2019,14539438,2,Voluntary,6/29/2025,SURAGENT,Surveillance
+710,Harrison,Felicia,Surveillance Supervisor,Surveillance,2011891,2/27/2019,14459092,2,Voluntary,3/1/2023,SURSUP,Surveillance
+10084,Wentz,Marvin,Surveillance Agent,Surveillance,2012398,6/26/2019,14459097,2,Voluntary,11/11/2020,SURAGENT,Surveillance
+10085,Daniel,Mark,Surveillance Agent,Surveillance,2012399,6/26/2019,14459506,2,Involuntary,6/11/2020,SURAGENT,Surveillance
+10087,Shabazz,Kellie,Surveillance Agent,Surveillance,2012393,6/26/2019,14459560,2,Involuntary,6/22/2020,SURAGENT,Surveillance
+10154,Armstrong,Robert,Surveillance Agent,Surveillance,2013005,12/11/2019,14459503,2,Voluntary,10/27/2020,SURAGENT,Surveillance
+10173,Hazlett,Steven ,Surveillance Supervisor,Surveillance,2013135,1/22/2020,14459084,2,Active,,SURSUP,Surveillance
+10211,Schnur,Jeffery,Surveillance Agent,Surveillance,2013487,9/2/2020,14539293,2,Voluntary,9/18/2020,SURAGENT,Surveillance
+10223,Lopp,Kylie,Surveillance Agent,Surveillance,2013550,10/14/2020,14539335,2,Voluntary,12/1/2020,SURAGENT,Surveillance
+10232,Heyne,Raymond,Surveillance Agent,Surveillance,2013661,12/2/2020,14459097,2,Voluntary,12/2/2021,SURAGENT,Surveillance
+10234,Morgan,Travis,Surveillance Agent,Surveillance,2013691,12/16/2020,14539505,2,Voluntary,8/16/2021,SURAGENT,Surveillance
+10236,Vickers,Kenneth,Surveillance Supervisor,Surveillance,2013706,12/23/2020,14539504,2,Voluntary,7/3/2024,SURSUP,Surveillance
+10241,Sullivan,Charles,Surveillance Agent,Surveillance,2008863,1/27/2021,14539358,2,Voluntary,6/6/2021,SURAGENT,Surveillance
+10245,Gilliam,Case,Surveillance Manager,Surveillance,2013773,2/3/2021,14539277,2,Active,,SURMAN,Surveillance
+10297,Christeson,Trentin,Surveillance Supervisor,Surveillance,2014349,7/28/2021,14539757,2,Involuntary,12/9/2024,SURSUP,Surveillance
+10308,Bennett,Thomas,Surveillance Agent,Surveillance,2014412,8/18/2021,14459217,2,Active,,SURAGENT,Surveillance
+10363,Pope,Sara,Surveillance Agent,Surveillance,2014843,1/19/2022,14539436,2,Voluntary,6/12/2022,SURAGENT,Surveillance
+10414,Fowler,Christina,Surveillance Agent,Surveillance,2015269,5/4/2022,14539376,2,Voluntary,5/8/2022,SURAGENT,Surveillance
+10426,Larkin,James,Surveillance Agent,Surveillance,2015333,5/18/2022,14539700,2,Voluntary,6/13/2023,SURAGENT,Surveillance
+10435,Engledow,Sarah,Surveillance Agent,Surveillance,2015379,6/22/2022,14539437,2,Involuntary,6/19/2025,SURAGENT,Surveillance
+10468,Tinsley,Darius,Surveillance Agent,Surveillance,2015719,9/7/2022,14459562,2,Involuntary,6/10/2023,SURAGENT,Surveillance
+10530,Jeffries,Nicole,Surveillance Agent,Surveillance,2016457,4/26/2023,14459414,2,Voluntary,8/1/2023,SURAGENT,Surveillance
+10554,Halcott,Joshua,Surveillance Technician,Surveillance,2016774,7/26/2023,14459409,2,Voluntary,7/4/2024,SURTECH,Surveillance
+10565,Linde,John,Surveillance Supervisor,Surveillance,2016868,8/16/2023,14459390,2,Active,,SURSUP,Surveillance
+10566,Booze,Breann ,Surveillance Agent,Surveillance,2016883,8/23/2023,14539733,2,Active,,SURAGENT,Surveillance
+10590,Button,Shayla,Surveillance Agent,Surveillance,2017035,10/4/2023,14459376,2,Involuntary,11/1/2023,SURAGENT,Surveillance
+10596,Holmes,Neo,Surveillance Agent,Surveillance,2017091,10/18/2023,14539398,2,Active,,SURAGENT,Surveillance
+10624,Watkins,Grant,Surveillance Agent,Surveillance,2017343,1/10/2024,14459370,2,Voluntary,6/1/2024,SURAGENT,Surveillance
+10685,Butts,Jacob,Surveillance Agent,Surveillance,2017929,6/26/2024,14459342,2,Voluntary,1/22/2026,SURAGENT,Surveillance
+10736,Mitchell,Aaron,Surveillance Agent,Surveillance,2018461,12/24/2024,14539423,2,Voluntary,1/13/2025,SURAGENT,Surveillance
+10750,Chopra,Jackson,Surveillance Agent,Surveillance,2018674,3/12/2025,14539324,2,Voluntary,8/25/2025,SURAGENT,Surveillance
+10760,Roitz,Christopher,Surveillance Agent,Surveillance,2018788,4/2/2025,14459308,2,Voluntary,4/5/2025,SURAGENT,Surveillance
+10766,Murray,Tayler,Surveillance Agent,Surveillance,2018846,4/16/2025,14459305,2,Involuntary,5/13/2025,SURAGENT,Surveillance
+10771,Furtado,Kayle,Surveillance Agent,Surveillance,2018870,5/7/2025,14459299,2,Involuntary,7/18/2025,SURAGENT,Surveillance
+10774,Ewen,Levi,Surveillance Agent,Surveillance,2018953,5/28/2025,14459293,2,Voluntary,8/13/2025,SURAGENT,Surveillance
+10781,Kerr,Olivia,Surveillance Agent,Surveillance,2019122,6/25/2025,14459269,2,Active,,SURAGENT,Surveillance
+10782,Dodd,Arlis,Surveillance Technician,Surveillance,2019123,6/25/2025,14459268,2,Active,,"SURTECH,SURAGENT",Surveillance
+10805,Lloyd,Tyler,Surveillance Agent,Surveillance,2019427,10/8/2025,14459307,2,Active,,SURAGENT,Surveillance
+10806,Kline,Christopher,Surveillance Agent,Surveillance,2019437,10/8/2025,14459270,2,Active,,SURAGENT,Surveillance
+10850,Snook,Gerrett,Surveillance Agent,Surveillance,2020236,3/25/2026,14459294,2,Active,,SURAGENT,Surveillance

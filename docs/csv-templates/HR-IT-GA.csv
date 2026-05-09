@@ -1,0 +1,22 @@
+employee_number,last_name,first_name,job_title,department,badge_number,hire_date,prox_card,license_level,status,term_date,job_codes,departments
+2,Mattson,Gary,Director of HR,HR,2008515,9/8/2016,14459230,1,Active,,DIRHR,HR
+4,Burdick,Cindy,Employment Manager,HR,2008682,10/31/2016,14459229,2,Active,,HREMPMAN,HR
+13,Kolb,Ashlee,Benefits Specialist,HR,2008774,12/14/2016,14459224,2,Voluntary,3/25/2017,HRBEN,HR
+64,Mercer,Lisa,HR Admin,HR,2009131,2/18/2017,14459178,2,Voluntary,11/30/2018,HRADM,HR
+110,Chambers,Sarah,HR Admin,HR,2009364,3/2/2017,14539756,2,Voluntary,10/19/2018,HRADM,HR
+231,Larrabee,Lauren,Benefits Specialist,HR,2009377,3/7/2017,14459540,2,Involuntary,7/10/2017,HRBEN,HR
+10721,Everly,Patricia,HR Admin,HR,2018278,10/23/2024,14459406,2,Active,,HRADM,HR
+10857,Mathews,Heather,HR Admin,HR,2020370,4/15/2026,14539567,2,Active,,HRADM,HR
+1,Fisher,Douglas,General Manager,GA,2001022,7/1/2016,14459258,1,Voluntary,2/24/2020,GM,GA
+7,Wright,Sarah,Executive Admin Assistant,GA,2008662,11/7/2016,14459228,2,Voluntary,6/9/2018,GAADMASS,GA
+11,McKain,Jeffrey,General Manager,GA,2008683,12/1/2016,14459484,1,Active,,GM,GA
+617,Vance,Shauna,Executive Admin Assistant,GA,2011161,8/1/2018,14539747,2,Voluntary,2/21/2026,GAADMASS,GA
+617,Vance,Shauna,Executive Admin Assistant,GA,2011161,4/29/2026,14539604,2,Active - Rehire,,GAADMASS,GA
+26,Kichler,Anthony,Director of IT ,IT,2008874,1/19/2017,14459254,1,Active,,DIRIT,IT
+43,Carter,Aaron,PC Technician,IT,2008983,2/6/2017,14459198,2,Voluntary,9/4/2018,ITTECH,IT
+645,Grimmer,Joshua,PC Technician,IT,2011421,9/26/2018,14459475,2,Voluntary,1/14/2019,ITTECH,IT
+708,Fredrickson,Timothy,PC Technician,IT,2011920,2/27/2019,14459531,2,Active,,ITTECH,IT
+10166,Strang,Nicholas,PC Technician,IT,2013075,1/8/2020,14539346,2,Voluntary,12/30/2020,ITTECH,IT
+10403,Tyree,Nathan,IT Manager,IT,2015152,4/6/2022,14459329,2,Voluntary,8/15/2025,ITMAN,IT
+10808,Easom,Damion,IT Manager,IT,2019436,10/15/2025,14459306,2,Involuntary,12/23/2025,ITMAN,IT
+10853,Michael,Eric,IT Manager,IT,2020272,4/8/2026,14539566,2,Active,,ITMAN,IT

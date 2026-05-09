@@ -512,101 +512,94 @@ final class ReportingRepository
     // =========================================================
 
     /**
-     * All active employees with their derived hire date (earliest new_hire or rehire
-     * HR request), years of service, and next anniversary date.
-     * Only returns people who have at least one qualifying HR request.
+     * All active employees with their derived hire date, years of service,
+     * and next anniversary date. The hire date is the earliest of:
+     *   - hr_requests.start_or_effective_date for new_hire/rehire requests
+     *     (organic data from the HR queue)
+     *   - person_job_codes.start_date (history populated by the CSV importer)
+     * Employees with no resolvable hire date from either source are excluded.
      */
     public function getAnniversaries(array $filters = []): array
     {
-        $where  = ["p.status = 'active'"];
-        $params = [];
-
+        $cteWhere = ["p.status = 'active'"];
+        $params   = [];
         if (!empty($filters['department_id'])) {
-            $where[]                  = "p.department_id = :dept_id";
-            $params[':dept_id']       = (int)$filters['department_id'];
+            $cteWhere[]         = "p.department_id = :dept_id";
+            $params[':dept_id'] = (int) $filters['department_id'];
         }
 
+        $outerFilters = [];
         if (!empty($filters['min_years'])) {
-            // Applied in HAVING after aggregation — handled below
-        }
-
-        $whereClause = 'WHERE ' . implode(' AND ', $where);
-
-        $havingParts = ["MIN(hr.start_or_effective_date) IS NOT NULL"];
-        if (!empty($filters['min_years'])) {
-            $havingParts[] = "EXTRACT(YEAR FROM AGE(CURRENT_DATE, MIN(hr.start_or_effective_date))) >= " . (int)$filters['min_years'];
+            $outerFilters[] = 'EXTRACT(YEAR FROM AGE(CURRENT_DATE, h.hire_date)) >= '
+                . (int) $filters['min_years'];
         }
         if (!empty($filters['upcoming_days'])) {
-            // Next anniversary within N days
-            $havingParts[] = "
-                (
-                    DATE_TRUNC('year', CURRENT_DATE) +
-                    (MIN(hr.start_or_effective_date) - DATE_TRUNC('year', MIN(hr.start_or_effective_date)))
-                    + CASE
-                        WHEN (
-                            DATE_TRUNC('year', CURRENT_DATE) +
-                            (MIN(hr.start_or_effective_date) - DATE_TRUNC('year', MIN(hr.start_or_effective_date)))
-                        ) < CURRENT_DATE
-                        THEN INTERVAL '1 year'
-                        ELSE INTERVAL '0'
-                      END
-                )::date
-                BETWEEN CURRENT_DATE AND CURRENT_DATE + INTERVAL '" . (int)$filters['upcoming_days'] . " days'
-            ";
+            $outerFilters[] = "next_anniversary BETWEEN CURRENT_DATE
+                AND CURRENT_DATE + INTERVAL '" . (int) $filters['upcoming_days'] . " days'";
         }
-
-        $havingClause = 'HAVING ' . implode(' AND ', $havingParts);
+        $outerWhere = empty($outerFilters) ? '' : 'AND ' . implode(' AND ', $outerFilters);
 
         $sql = "
+            WITH person_hire_dates AS (
+                SELECT
+                    p.person_id,
+                    p.badge_number,
+                    p.first_name,
+                    p.last_name,
+                    p.department_id,
+                    LEAST(
+                        MIN(hr.start_or_effective_date),
+                        MIN(pjc.start_date)
+                    )::date AS hire_date
+                FROM people p
+                LEFT JOIN hr_requests hr
+                       ON hr.badge_number = p.badge_number
+                      AND hr.request_type IN ('new_hire', 'rehire')
+                      AND hr.start_or_effective_date IS NOT NULL
+                LEFT JOIN person_job_codes pjc
+                       ON pjc.person_id = p.person_id
+                WHERE " . implode(' AND ', $cteWhere) . "
+                GROUP BY p.person_id, p.badge_number, p.first_name, p.last_name, p.department_id
+            )
             SELECT
-                p.person_id,
-                p.badge_number,
-                p.first_name,
-                p.last_name,
+                h.person_id,
+                h.badge_number,
+                h.first_name,
+                h.last_name,
                 d.department_name,
-                MIN(hr.start_or_effective_date)::date                              AS hire_date,
-                EXTRACT(YEAR FROM AGE(CURRENT_DATE,
-                    MIN(hr.start_or_effective_date)))::int                          AS years_of_service,
+                h.hire_date,
+                EXTRACT(YEAR FROM AGE(CURRENT_DATE, h.hire_date))::int AS years_of_service,
                 (
                     DATE_TRUNC('year', CURRENT_DATE) +
-                    (MIN(hr.start_or_effective_date) - DATE_TRUNC('year',
-                        MIN(hr.start_or_effective_date)))
+                    (h.hire_date - DATE_TRUNC('year', h.hire_date))
                     + CASE
                         WHEN (
                             DATE_TRUNC('year', CURRENT_DATE) +
-                            (MIN(hr.start_or_effective_date) - DATE_TRUNC('year',
-                                MIN(hr.start_or_effective_date)))
+                            (h.hire_date - DATE_TRUNC('year', h.hire_date))
                         ) < CURRENT_DATE
                         THEN INTERVAL '1 year'
                         ELSE INTERVAL '0'
                       END
-                )::date                                                             AS next_anniversary,
+                )::date AS next_anniversary,
                 (
                     (
                         DATE_TRUNC('year', CURRENT_DATE) +
-                        (MIN(hr.start_or_effective_date) - DATE_TRUNC('year',
-                            MIN(hr.start_or_effective_date)))
+                        (h.hire_date - DATE_TRUNC('year', h.hire_date))
                         + CASE
                             WHEN (
                                 DATE_TRUNC('year', CURRENT_DATE) +
-                                (MIN(hr.start_or_effective_date) - DATE_TRUNC('year',
-                                    MIN(hr.start_or_effective_date)))
+                                (h.hire_date - DATE_TRUNC('year', h.hire_date))
                             ) < CURRENT_DATE
                             THEN INTERVAL '1 year'
                             ELSE INTERVAL '0'
                           END
                     )::date - CURRENT_DATE
-                )                                                                   AS days_until_anniversary
-            FROM people p
-            LEFT JOIN departments d ON d.department_id = p.department_id
-            LEFT JOIN hr_requests hr
-                   ON hr.badge_number = p.badge_number
-                  AND hr.request_type IN ('new_hire', 'rehire')
-                  AND hr.start_or_effective_date IS NOT NULL
-            {$whereClause}
-            GROUP BY p.person_id, p.badge_number, p.first_name, p.last_name, d.department_name
-            {$havingClause}
-            ORDER BY next_anniversary, p.last_name, p.first_name
+                ) AS days_until_anniversary
+            FROM person_hire_dates h
+            LEFT JOIN departments d ON d.department_id = h.department_id
+            WHERE h.hire_date IS NOT NULL
+            {$outerWhere}
+            ORDER BY next_anniversary, h.last_name, h.first_name
         ";
 
         $stmt = $this->pdo->prepare($sql);
@@ -617,6 +610,9 @@ final class ReportingRepository
     /** Upcoming anniversary counts (30 / 60 / 90 days) for dashboard badge. */
     public function getUpcomingAnniversaryCounts(): array
     {
+        // Hire date sourced from hr_requests OR person_job_codes (importer),
+        // matching getAnniversaries() so the dashboard badge and full report
+        // agree on who counts.
         $sql = "
             SELECT
                 COUNT(*) FILTER (WHERE days BETWEEN 0 AND 30)  AS next_30,
@@ -626,26 +622,33 @@ final class ReportingRepository
                 SELECT
                     (
                         DATE_TRUNC('year', CURRENT_DATE) +
-                        (MIN(hr.start_or_effective_date) - DATE_TRUNC('year',
-                            MIN(hr.start_or_effective_date)))
+                        (hire_date - DATE_TRUNC('year', hire_date))
                         + CASE
                             WHEN (
                                 DATE_TRUNC('year', CURRENT_DATE) +
-                                (MIN(hr.start_or_effective_date) - DATE_TRUNC('year',
-                                    MIN(hr.start_or_effective_date)))
+                                (hire_date - DATE_TRUNC('year', hire_date))
                             ) < CURRENT_DATE
                             THEN INTERVAL '1 year'
                             ELSE INTERVAL '0'
                           END
                     )::date - CURRENT_DATE AS days
-                FROM people p
-                LEFT JOIN hr_requests hr
-                       ON hr.badge_number = p.badge_number
-                      AND hr.request_type IN ('new_hire', 'rehire')
-                      AND hr.start_or_effective_date IS NOT NULL
-                WHERE p.status = 'active'
-                GROUP BY p.person_id
-                HAVING MIN(hr.start_or_effective_date) IS NOT NULL
+                FROM (
+                    SELECT
+                        LEAST(
+                            MIN(hr.start_or_effective_date),
+                            MIN(pjc.start_date)
+                        )::date AS hire_date
+                    FROM people p
+                    LEFT JOIN hr_requests hr
+                           ON hr.badge_number = p.badge_number
+                          AND hr.request_type IN ('new_hire', 'rehire')
+                          AND hr.start_or_effective_date IS NOT NULL
+                    LEFT JOIN person_job_codes pjc
+                           ON pjc.person_id = p.person_id
+                    WHERE p.status = 'active'
+                    GROUP BY p.person_id
+                ) hd
+                WHERE hire_date IS NOT NULL
             ) sub
         ";
         $row = $this->pdo->query($sql)->fetch(PDO::FETCH_ASSOC);
