@@ -288,6 +288,57 @@ final class PersonRepository
     return $stmt->fetchAll();
   }
 
+  /**
+   * All terminated people in one shot — no LIMIT/OFFSET. Used by the
+   * pagination-free /hr/terminated-people view; the page does sort/filter
+   * client-side via table-utils.js.
+   */
+  public function listTerminatedWithSearch(string $search = ''): array
+  {
+    $where = "WHERE p.status = 'terminated'";
+    $params = [];
+    if ($search !== '') {
+      $where .= " AND (
+        p.first_name ILIKE :search OR
+        p.last_name ILIKE :search OR
+        p.badge_number ILIKE :search OR
+        p.prox_card_number ILIKE :search
+      )";
+      $params[':search'] = '%' . $search . '%';
+    }
+
+    $stmt = $this->pdo->prepare(
+      "SELECT
+               p.person_id,
+               p.badge_number,
+               p.first_name,
+               p.last_name,
+               p.prox_card_number,
+               p.status,
+               COALESCE(
+                 string_agg(
+                   COALESCE(NULLIF(TRIM(jc.description), ''), '(No description)'),
+                   ', '
+                   ORDER BY jc.job_code
+                 ) FILTER (WHERE TRUE),
+                 ''
+               ) AS positions_display
+             FROM people p
+             LEFT JOIN person_job_codes pj
+               ON pj.person_id = p.person_id
+             LEFT JOIN job_codes jc
+               ON jc.job_code_id = pj.job_code_id
+             $where
+             GROUP BY p.person_id, p.badge_number, p.first_name, p.last_name, p.prox_card_number, p.status
+             ORDER BY p.last_name, p.first_name"
+    );
+    foreach ($params as $key => $value) {
+      $stmt->bindValue($key, $value);
+    }
+    $stmt->execute();
+    return $stmt->fetchAll();
+  }
+
   public function listTerminatedWithSearchAndPagination(string $search = '', int $limit = 25, int $offset = 0): array
   {
     $where = "WHERE p.status = 'terminated'";

@@ -38,7 +38,8 @@ final class LeaveController extends BaseController
     {
         $this->requireHrOrAdmin();
         $repo = $this->repo();
-        $rows = $repo->listActive(200, 0);
+        // Load every active LOA event — sort/filter happens client-side.
+        $rows = $repo->listActive();
 
         $counts = ['pending' => 0, 'on_leave' => 0];
         foreach ($rows as $r) {
@@ -512,13 +513,12 @@ final class LeaveController extends BaseController
             'date_to'    => $dateTo,
         ]);
 
-        $repo    = $this->repo();
-        $total   = $repo->countHistory($filters);
-        $page    = max(1, (int) ($_GET['page'] ?? 1));
-        $perPage = 50;
-        $offset  = ($page - 1) * $perPage;
-        $rows    = $repo->listHistory($filters, $perPage, $offset);
-        $pages   = max(1, (int) ceil($total / $perPage));
+        // Pagination removed — load every matching event. The form-based
+        // filters above still narrow the dataset server-side; table-utils.js
+        // handles per-column sort/filter on the loaded rows.
+        $repo  = $this->repo();
+        $rows  = $repo->listHistory($filters);
+        $total = count($rows);
 
         // Tag rows that still require IT action
         $loaConfig   = require __DIR__ . '/config.php';
@@ -540,7 +540,7 @@ final class LeaveController extends BaseController
         unset($r);
 
         return $this->renderModule('history', compact(
-            'rows', 'total', 'page', 'pages', 'perPage',
+            'rows', 'total',
             'search', 'status', 'leaveType', 'dateFrom', 'dateTo', 'filters'
         ));
     }

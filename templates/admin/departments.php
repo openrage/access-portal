@@ -9,13 +9,13 @@
 
 <?php if (!empty($departments)): ?>
 <div class="table-wrapper">
-    <table>
+    <table class="data-table" data-table-id="admin-departments">
         <thead>
             <tr>
                 <th>Department Name</th>
                 <th>Description</th>
                 <th style="width:90px">Status</th>
-                <th>Actions</th>
+                <th data-no-sort>Actions</th>
             </tr>
         </thead>
         <tbody>

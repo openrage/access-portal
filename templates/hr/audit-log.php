@@ -47,7 +47,12 @@ $currentFilters = $filters ?? [];
 $exportQs = http_build_query($currentFilters);
 
 $auditQs = static function (array $extra) use (&$currentFilters): string {
-    return http_build_query(array_merge($currentFilters, $extra));
+    // Strip empty values so URLs don't carry stale "?date_from=" type junk
+    // when the user toggles a quick-filter pill.
+    return http_build_query(array_filter(
+        array_merge($currentFilters, $extra),
+        fn($v) => $v !== '' && $v !== null
+    ));
 };
 ?>
 <?php include __DIR__ . '/../layout/header.php'; ?>
@@ -139,8 +144,21 @@ $auditQs = static function (array $extra) use (&$currentFilters): string {
     <?php endforeach; ?>
 </div>
 
-<!-- ── Log entries (card list) ────────────────────────────────── -->
-<div style="display:flex;flex-direction:column;gap:6px;margin-bottom:20px">
+<!-- ── Log entries (sortable / filterable table) ──────────────── -->
+<div class="table-wrapper">
+<table class="data-table" data-table-id="audit-log">
+    <thead>
+        <tr>
+            <th class="nowrap" data-sort-type="date">Time</th>
+            <th class="nowrap">User</th>
+            <th class="nowrap">Category</th>
+            <th class="nowrap">Action</th>
+            <th class="nowrap">Badge</th>
+            <th>Summary</th>
+            <th data-no-sort data-no-filter>Details</th>
+        </tr>
+    </thead>
+    <tbody>
 <?php foreach ($logs as $log):
     $action  = (string)$log['action'];
     $summary = (string)($log['summary'] ?? '');
@@ -153,9 +171,10 @@ $auditQs = static function (array $extra) use (&$currentFilters): string {
     [$aLabel, $cat, $aColor] = $actionMeta[$action]
         ?? [ucwords(str_replace('_', ' ', $action)), 'admin', '#718096'];
 
-    $catCol = $catColor[$cat] ?? '#718096';
-    $badge  = (string)($log['badge_number'] ?? '');
-    $ts     = substr((string)$log['created_at'], 0, 16);
+    $catCol  = $catColor[$cat] ?? '#718096';
+    $catName = $catLabel[$cat] ?? $cat;
+    $badge   = (string)($log['badge_number'] ?? '');
+    $ts      = substr((string)$log['created_at'], 0, 16);
 
     $displayDetails = $details;
     unset($displayDetails['summary']);
@@ -164,50 +183,51 @@ $auditQs = static function (array $extra) use (&$currentFilters): string {
         ? json_encode($displayDetails, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE)
         : '';
 ?>
-<div style="background:#fff;border:1px solid #e2e8f0;border-left:4px solid <?= $aColor ?>;border-radius:6px;padding:11px 14px">
-    <div style="display:flex;align-items:flex-start;gap:14px;flex-wrap:wrap">
-
-        <!-- Timestamp + meta -->
-        <div style="min-width:130px;flex-shrink:0">
-            <div style="font-size:0.73rem;color:#a0aec0;font-family:monospace;white-space:nowrap;line-height:1.3"><?= htmlspecialchars($ts) ?></div>
-            <div style="font-size:0.82rem;font-weight:600;color:#2d3748;margin-top:2px"><?= htmlspecialchars((string)$log['username']) ?></div>
-            <?php if ($badge !== ''): ?>
-            <div style="font-size:0.73rem;color:#718096;margin-top:1px">Badge <?= htmlspecialchars($badge) ?></div>
-            <?php endif; ?>
-            <div style="display:flex;gap:3px;margin-top:5px;flex-wrap:wrap">
-                <span style="font-size:0.62rem;font-weight:700;text-transform:uppercase;letter-spacing:.4px;color:<?= $catCol ?>;background:<?= $catCol ?>1a;border:1px solid <?= $catCol ?>33;padding:1px 5px;border-radius:7px">
-                    <?= $catLabel[$cat] ?? $cat ?>
+        <tr>
+            <td class="nowrap" data-sort-value="<?= htmlspecialchars((string)$log['created_at']) ?>"
+                style="font-family:monospace;font-size:0.78rem;color:#4a5568">
+                <?= htmlspecialchars($ts) ?>
+            </td>
+            <td class="nowrap" style="font-weight:600;color:#2d3748;font-size:0.86rem">
+                <?= htmlspecialchars((string)$log['username']) ?>
+            </td>
+            <td class="nowrap" data-sort-value="<?= htmlspecialchars($catName) ?>">
+                <span style="font-size:0.7rem;font-weight:700;text-transform:uppercase;letter-spacing:.3px;color:<?= $catCol ?>;background:<?= $catCol ?>1a;border:1px solid <?= $catCol ?>33;padding:2px 7px;border-radius:9px">
+                    <?= htmlspecialchars($catName) ?>
                 </span>
-                <span style="font-size:0.62rem;font-weight:700;color:#fff;background:<?= $aColor ?>;padding:1px 5px;border-radius:7px;white-space:nowrap">
+            </td>
+            <td class="nowrap" data-sort-value="<?= htmlspecialchars($aLabel) ?>">
+                <span style="font-size:0.72rem;font-weight:700;color:#fff;background:<?= $aColor ?>;padding:2px 7px;border-radius:9px;white-space:nowrap">
                     <?= htmlspecialchars($aLabel) ?>
                 </span>
-            </div>
-        </div>
-
-        <!-- Summary + raw details -->
-        <div style="flex:1;min-width:0">
-            <div style="font-size:0.93rem;color:#1a202c;font-weight:500;line-height:1.45;word-break:break-word">
+            </td>
+            <td class="nowrap" style="color:#718096;font-size:0.82rem">
+                <?= $badge !== '' ? htmlspecialchars($badge) : '<span style="color:#cbd5e0">—</span>' ?>
+            </td>
+            <td style="font-size:0.9rem;color:#1a202c;line-height:1.4">
                 <?= htmlspecialchars($summary) ?>
-            </div>
-
-            <?php if ($hasDetails): ?>
-            <details style="margin-top:5px">
-                <summary style="font-size:0.72rem;color:#a0aec0;cursor:pointer;user-select:none;list-style:none;display:inline-flex;align-items:center;gap:4px">
-                    <span style="font-size:0.6rem">&#9660;</span> Raw details
-                </summary>
-                <pre style="margin:5px 0 0;font-size:0.73rem;background:#f7fafc;border:1px solid #e2e8f0;border-radius:4px;padding:7px;overflow-x:auto;white-space:pre-wrap;max-height:180px;overflow-y:auto;line-height:1.4"><?= htmlspecialchars($jsonPretty) ?></pre>
-            </details>
-            <?php endif; ?>
-        </div>
-
-    </div>
-</div>
+            </td>
+            <td class="actions-col">
+                <?php if ($hasDetails): ?>
+                <details>
+                    <summary style="font-size:0.75rem;color:#3182ce;cursor:pointer;user-select:none">
+                        Show
+                    </summary>
+                    <pre style="margin:6px 0 0;font-size:0.72rem;background:#f7fafc;border:1px solid #e2e8f0;border-radius:4px;padding:7px;white-space:pre-wrap;max-width:420px;max-height:180px;overflow:auto;line-height:1.4"><?= htmlspecialchars($jsonPretty) ?></pre>
+                </details>
+                <?php else: ?>
+                <span style="color:#cbd5e0;font-size:0.78rem">—</span>
+                <?php endif; ?>
+            </td>
+        </tr>
 <?php endforeach; ?>
+    </tbody>
+</table>
 </div>
 
 <!-- ── Pagination ──────────────────────────────────────────────── -->
 <?php if (($totalPages ?? 1) > 1): ?>
-<div style="display:flex;align-items:center;justify-content:center;gap:6px;margin-bottom:12px;flex-wrap:wrap">
+<div style="display:flex;align-items:center;justify-content:center;gap:6px;margin:14px 0 6px;flex-wrap:wrap">
     <?php if ($page > 1): ?>
     <a href="/hr/audit-log?<?= $auditQs(['page' => $page - 1]) ?>" class="btn btn-secondary" style="padding:5px 12px;font-size:0.85rem">&#8592; Prev</a>
     <?php endif; ?>

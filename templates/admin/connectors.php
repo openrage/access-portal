@@ -7,15 +7,15 @@
 
 <?php if (!empty($connectors)): ?>
 <div class="table-wrapper">
-    <table>
+    <table class="data-table" data-table-id="admin-connectors">
         <thead>
             <tr>
                 <th>Name</th>
                 <th>Key</th>
                 <th>Description</th>
                 <th style="width:90px">Status</th>
-                <th style="width:160px">Last Run</th>
-                <th>Actions</th>
+                <th style="width:160px" data-sort-type="date">Last Run</th>
+                <th data-no-sort>Actions</th>
             </tr>
         </thead>
         <tbody>

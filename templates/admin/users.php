@@ -14,15 +14,15 @@
 
 <?php if (!empty($users)): ?>
 <div class="table-wrapper">
-    <table>
+    <table class="data-table" data-table-id="admin-users">
         <thead>
             <tr>
                 <th>Username</th>
                 <th>Display Name</th>
                 <th>Roles</th>
                 <th style="width:90px">Status</th>
-                <th style="width:140px">Last Login</th>
-                <th>Actions</th>
+                <th style="width:140px" data-sort-type="date">Last Login</th>
+                <th data-no-sort>Actions</th>
             </tr>
         </thead>
         <tbody>

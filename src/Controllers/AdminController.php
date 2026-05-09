@@ -15,10 +15,126 @@ use App\Connectors\ConnectorManager;
 
 class AdminController extends BaseController
 {
+    /**
+     * Per-job-code access matrix editor.
+     *
+     * UX flow:
+     *   1. User picks a department (or "All Departments").
+     *   2. Job-code dropdown is filtered to that department's codes.
+     *   3. User picks a job code → checkbox list of every active system
+     *      shows what the role grants today.
+     *   4. Save POSTs to /admin/access-matrix/save and redirects back to
+     *      this page with the same dept + jc still selected, so the user
+     *      can immediately tweak another role.
+     */
     public function accessMatrix(): Response
     {
         $this->requireAdmin();
-        return $this->render('admin/access-matrix', $this->loadAccessMatrixData());
+
+        $pdo         = $this->getPdo();
+        $deptRepo    = new DepartmentRepository($pdo);
+        $jobCodeRepo = new JobCodeRepository($pdo);
+        $systemRepo  = new SystemRepository($pdo);
+
+        $deptId = max(0, (int)($_GET['dept'] ?? 0));
+        $jcId   = max(0, (int)($_GET['jc']   ?? 0));
+
+        $departments = $deptRepo->listActive();
+        $allJobCodes = $jobCodeRepo->listActive();
+        $systems     = $systemRepo->listActive();
+
+        // Filter job codes by selected department; "All Departments" → all.
+        if ($deptId > 0) {
+            $deptJcIds = array_flip($deptRepo->getJobCodeIds($deptId));
+            $jobCodes  = array_values(array_filter(
+                $allJobCodes,
+                fn($jc) => isset($deptJcIds[(int)$jc['job_code_id']])
+            ));
+        } else {
+            $jobCodes = $allJobCodes;
+        }
+
+        // If the selected JC isn't in the filtered list, drop it so the UI
+        // doesn't pretend a stale selection is valid.
+        $visibleJcIds = array_map(fn($j) => (int)$j['job_code_id'], $jobCodes);
+        if ($jcId > 0 && !in_array($jcId, $visibleJcIds, true)) {
+            $jcId = 0;
+        }
+
+        $selectedJobCode   = null;
+        $assignedSystemIds = [];
+        if ($jcId > 0) {
+            foreach ($allJobCodes as $jc) {
+                if ((int)$jc['job_code_id'] === $jcId) {
+                    $selectedJobCode = $jc;
+                    break;
+                }
+            }
+            if ($selectedJobCode) {
+                $assignedSystemIds = array_map(
+                    'intval',
+                    array_column($jobCodeRepo->getExpectedSystemsForJobCode($jcId), 'system_id')
+                );
+            } else {
+                $jcId = 0;
+            }
+        }
+
+        return $this->render('admin/access-matrix', [
+            'departments'       => $departments,
+            'jobCodes'          => $jobCodes,
+            'systems'           => $systems,
+            'selectedDeptId'    => $deptId,
+            'selectedJobCodeId' => $jcId,
+            'selectedJobCode'   => $selectedJobCode,
+            'assignedSystemIds' => $assignedSystemIds,
+        ]);
+    }
+
+    /** Read-only full-matrix overview. Linked from the editor. */
+    public function accessMatrixFull(): Response
+    {
+        $this->requireAdmin();
+        return $this->render('admin/access-matrix-full', $this->loadAccessMatrixData());
+    }
+
+    /**
+     * Save the system selection for a single job code, then redirect back
+     * to the editor with the same dept + jc preserved.
+     */
+    public function saveAccessMatrixJobCode(): Response
+    {
+        $this->requireAdmin();
+        $this->checkCsrfToken('/admin/access-matrix');
+
+        $pdo         = $this->getPdo();
+        $jobCodeRepo = new JobCodeRepository($pdo);
+
+        $jcId      = max(0, (int)($_POST['job_code_id'] ?? 0));
+        $deptId    = max(0, (int)($_POST['dept']        ?? 0));
+        $systemIds = (isset($_POST['systems']) && is_array($_POST['systems']))
+            ? array_values(array_unique(array_map('intval', $_POST['systems'])))
+            : [];
+
+        if ($jcId <= 0) {
+            \App\Http\Flash::set('error', 'No job code selected.');
+            header('Location: /admin/access-matrix?dept=' . $deptId);
+            exit;
+        }
+
+        try {
+            $jobCodeRepo->setSystemsForJobCode($jcId, $systemIds);
+            $this->logAction('update_access_matrix', [
+                'job_code_id' => $jcId,
+                'system_ids'  => $systemIds,
+            ]);
+            \App\Http\Flash::set('success', 'Access matrix updated.');
+        } catch (\Exception $e) {
+            \App\Http\Flash::set('error', 'Failed to update access matrix: ' . $e->getMessage());
+        }
+
+        header('Location: /admin/access-matrix?dept=' . $deptId . '&jc=' . $jcId);
+        exit;
     }
 
     public function editAccessMatrix(): Response

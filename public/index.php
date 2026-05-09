@@ -60,9 +60,11 @@ $router->get("/admin", [HomeController::class, 'admin']);
 // ========================
 // Admin Routes
 // ========================
-$router->get("/admin/access-matrix", [AdminController::class, 'accessMatrix']);
-$router->get("/admin/edit-access-matrix", [AdminController::class, 'editAccessMatrix']);
-$router->post("/admin/update-access-matrix", [AdminController::class, 'updateAccessMatrix']);
+$router->get("/admin/access-matrix",            [AdminController::class, 'accessMatrix']);
+$router->get("/admin/access-matrix/full",       [AdminController::class, 'accessMatrixFull']);
+$router->post("/admin/access-matrix/save",      [AdminController::class, 'saveAccessMatrixJobCode']);
+$router->get("/admin/edit-access-matrix",       [AdminController::class, 'editAccessMatrix']);
+$router->post("/admin/update-access-matrix",    [AdminController::class, 'updateAccessMatrix']);
 
 // Systems
 $router->get("/admin/systems", [AdminController::class, 'systems']);

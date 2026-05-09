@@ -45,20 +45,28 @@ final class LeaveEventRepository
         return $row ?: null;
     }
 
-    public function listActive(int $limit = 100, int $offset = 0): array
+    /**
+     * All active LOA events. Pagination args retained for back-compat with
+     * existing callers; the index view no longer paginates and passes 0/0
+     * (or omits them) to fetch every active row, sorted/filtered client-side.
+     */
+    public function listActive(int $limit = 0, int $offset = 0): array
     {
         $ph   = implode(',', array_map(fn($i) => ":s{$i}", array_keys(self::ACTIVE_STATUSES)));
-        $stmt = $this->pdo->prepare("
-            SELECT * FROM loa_events
-            WHERE status IN ({$ph})
-            ORDER BY leave_start ASC, id DESC
-            LIMIT :lim OFFSET :off
-        ");
+        $sql  = "SELECT * FROM loa_events
+                 WHERE status IN ({$ph})
+                 ORDER BY leave_start ASC, id DESC";
+        if ($limit > 0) {
+            $sql .= " LIMIT :lim OFFSET :off";
+        }
+        $stmt = $this->pdo->prepare($sql);
         foreach (self::ACTIVE_STATUSES as $i => $s) {
             $stmt->bindValue(":s{$i}", $s);
         }
-        $stmt->bindValue(':lim', $limit, PDO::PARAM_INT);
-        $stmt->bindValue(':off', $offset, PDO::PARAM_INT);
+        if ($limit > 0) {
+            $stmt->bindValue(':lim', $limit, PDO::PARAM_INT);
+            $stmt->bindValue(':off', $offset, PDO::PARAM_INT);
+        }
         $stmt->execute();
         return $stmt->fetchAll(PDO::FETCH_ASSOC);
     }
@@ -74,21 +82,29 @@ final class LeaveEventRepository
         return (int) $stmt->fetchColumn();
     }
 
-    public function listHistory(array $filters = [], int $limit = 50, int $offset = 0): array
+    /**
+     * History view. $limit = 0 returns every matching row (pagination-free
+     * client-side filtering). Positive $limit / $offset retained for any
+     * future paginated caller.
+     */
+    public function listHistory(array $filters = [], int $limit = 0, int $offset = 0): array
     {
         [$where, $params] = $this->buildHistoryWhere($filters);
         $wSql = $where ? 'WHERE ' . implode(' AND ', $where) : '';
-        $stmt = $this->pdo->prepare("
-            SELECT * FROM loa_events
-            {$wSql}
-            ORDER BY leave_start DESC, id DESC
-            LIMIT :lim OFFSET :off
-        ");
+        $sql  = "SELECT * FROM loa_events
+                 {$wSql}
+                 ORDER BY leave_start DESC, id DESC";
+        if ($limit > 0) {
+            $sql .= " LIMIT :lim OFFSET :off";
+        }
+        $stmt = $this->pdo->prepare($sql);
         foreach ($params as $k => $v) {
             $stmt->bindValue($k, $v);
         }
-        $stmt->bindValue(':lim', $limit, PDO::PARAM_INT);
-        $stmt->bindValue(':off', $offset, PDO::PARAM_INT);
+        if ($limit > 0) {
+            $stmt->bindValue(':lim', $limit, PDO::PARAM_INT);
+            $stmt->bindValue(':off', $offset, PDO::PARAM_INT);
+        }
         $stmt->execute();
         return $stmt->fetchAll(PDO::FETCH_ASSOC);
     }

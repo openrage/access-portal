@@ -20,13 +20,13 @@ class PersonController extends BaseController
         $repo       = new PersonRepository($pdo);
         $cfRepo     = new PeopleCustomFieldRepository($pdo);
 
-        $search   = $this->getQuery('search');
-        $page     = max(1, (int)$this->getQuery('page'));
-        $perPage  = 25;
-        $offset   = ($page - 1) * $perPage;
-
-        $rows  = $repo->listActiveWithSearchAndPagination($search, $perPage, $offset);
-        $total = $repo->countActiveWithSearch($search);
+        // Pagination removed — load every active person and let
+        // table-utils.js handle sort + global / per-column filtering.
+        // Search box still flows through the URL so deep-links and
+        // CSV export stay in sync.
+        $search = $this->getQuery('search');
+        $rows   = $repo->listActiveWithSearch($search);
+        $total  = count($rows);
 
         // Custom fields marked show_in_list
         $listFields = $cfRepo->listActiveVisibleInList();
@@ -65,11 +65,7 @@ class PersonController extends BaseController
         return $this->render('people/index', [
             'rows'               => $rows,
             'search'             => $search,
-            'page'               => $page,
-            'totalPages'         => (int)ceil($total / $perPage),
             'total'              => $total,
-            'perPage'            => $perPage,
-            'offset'             => $offset,
             'listFields'         => $listFields,
             'personRefNamesById' => $personRefNamesById,
         ]);

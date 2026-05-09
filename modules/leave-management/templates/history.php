@@ -118,19 +118,19 @@ if ($pendingItCount > 0):
 </form>
 
 <div class="table-wrapper">
-    <table>
+    <table class="data-table" data-table-id="leave-history">
         <thead>
             <tr>
-                <th style="width:50px">ID</th>
+                <th style="width:50px" data-sort-type="number">ID</th>
                 <th style="width:90px">Badge</th>
                 <th>Employee</th>
                 <th style="width:90px">Type</th>
-                <th style="width:110px">Leave Start</th>
-                <th style="width:110px">Returned</th>
+                <th style="width:110px" data-sort-type="date">Leave Start</th>
+                <th style="width:110px" data-sort-type="date">Returned</th>
                 <th style="width:110px">Status</th>
                 <th style="width:90px">Access</th>
                 <th style="width:120px">Affected Systems</th>
-                <th style="width:70px"></th>
+                <th style="width:70px" data-no-sort></th>
             </tr>
         </thead>
         <tbody>
@@ -198,30 +198,3 @@ if ($pendingItCount > 0):
     </table>
 </div>
 
-<!-- Pagination -->
-<?php if (($pages ?? 1) > 1): ?>
-<div style="display:flex;justify-content:center;align-items:center;gap:8px;margin-top:20px">
-    <?php
-    $baseParams = array_filter([
-        'search'     => $search ?? '',
-        'status'     => $status ?? '',
-        'leave_type' => $leaveType ?? '',
-        'date_from'  => $dateFrom ?? '',
-        'date_to'    => $dateTo ?? '',
-    ]);
-    for ($p = 1; $p <= $pages; $p++):
-        $params = array_merge($baseParams, ['page' => $p]);
-        $href   = '/m/leave-management/history?' . http_build_query($params);
-        $active = $p === ($page ?? 1);
-    ?>
-    <a href="<?= htmlspecialchars($href) ?>"
-       style="display:inline-block;padding:5px 11px;border-radius:4px;font-size:0.88rem;text-decoration:none;
-              <?= $active
-                  ? 'background:#1a3c6e;color:#fff;font-weight:600'
-                  : 'background:#f0f0f0;color:#4a5568' ?>">
-        <?= $p ?>
-    </a>
-    <?php endfor; ?>
-    <span style="font-size:0.84rem;color:#718096">of <?= $pages ?> pages &mdash; <?= number_format($total) ?> total</span>
-</div>
-<?php endif; ?>

@@ -10,13 +10,13 @@
 
 <?php if (!empty($jobCodes)): ?>
 <div class="table-wrapper">
-    <table>
+    <table class="data-table" data-table-id="admin-job-codes">
         <thead>
             <tr>
                 <th>Job Code</th>
                 <th>Description</th>
                 <th style="width:90px">Status</th>
-                <th>Actions</th>
+                <th data-no-sort>Actions</th>
             </tr>
         </thead>
         <tbody>

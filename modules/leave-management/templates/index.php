@@ -68,17 +68,17 @@ if ($pendingItCount > 0):
 <?php endif; ?>
 
 <div class="table-wrapper">
-    <table>
+    <table class="data-table" data-table-id="leave-active">
         <thead>
             <tr>
                 <th style="width:90px">Badge</th>
                 <th>Employee</th>
                 <th style="width:90px">Type</th>
-                <th style="width:110px">Leave Start</th>
-                <th style="width:130px">Exp. Return</th>
+                <th style="width:110px" data-sort-type="date">Leave Start</th>
+                <th style="width:130px" data-sort-type="date">Exp. Return</th>
                 <th style="width:130px">Status</th>
                 <th style="width:105px">Access</th>
-                <th style="width:70px"></th>
+                <th style="width:70px" data-no-sort></th>
             </tr>
         </thead>
         <tbody>

@@ -530,11 +530,14 @@ final class ReportingRepository
 
         $outerFilters = [];
         if (!empty($filters['min_years'])) {
-            $outerFilters[] = 'EXTRACT(YEAR FROM AGE(CURRENT_DATE, h.hire_date)) >= '
+            $outerFilters[] = 'EXTRACT(YEAR FROM AGE(CURRENT_DATE, a.hire_date)) >= '
                 . (int) $filters['min_years'];
         }
         if (!empty($filters['upcoming_days'])) {
-            $outerFilters[] = "next_anniversary BETWEEN CURRENT_DATE
+            // next_anniversary is materialized in the CTE below so we can
+            // reference it by name in the outer WHERE (Postgres can't see
+            // SELECT aliases from the same query level).
+            $outerFilters[] = "a.next_anniversary BETWEEN CURRENT_DATE
                 AND CURRENT_DATE + INTERVAL '" . (int) $filters['upcoming_days'] . " days'";
         }
         $outerWhere = empty($outerFilters) ? '' : 'AND ' . implode(' AND ', $outerFilters);
@@ -560,28 +563,10 @@ final class ReportingRepository
                        ON pjc.person_id = p.person_id
                 WHERE " . implode(' AND ', $cteWhere) . "
                 GROUP BY p.person_id, p.badge_number, p.first_name, p.last_name, p.department_id
-            )
-            SELECT
-                h.person_id,
-                h.badge_number,
-                h.first_name,
-                h.last_name,
-                d.department_name,
-                h.hire_date,
-                EXTRACT(YEAR FROM AGE(CURRENT_DATE, h.hire_date))::int AS years_of_service,
-                (
-                    DATE_TRUNC('year', CURRENT_DATE) +
-                    (h.hire_date - DATE_TRUNC('year', h.hire_date))
-                    + CASE
-                        WHEN (
-                            DATE_TRUNC('year', CURRENT_DATE) +
-                            (h.hire_date - DATE_TRUNC('year', h.hire_date))
-                        ) < CURRENT_DATE
-                        THEN INTERVAL '1 year'
-                        ELSE INTERVAL '0'
-                      END
-                )::date AS next_anniversary,
-                (
+            ),
+            person_anniversaries AS (
+                SELECT
+                    h.*,
                     (
                         DATE_TRUNC('year', CURRENT_DATE) +
                         (h.hire_date - DATE_TRUNC('year', h.hire_date))
@@ -593,13 +578,25 @@ final class ReportingRepository
                             THEN INTERVAL '1 year'
                             ELSE INTERVAL '0'
                           END
-                    )::date - CURRENT_DATE
-                ) AS days_until_anniversary
-            FROM person_hire_dates h
-            LEFT JOIN departments d ON d.department_id = h.department_id
-            WHERE h.hire_date IS NOT NULL
+                    )::date AS next_anniversary
+                FROM person_hire_dates h
+                WHERE h.hire_date IS NOT NULL
+            )
+            SELECT
+                a.person_id,
+                a.badge_number,
+                a.first_name,
+                a.last_name,
+                d.department_name,
+                a.hire_date,
+                EXTRACT(YEAR FROM AGE(CURRENT_DATE, a.hire_date))::int AS years_of_service,
+                a.next_anniversary,
+                (a.next_anniversary - CURRENT_DATE) AS days_until_anniversary
+            FROM person_anniversaries a
+            LEFT JOIN departments d ON d.department_id = a.department_id
+            WHERE 1 = 1
             {$outerWhere}
-            ORDER BY next_anniversary, h.last_name, h.first_name
+            ORDER BY a.next_anniversary, a.last_name, a.first_name
         ";
 
         $stmt = $this->pdo->prepare($sql);

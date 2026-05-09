@@ -207,10 +207,10 @@ $csrfToken    = htmlspecialchars(\App\Security\Session::csrfToken());
     </p>
 <?php else: ?>
 <div class="table-wrapper">
-    <table id="recon-table" style="min-width:1000px">
+    <table id="recon-table" class="data-table" data-table-id="reconciliation" style="min-width:1000px">
         <thead>
             <tr>
-                <th style="width:36px">
+                <th style="width:36px" data-no-sort>
                     <input type="checkbox" id="select-all" title="Select all visible rows"
                            onchange="toggleAll(this.checked)">
                 </th>
@@ -218,11 +218,11 @@ $csrfToken    = htmlspecialchars(\App\Security\Session::csrfToken());
                 <th style="width:110px">External ID</th>
                 <th style="width:160px">Imported Name</th>
                 <th style="width:90px">Badge</th>
-                <th style="width:80px">Conf.</th>
+                <th style="width:80px" data-sort-type="number">Conf.</th>
                 <th style="width:160px">Status</th>
                 <th style="width:180px">Linked Person</th>
-                <th style="width:80px">Link</th>
-                <th>Details</th>
+                <th style="width:80px" data-no-sort>Link</th>
+                <th data-no-sort>Details</th>
             </tr>
         </thead>
         <tbody>
