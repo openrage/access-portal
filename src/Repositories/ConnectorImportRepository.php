@@ -53,6 +53,34 @@ final class ConnectorImportRepository
         return $rows;
     }
 
+    /**
+     * Purge connector_imports rows for $sourceSystem whose imported_at
+     * predates $cutoff. The intended pattern: capture a run-start
+     * timestamp before iterating, refresh imported_at on every account
+     * still present in the source via upsertImportRecord(), then call
+     * this with the run-start timestamp to drop accounts that vanished
+     * upstream.
+     *
+     * The FK on reconciliation_results.import_id is ON DELETE CASCADE,
+     * so this also removes any reconciliation rows tied to those
+     * vanished imports — exactly the surgical cleanup we want.
+     *
+     * Returns the number of stale connector_imports rows removed.
+     */
+    public function purgeStaleSince(string $sourceSystem, string $cutoffIso): int
+    {
+        $stmt = $this->pdo->prepare(
+            "DELETE FROM connector_imports
+              WHERE source_system = :sys
+                AND imported_at < :cutoff"
+        );
+        $stmt->execute([
+            ':sys'    => $sourceSystem,
+            ':cutoff' => $cutoffIso,
+        ]);
+        return $stmt->rowCount();
+    }
+
     public function getDistinctSourceSystems(): array
     {
         return $this->pdo

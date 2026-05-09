@@ -1042,11 +1042,16 @@ class AdminController extends BaseController
                 : null;
             $stats = $service->reconcile($sourceSystem);
 
-            $message = 'Reconciliation completed. Processed: ' . ($stats['total_processed'] ?? 0);
-            if (isset($stats['matched'])) {
-                $message .= ', Matched: ' . $stats['matched'];
-            }
-            \App\Http\Flash::set('success', $message);
+            // Reconciliation no longer fans out one row per (person × source);
+            // each row now corresponds to a real imported account or a
+            // genuine matrix-driven access gap. The flash reflects that.
+            $bits = [];
+            $bits[] = 'Processed: ' . (int)($stats['total_processed'] ?? 0);
+            if (isset($stats['matched']))         { $bits[] = 'Matched: '         . (int)$stats['matched']; }
+            if (isset($stats['ghost']))           { $bits[] = 'Ghost: '           . (int)$stats['ghost']; }
+            if (isset($stats['missing_access']))  { $bits[] = 'Missing Access: '  . (int)$stats['missing_access']; }
+            if (isset($stats['over_privileged'])) { $bits[] = 'Over-Privileged: ' . (int)$stats['over_privileged']; }
+            \App\Http\Flash::set('success', 'Reconciliation completed. ' . implode(' · ', $bits));
         } catch (\Exception $e) {
             \App\Http\Flash::set('error', 'Reconciliation failed: ' . $e->getMessage());
         }
@@ -1056,20 +1061,149 @@ class AdminController extends BaseController
     }
 
     /**
-     * GET /admin/people/search?q=…
+     * POST /admin/reconciliation/clear-all
+     * Operator nuke for the reconciliation results table. By default
+     * preserves manual links and service-account flags; pass
+     * include_protected=1 to wipe those too. Useful when the operator
+     * has fixed source-system data and wants a guaranteed-clean rebuild.
+     */
+    public function reconciliationClearAll(): Response
+    {
+        $this->requireAdmin();
+        $this->checkCsrfToken('/admin/reconciliation');
+
+        $includeProtected = (($_POST['include_protected'] ?? '') === '1');
+
+        try {
+            $pdo        = $this->getPdo();
+            $resultRepo = new ReconciliationResultRepository($pdo);
+            $user       = Session::user();
+            $username   = $user['username'] ?? 'unknown';
+
+            $deleted = $resultRepo->clearAllResults($includeProtected);
+
+            $this->logAction('reconciliation_clear_all', [
+                'summary'           => sprintf(
+                    '%d reconciliation row(s) cleared (%s) by %s',
+                    $deleted,
+                    $includeProtected ? 'including manual + service-account' : 'auto rows only',
+                    $username
+                ),
+                'rows_deleted'      => $deleted,
+                'include_protected' => $includeProtected,
+            ]);
+
+            \App\Http\Flash::set(
+                'success',
+                "Cleared {$deleted} reconciliation row(s)"
+                . ($includeProtected ? ' (including manual links + service accounts).' : '.')
+                . ' Re-run a connector or click Reconcile to rebuild.'
+            );
+        } catch (\Throwable $e) {
+            \App\Http\Flash::set('error', 'Clear failed: ' . $e->getMessage());
+        }
+
+        header('Location: /admin/reconciliation');
+        exit;
+    }
+
+    /**
+     * GET /admin/people/search?q=…&hide_terminated=1
      * Returns JSON array of people for the "Link to Person" modal.
+     * `hide_terminated` defaults to 1 (active-only) so reconciliation
+     * operators don't accidentally relink to a terminated employee.
      */
     public function peopleSearch(): Response
     {
         $this->requireAdmin();
 
         $q    = trim($_GET['q'] ?? '');
+        // Default to true (hide terminated) unless the modal toggle is off.
+        $hide = !isset($_GET['hide_terminated']) || $_GET['hide_terminated'] !== '0';
+
         $pdo  = $this->getPdo();
         $repo = new \App\Repositories\PersonRepository($pdo);
 
-        $people = $repo->searchForLinking($q, 25);
+        $people = $repo->searchForLinking($q, 25, $hide);
 
         return new Response(200, ['Content-Type' => 'application/json'], json_encode($people));
+    }
+
+    /**
+     * POST /admin/reconciliation/mark-correct
+     * One-click: convert a high-confidence auto match into a manual link
+     * and set its status to "Correct". Used for the "Mark Correct" button
+     * surfaced on rows with confidence > 30 % and a candidate person.
+     */
+    public function reconciliationMarkCorrect(): Response
+    {
+        $this->requireAdmin();
+        if ($err = $this->checkCsrfTokenForAjax()) return $err;
+
+        $resultId = (int)($_POST['result_id'] ?? 0);
+        if ($resultId <= 0) {
+            return new Response(400, ['Content-Type' => 'application/json'],
+                json_encode(['ok' => false, 'error' => 'result_id is required']));
+        }
+
+        try {
+            $pdo        = $this->getPdo();
+            $resultRepo = new ReconciliationResultRepository($pdo);
+            $user       = Session::user();
+            $username   = $user['username'] ?? 'unknown';
+
+            $result = $resultRepo->findById($resultId);
+            if ($result === null) {
+                return new Response(404, ['Content-Type' => 'application/json'],
+                    json_encode(['ok' => false, 'error' => 'Result not found']));
+            }
+
+            $personId = (int)($result['linked_person_id'] ?? $result['person_id'] ?? 0);
+            if ($personId <= 0) {
+                return new Response(400, ['Content-Type' => 'application/json'],
+                    json_encode(['ok' => false,
+                        'error' => 'No person attached — use Link… instead.']));
+            }
+
+            $updated = $resultRepo->markAsCorrect($resultId, $username);
+            if (!$updated) {
+                return new Response(500, ['Content-Type' => 'application/json'],
+                    json_encode(['ok' => false, 'error' => 'Could not mark as correct']));
+            }
+
+            $personRepo = new \App\Repositories\PersonRepository($pdo);
+            $person     = $personRepo->findById($personId);
+            $personName = $person
+                ? trim(($person['first_name'] ?? '') . ' ' . ($person['last_name'] ?? ''))
+                : '';
+
+            $source  = self::formatSourceSystem($result['source_system'] ?? null);
+            $extId   = $result['external_id'] ?? "ID:{$resultId}";
+            $summary = "{$extId} ({$source}) marked as Correct"
+                     . ($personName !== '' ? " for {$personName}" : '')
+                     . " by {$username}";
+
+            $this->logAction('reconciliation_mark_correct', [
+                'badge_number' => $person['badge_number'] ?? null,
+                'summary'      => $summary,
+                'result_id'    => $resultId,
+                'person_id'    => $personId,
+                'person_name'  => $personName,
+                'external_id'  => $result['external_id'] ?? null,
+                'source'       => $result['source_system'] ?? null,
+            ]);
+
+            return new Response(200, ['Content-Type' => 'application/json'], json_encode([
+                'ok'          => true,
+                'person_name' => $personName,
+                'badge'       => $person['badge_number'] ?? null,
+                'status'      => $person['status'] ?? null,
+                'csrf_token'  => Session::csrfToken(),
+            ]));
+        } catch (\Throwable $e) {
+            return new Response(500, ['Content-Type' => 'application/json'],
+                json_encode(['ok' => false, 'error' => 'Unexpected error: ' . $e->getMessage()]));
+        }
     }
 
     /**

@@ -49,22 +49,21 @@ final class ReconciliationService
             ['source_system' => 'all'], '127.0.0.1'
         );
 
-        // Wipe everything first — including any legacy rows with source_system = NULL
-        // from before the source-scoped migration. Individual reconcileSource() calls
-        // will then clear their own slice again (harmless no-op) before inserting fresh.
-        $this->resultRepo->clearOldResults(null);
+        // No global wipe here — each reconcileSource() does its own
+        // surgical cleanupOrphaned() so manual links and service-account
+        // flags on still-present accounts survive untouched.
 
         $sourceSystems = $this->importRepo->getDistinctSourceSystems();
 
         if (empty($sourceSystems)) {
-            return ['total_processed' => 0, 'matched' => 0, 'no_import' => 0,
-                    'ghost' => 0, 'source_systems' => []];
+            return ['total_processed' => 0, 'matched' => 0, 'ghost' => 0,
+                    'missing_access' => 0, 'over_privileged' => 0, 'correct' => 0,
+                    'source_systems' => []];
         }
 
         $aggregate = [
             'total_processed' => 0,
             'matched'         => 0,
-            'no_import'       => 0,
             'over_privileged' => 0,
             'missing_access'  => 0,
             'correct'         => 0,
@@ -76,7 +75,7 @@ final class ReconciliationService
             $stats = $this->reconcileSource($system);
             $aggregate['source_systems'][$system] = $stats;
 
-            foreach (['total_processed','matched','no_import',
+            foreach (['total_processed','matched',
                       'over_privileged','missing_access','correct','ghost'] as $key) {
                 $aggregate[$key] += ($stats[$key] ?? 0);
             }
@@ -97,66 +96,107 @@ final class ReconciliationService
             ['source_system' => $sourceSystem], '127.0.0.1'
         );
 
-        // Clear only this source's previous results; other sources are untouched.
-        $this->resultRepo->clearOldResults($sourceSystem);
+        // Surgical pre-reconcile cleanup: only drop rows for accounts
+        // that no longer exist in connector_imports (the connector has
+        // already purged them via ConnectorManager) plus stale auto gap
+        // rows. Manual links and service-account flags on accounts that
+        // still exist are preserved untouched.
+        $this->resultRepo->cleanupOrphaned($sourceSystem);
 
-        $people  = $this->personRepo->listAll();
+        // What system_id(s) does this connector deliver access to? Used
+        // to detect compliance gaps (matrix-entitled but no account).
+        $connectorRepo = new \App\Repositories\ConnectorGroupSystemRepository($this->pdo);
+        $connectorSystemIds = array_map(
+            'intval',
+            $connectorRepo->getSystemsForConnector($sourceSystem)
+        );
+
         $imports = $this->importRepo->getImportsForReconciliation($sourceSystem);
-
-        // Index imports by matched person_id, carrying confidence + signals forward
-        $personImports = [];
-        foreach ($imports as $import) {
-            $match = $this->findBestPersonMatch($import, $import['raw_data'] ?? []);
-            if ($match['person_id']) {
-                $personImports[$match['person_id']] = [
-                    'import'     => $import,
-                    'confidence' => $match['confidence'],
-                    'signals'    => $match['signals'],
-                ];
-            }
-        }
 
         $stats = [
             'total_processed' => 0,
             'matched'         => 0,
-            'no_import'       => 0,
             'over_privileged' => 0,
             'missing_access'  => 0,
             'correct'         => 0,
             'ghost'           => 0,
         ];
 
-        foreach ($people as $person) {
-            $matchData = $personImports[$person['person_id']] ?? null;
-            $result = $this->reconcilePerson(
-                $person,
-                $matchData ? $matchData['import']     : null,
-                $matchData ? $matchData['confidence'] : 0,
-                $matchData ? $matchData['signals']    : [],
-                $sourceSystem
-            );
+        // ── Pass 1: every imported account → exactly one row ──
+        // Matched account: row carries person_id, import_id, and the
+        //                  correct/extra_access/missing_access status.
+        // Unmatched account: ghost row (or service_account when applicable).
+        $matchedPersonIds = [];
+        foreach ($imports as $import) {
+            $match = $this->findBestPersonMatch($import, $import['raw_data'] ?? []);
 
-            $stats['total_processed']++;
-
-            if ($result['import_id']) {
-                $stats['matched']++;
-            } else {
-                $stats['no_import']++;
+            if (!empty($match['person_id'])) {
+                $person = $this->personRepo->findById((int) $match['person_id']);
+                if ($person) {
+                    $result = $this->reconcileMatchedImport(
+                        $person, $import,
+                        $match['confidence'], $match['signals'],
+                        $sourceSystem
+                    );
+                    $matchedPersonIds[(int) $match['person_id']] = true;
+                    $stats['matched']++;
+                    if (in_array('correct',        $result['issues'], true)) $stats['correct']++;
+                    if (in_array('missing_access', $result['issues'], true)) $stats['missing_access']++;
+                    if (in_array('extra_access',   $result['issues'], true)) $stats['over_privileged']++;
+                    $stats['total_processed']++;
+                    continue;
+                }
             }
 
-            if (in_array('extra_access',   $result['issues'])) $stats['over_privileged']++;
-            if (in_array('missing_access', $result['issues'])) $stats['missing_access']++;
-            if (in_array('correct',        $result['issues'])) $stats['correct']++;
+            $this->reconcileGhostImport($import, $sourceSystem);
+            $stats['ghost']++;
+            $stats['total_processed']++;
         }
 
-        // Unmatched imports → ghost
-        // $personImports is keyed by person_id and values are ['import' => ..., ...],
-        // so we must extract import_id from the nested 'import' array.
-        $matchedImportIds = array_map(fn($m) => $m['import']['import_id'], $personImports);
-        foreach ($imports as $import) {
-            if (!in_array($import['import_id'], $matchedImportIds)) {
-                $this->reconcileGhostImport($import, $sourceSystem);
-                $stats['ghost']++;
+        // ── Pass 2: compliance gaps (no_import is gone) ──
+        // We only emit a "missing_access" row for a person when:
+        //   (a) the access matrix entitles them to a system this connector
+        //       delivers, AND
+        //   (b) no matching import was found for them in this source.
+        // People without any matrix-granted access for this source produce
+        // no row at all — they don't belong here, so they don't pollute
+        // the table.
+        if (!empty($connectorSystemIds)) {
+            foreach ($this->personRepo->listAll() as $person) {
+                if (($person['status'] ?? '') !== 'active') {
+                    continue;
+                }
+                $personId = (int) $person['person_id'];
+                if (isset($matchedPersonIds[$personId])) {
+                    continue;
+                }
+
+                $expectedSystemIds = $this->getAllowedSystemsForPerson($personId);
+                $missingHere = array_values(array_intersect(
+                    $expectedSystemIds,
+                    $connectorSystemIds
+                ));
+                if (empty($missingHere)) {
+                    continue;
+                }
+
+                $this->resultRepo->insertResult(
+                    null,                                  // no import — pure gap row
+                    $personId,
+                    0,
+                    ['missing_access'],
+                    [
+                        'match_signals'    => [],
+                        'score_breakdown'  => '',
+                        'expected_systems' => $this->getSystemNames($expectedSystemIds),
+                        'actual_systems'   => [],
+                        'imported_groups'  => [],
+                        'missing_systems'  => $this->getSystemNames($missingHere),
+                    ],
+                    $sourceSystem
+                );
+                $stats['missing_access']++;
+                $stats['total_processed']++;
             }
         }
 
@@ -168,36 +208,44 @@ final class ReconciliationService
         return $stats;
     }
 
-    private function reconcilePerson(
+    /**
+     * Build and store the row for an import that successfully matched a
+     * person. Always has both person_id and import_id; status is correct,
+     * extra_access, missing_access (or no_job_code if the person has none).
+     */
+    private function reconcileMatchedImport(
         array $person,
-        ?array $import,
+        array $import,
         int $confidence,
         array $matchSignals,
         string $sourceSystem
     ): array {
-        $personId = $person['person_id'];
+        $personId = (int) $person['person_id'];
         $issues   = [];
 
         $scoreBreakdown = !empty($matchSignals)
             ? implode(' + ', $matchSignals) . ' = ' . $confidence . '%'
             : '';
 
-        $details  = [
+        $details = [
             'match_signals'   => $matchSignals,
             'score_breakdown' => $scoreBreakdown,
         ];
 
-        $jobCodeIds  = $this->personJobCodeRepo->listActiveJobCodeIds($personId);
+        $jobCodeIds   = $this->personJobCodeRepo->listActiveJobCodeIds($personId);
         $jobCodeNames = [];
-
         foreach ($jobCodeIds as $jcId) {
             $jc = $this->jobCodeRepo->findById($jcId);
             if ($jc && !empty($jc['job_code'])) {
                 $jobCodeNames[] = strtoupper(trim($jc['job_code']));
             }
         }
-
         $details['job_codes'] = $jobCodeNames;
+
+        $rawData       = $import['raw_data'] ?? [];
+        $actualSystems = $rawData['systems'] ?? [];
+        $details['actual_systems']  = $actualSystems;
+        $details['imported_groups'] = $rawData['groups'] ?? [];
 
         if (empty($jobCodeIds)) {
             $issues[]                    = 'no_job_code';
@@ -207,35 +255,24 @@ final class ReconciliationService
             $expectedSystems   = $this->getSystemNames($expectedSystemIds);
             $details['expected_systems'] = $expectedSystems;
 
-            if (!$import) {
-                $issues[]                  = 'no_import';
-                $details['actual_systems'] = [];
-                $details['imported_groups'] = [];
-            } else {
-                $rawData       = $import['raw_data'] ?? [];
-                $actualSystems = $rawData['systems'] ?? [];
-                $details['actual_systems']   = $actualSystems;
-                $details['imported_groups']  = $rawData['groups'] ?? [];
+            $missingSystems = array_diff($expectedSystems, $actualSystems);
+            $extraSystems   = array_diff($actualSystems, $expectedSystems);
 
-                $missingSystems = array_diff($expectedSystems, $actualSystems);
-                $extraSystems   = array_diff($actualSystems, $expectedSystems);
-
-                if (!empty($missingSystems)) {
-                    $issues[]                   = 'missing_access';
-                    $details['missing_systems'] = array_values($missingSystems);
-                }
-                if (!empty($extraSystems)) {
-                    $issues[]                  = 'extra_access';
-                    $details['extra_systems']  = array_values($extraSystems);
-                }
-                if (empty($missingSystems) && empty($extraSystems)) {
-                    $issues[] = 'correct';
-                }
+            if (!empty($missingSystems)) {
+                $issues[]                   = 'missing_access';
+                $details['missing_systems'] = array_values($missingSystems);
+            }
+            if (!empty($extraSystems)) {
+                $issues[]                 = 'extra_access';
+                $details['extra_systems'] = array_values($extraSystems);
+            }
+            if (empty($missingSystems) && empty($extraSystems)) {
+                $issues[] = 'correct';
             }
         }
 
         $resultId = $this->resultRepo->insertResult(
-            $import ? $import['import_id'] : null,
+            $import['import_id'],
             $personId,
             $confidence,
             $issues,
@@ -246,7 +283,7 @@ final class ReconciliationService
         return [
             'result_id' => $resultId,
             'person_id' => $personId,
-            'import_id' => $import ? $import['import_id'] : null,
+            'import_id' => $import['import_id'],
             'issues'    => $issues,
         ];
     }
@@ -717,7 +754,11 @@ final class ReconciliationService
             }
         }
 
-        return array_unique($systemIds);
+        // array_unique preserves the original (non-sequential) keys; the
+        // caller passes this list straight into PDOStatement::execute() as
+        // positional params, which trips HY093 on PDO_pgsql when keys
+        // skip numbers. Re-index so keys are 0..N-1.
+        return array_values(array_unique($systemIds));
     }
 
     private function getSystemNames(array $systemIds): array
@@ -726,6 +767,7 @@ final class ReconciliationService
             return [];
         }
 
+        $systemIds    = array_values($systemIds); // safety: keep keys 0..N-1
         $placeholders = str_repeat('?,', count($systemIds) - 1) . '?';
         $stmt         = $this->pdo->prepare(
             "SELECT system_name FROM systems WHERE system_id IN ($placeholders)"

@@ -64,7 +64,35 @@ $csrfToken    = htmlspecialchars(\App\Security\Session::csrfToken());
             </form>
         <?php endforeach; ?>
     <?php endif; ?>
+
+    <span class="sep">|</span>
+    <form method="post" action="/admin/reconciliation/clear-all" style="display:inline" onsubmit="return clearAllResultsConfirm(this)">
+        <input type="hidden" name="csrf_token"        value="<?= $csrfToken ?>">
+        <input type="hidden" name="include_protected" value="0" id="clear-include-protected">
+        <button type="submit" class="btn btn-secondary"
+                style="background:#a02828;color:#fff;border-color:#7a1d1d;font-size:0.9rem;padding:7px 14px;"
+                title="Wipe reconciliation_results and start fresh">
+            &#128465; Clear All Results
+        </button>
+    </form>
 </div>
+<script>
+function clearAllResultsConfirm(form) {
+    // Two-step confirm: first asks whether to also nuke manual links +
+    // service-account flags. Cancelling on the first prompt aborts;
+    // declining on the second keeps protected rows.
+    if (!confirm('Delete ALL auto-generated reconciliation rows?\n\n'
+        + 'Manually linked rows and service-account flags are preserved by default.\n'
+        + 'Press Cancel to abort.')) {
+        return false;
+    }
+    const wipeAll = confirm('Also wipe manually-linked rows and service-account flags?\n\n'
+        + 'OK   = full reset (operator overrides will be lost)\n'
+        + 'Cancel = keep manual links and service-account flags');
+    document.getElementById('clear-include-protected').value = wipeAll ? '1' : '0';
+    return true;
+}
+</script>
 
 <!-- ── Per-source summary cards ──────────────────────────────────── -->
 <?php if (!empty($summary)): ?>
@@ -311,7 +339,28 @@ $csrfToken    = htmlspecialchars(\App\Security\Session::csrfToken());
             </td>
 
             <!-- Action cell -->
+            <?php
+            // Mark Correct is offered only when:
+            //   • a candidate person exists (engine-matched or manually linked)
+            //   • the row is not already 'correct'
+            //   • confidence is above the weak-match threshold (>30%)
+            //   • the row isn't a service account (different remediation path)
+            $isAlreadyCorrect = in_array('correct', $personIssues, true);
+            $hasPersonRef     = $effectivePersonId !== null && $effectivePersonId > 0;
+            $canMarkCorrect   = $hasPersonRef && !$isAlreadyCorrect && $conf > 30 && !$isSvcAcct;
+            ?>
             <td style="white-space:nowrap" id="action-cell-<?= $resultId ?>">
+                <?php if ($canMarkCorrect): ?>
+                <button type="button"
+                        class="btn-mark-correct"
+                        data-result-id="<?= $resultId ?>"
+                        onclick="markCorrect(this)"
+                        style="font-size:0.8rem;padding:4px 10px;border:1px solid #198754;
+                               background:#d1e7dd;color:#0a3622;border-radius:4px;cursor:pointer;
+                               font-weight:600;display:block;margin-bottom:3px;">
+                    &check; Mark Correct
+                </button>
+                <?php endif; ?>
                 <button type="button"
                         class="btn-link-person"
                         data-result-id="<?= $resultId ?>"
@@ -424,6 +473,13 @@ $csrfToken    = htmlspecialchars(\App\Security\Session::csrfToken());
                    style="width:100%;padding:9px 12px;border:1px solid #d1d5db;border-radius:6px;
                           font-size:0.95rem;box-sizing:border-box"
                    oninput="modalSearch(this.value)">
+            <label style="display:flex;align-items:center;gap:7px;margin-top:9px;
+                          font-size:0.85rem;color:#444;cursor:pointer;user-select:none">
+                <input id="modal-hide-terminated" type="checkbox" checked
+                       onchange="onHideTerminatedToggle()"
+                       style="width:15px;height:15px;cursor:pointer">
+                Hide terminated employees
+            </label>
         </div>
 
         <!-- Results list -->
@@ -545,10 +601,16 @@ function modalSearch(q) {
     clearTimeout(searchTimer);
     searchTimer = setTimeout(() => fetchPeople(q), 220);
 }
+function onHideTerminatedToggle() {
+    // Re-run the current search using the new toggle value.
+    fetchPeople(document.getElementById('modal-search').value);
+}
 function fetchPeople(q) {
-    const list = document.getElementById('modal-results');
-    list.innerHTML = '<div style="padding:24px;text-align:center;color:#888;font-size:0.9rem">Searching&hellip;</div>';
-    fetch('/admin/people/search?q=' + encodeURIComponent(q))
+    const list      = document.getElementById('modal-results');
+    const hideTerm  = document.getElementById('modal-hide-terminated');
+    const hideParam = (hideTerm && !hideTerm.checked) ? '0' : '1';
+    list.innerHTML  = '<div style="padding:24px;text-align:center;color:#888;font-size:0.9rem">Searching&hellip;</div>';
+    fetch('/admin/people/search?hide_terminated=' + hideParam + '&q=' + encodeURIComponent(q))
         .then(r => r.json())
         .then(people => renderPeopleList(people))
         .catch(() => {
@@ -805,6 +867,77 @@ function updateSvcAcctRow(resultId, isSvcAcct) {
     // Checkbox data attribute
     const cb = document.querySelector('.row-check[value="' + resultId + '"]');
     if (cb) cb.dataset.isSvcAcct = isSvcAcct ? '1' : '0';
+}
+
+/* ── Mark Correct (one-click confirm of an auto match) ──────────── */
+function markCorrect(btn) {
+    const resultId = parseInt(btn.dataset.resultId, 10);
+    if (!resultId) return;
+
+    btn.disabled    = true;
+    btn.textContent = '… marking';
+
+    const body = new URLSearchParams({ csrf_token: CSRF, result_id: resultId });
+    fetch('/admin/reconciliation/mark-correct', { method: 'POST', body })
+        .then(r => r.json())
+        .then(data => {
+            if (data.csrf_token) CSRF = data.csrf_token;
+            if (!data.ok) {
+                alert('Mark Correct failed: ' + (data.error || 'unknown error'));
+                btn.disabled    = false;
+                btn.innerHTML   = '&check; Mark Correct';
+                return;
+            }
+            applyMarkCorrectUI(resultId, data.person_name, data.badge, data.status);
+            showToast('Marked as Correct'
+                + (data.person_name ? ' — ' + data.person_name : ''),
+                '#0a3622');
+        })
+        .catch(err => {
+            alert('Network error: ' + err.message);
+            btn.disabled    = false;
+            btn.innerHTML   = '&check; Mark Correct';
+        });
+}
+
+function applyMarkCorrectUI(resultId, personName, badge, personStatus) {
+    // Status cell → single "Correct" badge
+    const statusCell = document.getElementById('status-cell-' + resultId);
+    if (statusCell) {
+        statusCell.innerHTML = '<span class="badge badge-success">Correct</span>';
+    }
+    // Linked-person cell → manual + (badge if terminated, just in case)
+    if (personName) updateLinkedCell(resultId, personName, badge, personStatus, true);
+
+    // Action cell → drop the Mark Correct button (no-op now); ensure
+    // an Unlink button exists so the action can still be reverted.
+    const actionCell = document.getElementById('action-cell-' + resultId);
+    if (actionCell) {
+        const mc = actionCell.querySelector('.btn-mark-correct');
+        if (mc) mc.remove();
+        if (!actionCell.querySelector('.btn-unlink')) {
+            const link = actionCell.querySelector('.btn-link-person');
+            const unlink = document.createElement('button');
+            unlink.type      = 'button';
+            unlink.className = 'btn-unlink';
+            unlink.dataset.resultId  = resultId;
+            unlink.dataset.linkedName = personName || 'this person';
+            unlink.onclick   = () => confirmUnlinkSingle(unlink);
+            unlink.style.cssText = 'font-size:0.8rem;padding:4px 8px;border:1px solid #f5c2c7;'
+                + 'background:#fff0f1;color:#842029;border-radius:4px;cursor:pointer;'
+                + 'margin-top:3px;display:block;';
+            unlink.innerHTML = '&#10006; Unlink';
+            (link ? link : actionCell).insertAdjacentElement(link ? 'afterend' : 'afterbegin', unlink);
+        }
+    }
+
+    // Row tint → subtle green
+    const row = document.querySelector('tr[data-result-id="' + resultId + '"]');
+    if (row) row.style.background = '#f0fff4';
+
+    // Checkbox link-status data attr
+    const cb = document.querySelector('.row-check[value="' + resultId + '"]');
+    if (cb) cb.dataset.linkStatus = 'manual';
 }
 
 function markRowAsUnlinked(resultId) {

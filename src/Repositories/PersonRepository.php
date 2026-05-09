@@ -493,9 +493,14 @@ final class PersonRepository
     $params = [':status' => 'active'];
 
     foreach ($terms as $i => $term) {
-      $param = ":term{$i}";
-      $conditions[] = "(LOWER(first_name) LIKE {$param} OR LOWER(last_name) LIKE {$param})";
-      $params[$param] = "%{$term}%";
+      // PDO with native prepares (the default for pgsql) requires each
+      // named placeholder to appear exactly once in the SQL, so use two
+      // distinct names for the same value rather than reusing :term{$i}.
+      $first = ":term{$i}_first";
+      $last  = ":term{$i}_last";
+      $conditions[]   = "(LOWER(first_name) LIKE {$first} OR LOWER(last_name) LIKE {$last})";
+      $params[$first] = "%{$term}%";
+      $params[$last]  = "%{$term}%";
     }
 
     // Extra broad search for first initial + last name (tfredrickson)
@@ -547,16 +552,20 @@ final class PersonRepository
   }
 
   /**
-   * Fast search used by the "Link to Person" modal. Returns both active and
-   * terminated people so ghost assignments can be detected later.
+   * Fast search used by the "Link to Person" modal. Pass $hideTerminated
+   * = false to also return terminated people (used for ghost-assignment
+   * detection); the modal defaults to active-only.
    */
-  public function searchForLinking(string $query, int $limit = 25): array
+  public function searchForLinking(string $query, int $limit = 25, bool $hideTerminated = true): array
   {
-    $q = trim($query);
+    $q          = trim($query);
+    $statusSql  = $hideTerminated ? "AND status = 'active'" : '';
+
     if ($q === '') {
       $stmt = $this->pdo->prepare(
         "SELECT person_id, badge_number, first_name, last_name, status
          FROM people
+         WHERE TRUE {$statusSql}
          ORDER BY last_name, first_name
          LIMIT :lim"
       );
@@ -568,10 +577,11 @@ final class PersonRepository
     $stmt = $this->pdo->prepare(
       "SELECT person_id, badge_number, first_name, last_name, status
        FROM people
-       WHERE badge_number ILIKE :q
+       WHERE (badge_number ILIKE :q
           OR first_name   ILIKE :q
           OR last_name    ILIKE :q
-          OR (first_name || ' ' || last_name) ILIKE :q
+          OR (first_name || ' ' || last_name) ILIKE :q)
+          {$statusSql}
        ORDER BY
            CASE WHEN badge_number = :exact THEN 0 ELSE 1 END,
            last_name, first_name
