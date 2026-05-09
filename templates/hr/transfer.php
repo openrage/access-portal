@@ -44,22 +44,20 @@ $preselectedJcIds = array_map('intval', $old['job_codes'] ?? []);
 
     <div class="form-section-header">Transfer Details</div>
 
-    <div style="display:grid;grid-template-columns:1fr 1fr;gap:0 24px">
+    <div class="form-grid-2">
         <div class="form-group">
-            <label style="font-weight:700">&#128197; Effective Date <span style="color:#dc3545">*</span></label>
+            <label style="font-weight:700">&#128197; Effective Date <span class="required">*</span></label>
             <input type="date" name="effective_date"
                    value="<?= htmlspecialchars($old['effective_date'] ?? '') ?>" required
                    style="font-size:1rem;font-weight:600">
             <?php if (!empty($errors['effective_date'])): ?>
                 <div class="field-error"><?= htmlspecialchars(implode(' ', $errors['effective_date'])) ?></div>
             <?php endif; ?>
-            <div style="font-size:0.78rem;color:#718096;margin-top:4px">
-                Date the position change takes effect.
-            </div>
+            <div class="help-text">Date the position change takes effect.</div>
         </div>
 
         <div class="form-group">
-            <label>Prox Card Number <span style="color:#dc3545">*</span></label>
+            <label>Prox Card Number <span class="required">*</span></label>
             <input type="text" name="prox_card_number" inputmode="numeric"
                    pattern="\d{8}" maxlength="8" placeholder="8 digits"
                    value="<?= htmlspecialchars($old['prox_card_number'] ?? $proxCard) ?>" required>
@@ -78,9 +76,9 @@ $preselectedJcIds = array_map('intval', $old['job_codes'] ?? []);
             If checked, the first selected department becomes the new primary department.
         </div>
         <?php if (!empty($departments)): ?>
-        <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:6px 16px">
+        <div class="form-grid-auto">
             <?php foreach ($departments as $dept): ?>
-            <label style="display:flex;align-items:center;gap:8px;padding:6px 10px;border-radius:4px;border:1px solid #e5e9f0;background:#fafbfc;cursor:pointer;user-select:none">
+            <label class="check-tile">
                 <input type="checkbox" name="department_ids[]" class="dept-check"
                        value="<?= $dept['department_id'] ?>"
                        <?= in_array((int)$dept['department_id'], $checkedDeptIds, true) ? 'checked' : '' ?>>
@@ -89,14 +87,14 @@ $preselectedJcIds = array_map('intval', $old['job_codes'] ?? []);
             <?php endforeach; ?>
         </div>
         <?php else: ?>
-            <p style="color:#888;font-style:italic;margin:0">No departments configured yet.</p>
+            <p class="text-muted" style="margin:0;font-style:italic">No departments configured yet.</p>
         <?php endif; ?>
     </div>
 
     <div class="form-section-header" style="margin-top:0">New Position(s)</div>
 
     <div class="form-group">
-        <label>Position(s) <span style="color:#dc3545">*</span></label>
+        <label>Position(s) <span class="required">*</span></label>
         <select name="job_codes[]" id="jc_select" multiple required class="multi-select">
             <?php foreach ($jobCodes as $jc):
                 $id       = (int)$jc['job_code_id'];

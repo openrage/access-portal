@@ -1,0 +1,67 @@
+employee_number,last_name,first_name,job_title,department,badge_number,hire_date,prox_card,license_level,status,term_date,job_codes,departments
+9,Burggraf,Alex,Director of Gaming,Gaming,2001169,11/28/2016,14459134,1,Active,,DIRGAM,Gaming
+42,Giles,Rachel,Slot Supervisor,Gaming,2008891,2/3/2017,14459199,2,Involuntary,3/24/2018,GAMSLTSUP,Gaming
+44,Long,Michael,Slot Technician,Gaming,2008928,11/21/2018,14539305,2,Involuntary,1/16/2019,GAMSLTTECH,Gaming
+44,Long,Micheal,Lead Slot Tech,Gaming,2008928,2/6/2017,14459197,2,Voluntary,8/23/2018,"GAMLEADSLTTECH,GAMSLTTECH,GAMSLTSUP",Gaming
+52,Gibson,William,Slot Manager,Gaming,2009137,2/13/2017,14459190,1,Involuntary,8/15/2023,GAMSLTMAN,Gaming
+54,Newby,Jesse,Slot Supervisor,Gaming,2009194,2/14/2017,14459188,2,Voluntary,9/2/2017,GAMSLTSUP,Gaming
+88,Gelwicks,Leslie,Slot Manager,Gaming,2009222,2/20/2017,14459084,1,Involuntary,10/23/2017,GAMSLTMAN,Gaming
+122,Phifer,Sean,Slot Manager,Gaming,2009372,3/1/2017,14539746,1,Active,,GAMSLTMAN,Gaming
+168,Kennedy,Kathy,Slot Supervisor,Gaming,2009165,3/4/2017,14539700,2,Involuntary,5/31/2017,"GAMSLTSUP,GAMSLTATT",Gaming
+169,McGowan,Christopher,Slot Attendant,Gaming,2008853,3/4/2017,14539699,2,Active,,GAMSLTATT,Gaming
+170,O'Dell,Dillon,Slot Attendant,Gaming,2008894,3/4/2017,14539698,2,Involuntary,9/30/2017,GAMSLTATT,Gaming
+171,Curry,Sandra,Slot Attendant,Gaming,2008938,3/4/2017,14539697,2,Voluntary,10/13/2019,GAMSLTATT,Gaming
+174,Rivette,Paris,Slot Attendant,Gaming,2009123,3/4/2017,14539694,2,Voluntary,6/19/2017,GAMSLTATT,Gaming
+175,Zacarello,Cory,Slot Attendant,Gaming,2008993,3/4/2017,14539693,2,Involuntary,4/5/2017,GAMSLTATT,Gaming
+176,Ireland,Dylan,Slot Attendant,Gaming,2008976,3/4/2017,14539692,2,Voluntary,4/5/2017,GAMSLTATT,Gaming
+177,Striplin-Haas,Marcus,Slot Attendant,Gaming,2009031,3/4/2017,14539691,2,Involuntary,9/7/2017,GAMSLTATT,Gaming
+226,Brewer,Michael,Slot Technician,Gaming,2008995,3/4/2017,14459545,2,Involuntary,9/27/2017,GAMSLTTECH,Gaming
+227,Sonaty,Linda,Slot Supervisor,Gaming,2009322,3/4/2017,14459544,2,Voluntary,1/1/2019,GAMSLTSUP,Gaming
+228,Payton,Levi,Slot Supervisor,Gaming,2009261,3/4/2017,14459543,2,Voluntary,12/24/2020,"GAMSLTSUP,GAMSLTATT",Gaming
+279,Shepherd,Shane,Slot Technician,Gaming,2009399,3/11/2017,14459507,2,Voluntary,4/17/2017,GAMSLTTECH,Gaming
+333,Teeter,Gregory,Lead Slot Tech,Gaming,2009431,3/13/2017,14539308,2,Voluntary,6/15/2019,GAMLEADSLTTECH,Gaming
+342,Spieth,Jessica,Slot Attendant,Gaming,2009012,3/18/2017,14539289,2,Voluntary,7/24/2021,GAMSLTATT,Gaming
+343,Falkin,Sarah,Slot Supervisor,Gaming,2009439,3/18/2017,14539288,2,Active,,"GAMSLTSUP,GAMSLTATT",Gaming
+404,Smith,Virginia,Slot Attendant,Gaming,2009505,3/25/2017,14539336,2,Voluntary,6/15/2017,GAMSLTATT,Gaming
+494,Clark,Kerry,Slot Technician,Gaming,2010287,10/18/2017,14539763,2,Voluntary,12/11/2018,GAMSLTTECH,Gaming
+508,Cline,Brittany,Slot Attendant,Gaming,2010350,11/22/2017,14539354,2,Voluntary,12/27/2019,GAMSLTATT,Gaming
+542,Norris,Nicholas,Slot Manager,Gaming,2010538,1/15/2018,14539757,1,Involuntary,2/12/2018,GAMSLTMAN,Gaming
+565,Mate,James,Slot Supervisor,Gaming,2010802,4/18/2018,14539753,2,Voluntary,4/13/2019,GAMSLTSUP,Gaming
+597,Hill,James,Slot Technician,Gaming,2011014,6/6/2018,14459473,2,Voluntary,5/26/2020,GAMSLTTECH,Gaming
+597,Hill,James,Slot Technician,Gaming,2011014,9/7/2022,14459073,2,Active - Rehire,,GAMSLTTECH,Gaming
+610,Hillig,Fred,Slot Supervisor,Gaming,2011158,7/18/2018,14539341,2,Involuntary,8/29/2024,GAMSLTSUP,Gaming
+627,Jones,Shelley,Slot Attendant,Gaming,2011212,8/8/2018,14539440,2,Involuntary,7/14/2019,GAMSLTATT,Gaming
+689,Rowland ,Kimberly,Slot Supervisor,Gaming,2011801,1/30/2019,14539337,2,Released,6/26/2020,GAMSLTSUP,Gaming
+692,Gilpin,Matthew,Slot Supervisor,Gaming,2011800,1/30/2019,14539751,2,Active,,GAMSLTSUP,Gaming
+701,Dunaway,Anthony,Slot Supervisor,Gaming,2011873,2/13/2019,14539682,2,Voluntary,7/15/2023,"GAMSLTTECH,GAMSLTSUP",Gaming
+715,White,Kagen,Slot Technician,Gaming,2011937,3/6/2019,14539720,2,Involuntary,1/21/2021,GAMSLTTECH,Gaming
+716,Baldwin,Jesse,Slot Technician,Gaming,2011936,3/6/2019,14539291,2,Involuntary,4/23/2019,GAMSLTTECH,Gaming
+738,Murphy,Jodie,Slot Supervisor,Gaming,2012214,5/8/2019,14539753,2,Voluntary,1/8/2022,"GAMSLTSUP,GAMSLTATT",Gaming
+10115,Kelley,Hunter,Slot Technician,Gaming,2012549,7/31/2019,14459067,2,Voluntary,12/29/2020,GAMSLTTECH,Gaming
+10115,Kelley,Hunter,Slot Technician,Gaming,2012549,4/14/2021,14539752,2,Voluntary,5/2/2022,GAMSLTTECH,Gaming
+10140,Blundell,Kelly,Slot Attendant,Gaming,2012812,10/16/2019,14539445,2,Voluntary,2/17/2020,GAMSLTATT,Gaming
+10204,Morrow,Jeffrey,Slot Attendant,Gaming,2013247,8/12/2020,14539676,2,Active,,GAMSLTATT,Gaming
+10238,Gideon,Stephanie,Slot Attendant,Gaming,2013720,1/6/2021,14539453,2,Voluntary,3/22/2023,GAMSLTATT,Gaming
+10251,Gomez,Joshua,Slot Technician,Gaming,2011720,3/3/2021,14459556,2,Voluntary,8/1/2021,GAMSLTTECH,Gaming
+10278,Kichler,Trista,Slot Attendant,Gaming,2014199,6/16/2021,14539429,2,Voluntary,8/28/2021,GAMSLTATT,Gaming
+10326,Anderson,Adam,Slot Attendant,Gaming,2014588,10/13/2021,14539328,3,Active,,GAMSLTATT,Gaming
+10352,Kelly,Samantha,Slot Attendant,Gaming,2014767,12/15/2021,14539410,2,Involuntary,12/30/2021,GAMSLTATT,Gaming
+10401,Sizemore,Jeremy,Slot Technician,Gaming,2015132,3/30/2022,14539289,2,Involuntary,9/1/2022,GAMSLTTECH,Gaming
+10418,Carter,Luke,Slot Attendant,Gaming,2015277,5/4/2022,14539413,2,Active,,GAMSLTATT,Gaming
+10432,Peitzmeier,Paul ,Slot Technician,Gaming,2015385,6/8/2022,14539393,2,Involuntary,3/29/2023,GAMSLTTECH,Gaming
+10496,Montgomery,Michael,Slot Supervisor,Gaming,2016054,12/7/2022,14539431,2,Voluntary,9/16/2024,"GAMSLTSUP,GAMSLTATT",Gaming
+10533,Massa,Luke,Slot Technician,Gaming,2011402,5/3/2023,14459409,2,Voluntary,5/6/2023,GAMSLTTECH,Gaming
+10567,Sanchez ,Anthony,Slot Supervisor,Gaming,2016884,8/23/2023,14459181,2,Involuntary,1/9/2025,"GAMLEADSLTTECH,GAMSLTSUP",Gaming
+10577,Falbee,Sean,Slot Technician,Gaming,2016967,9/13/2023,14459398,2,Involuntary,10/18/2023,GAMSLTTECH,Gaming
+10581,McCoy,Caden,Slot Supervisor,Gaming,2016991,9/20/2023,14459400,2,Voluntary,4/12/2026,GAMSLTSUP,Gaming
+10611,Tierney,Christopher,Slot Technician,Gaming,2017233,11/22/2023,14459111,2,Involuntary,10/1/2024,GAMSLTTECH,Gaming
+10665,Leritz,Christopher,Lead Slot Tech,Gaming,2017706,5/1/2024,14459266,2,Active,,GAMLEADSLTTECH,Gaming
+10667,Marshall,Latisha,Slot Attendant,Gaming,2017733,5/8/2024,14459346,2,Involuntary,9/13/2024,GAMSLTATT,Gaming
+10679,Hader,Corinne,Slot Supervisor,Gaming,2017833,6/12/2024,14459338,2,Involuntary,7/7/2025,"GAMSLTSUP,GAMSLTATT",Gaming
+10702,Reiter-Turner,Gavin,Slot Technician,Gaming,2018077,8/21/2024,14459383,2,Active,,GAMSLTTECH,Gaming
+10713,Puryear,William,Slot Supervisor,Gaming,2018226,10/9/2024,14539485,2,Involuntary,10/22/2024,GAMSLTSUP,Gaming
+10718,Day,Jeffry,Slot Technician,Gaming,2018263,10/23/2024,14459397,2,Involuntary,11/25/2024,GAMSLTTECH,Gaming
+10738,Harris,Lawrence,Slot Supervisor,Gaming,2018491,1/15/2025,14459434,2,Active,,"GAMSLTSUP,GAMSLTATT",Gaming
+10786,Berry,Timothy,Slot Technician,Gaming,2019189,7/30/2025,14459298,2,Active,,GAMSLTTECH,Gaming
+10826,Grimes,Ashleigh,Slot Supervisor,Gaming,2019938,12/31/2025,14539433,2,Active,,"GAMSLTSUP,GAMSLTATT",Gaming
+333,Teeter,Gregory,Lead Slot Tech,Gaming,2009431,3/13/2017,14539308,2,Voluntary,6/15/2019,GAMLEADSLTTECH,Gaming

@@ -80,6 +80,29 @@ final class AuditLogRepository
         return $stmt->fetchAll(PDO::FETCH_ASSOC);
     }
 
+    /**
+     * Same WHERE as listWithFilters but no LIMIT/OFFSET. Used by the
+     * pagination-free /hr/audit-log view; filtering and sorting happen
+     * client-side via table-utils.js once the rows are loaded.
+     */
+    public function listAllWithFilters(array $filters = []): array
+    {
+        [$where, $params] = $this->buildWhere($filters);
+        $wSql = $where ? 'WHERE ' . implode(' AND ', $where) : '';
+
+        $stmt = $this->pdo->prepare("
+            SELECT id, username, action, badge_number, summary, details, ip_address, created_at
+            FROM hr_audit_log
+            {$wSql}
+            ORDER BY created_at DESC, id DESC
+        ");
+        foreach ($params as $k => $v) {
+            $stmt->bindValue($k, $v);
+        }
+        $stmt->execute();
+        return $stmt->fetchAll(PDO::FETCH_ASSOC);
+    }
+
     public function countWithFilters(array $filters = []): int
     {
         [$where, $params] = $this->buildWhere($filters);

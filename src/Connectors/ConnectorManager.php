@@ -94,6 +94,11 @@ final class ConnectorManager
 
         $result = [];
         $status = 'failed';
+        // Capture the run-start timestamp BEFORE the connector touches
+        // anything so the stale-purge below is precise. Every account the
+        // connector still sees gets imported_at = now() via the upsert,
+        // so anything older than this cutoff is genuinely gone upstream.
+        $runStart = (new \DateTimeImmutable())->format('Y-m-d H:i:s.uP');
 
         try {
             $result = $connector->run($options);
@@ -104,6 +109,22 @@ final class ConnectorManager
                 'message' => $e->getMessage(),
             ];
             $status = 'failed';
+        }
+
+        // Surgical stale-account cleanup: only on a successful run, and
+        // only if the connector did NOT explicitly opt out (e.g. partial
+        // / delta connectors that don't see the full source set).
+        if ($status === 'success' && empty($options['skip_stale_purge'])) {
+            try {
+                $purged = $this->importRepo->purgeStaleSince($connectorKey, $runStart);
+                if ($purged > 0) {
+                    $result['stale_imports_purged'] = $purged;
+                }
+            } catch (\Throwable $e) {
+                // Don't fail the whole run if cleanup hits a snag — just
+                // surface it in the result for ops visibility.
+                $result['stale_purge_error'] = $e->getMessage();
+            }
         }
 
         $this->runRepo->logRun($connectorKey, $status, $options, $result);

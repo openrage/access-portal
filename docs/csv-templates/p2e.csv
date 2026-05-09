@@ -1,0 +1,7 @@
+employee_number,last_name,first_name,job_title,department,badge_number,hire_date,prox_card,license_level,status,term_date,job_codes,departments
+24,Tarvin,Shannon,Compliance Officer,P2E,2008842,1/18/2017,14459215,1,Voluntary,2/27/2020,P2ECOMP,P2E
+47,Sellers,Roberta,Compliance Officer,P2E,2008930,2/6/2017,14459194,1,Active,,P2ECOMP,P2E
+108,Gaspard,Lea Ann,Internal Audit Manager,P2E,2002019,2/27/2017,14539758,1,Voluntary,5/30/2019,INTAUDMAN,P2E
+167,Crites,Seana,Compliance Officer,P2E,2009225,3/4/2017,14539701,1,Voluntary,4/17/2021,P2ECOMP,P2E
+361,Riddle,Barton,Senior Internal Auditor,P2E,2009432,3/18/2017,14539381,1,Active,,INTAUDSR,P2E
+737,Woody,Scott,Internal Audit Manager,P2E,2012198,5/8/2019,14459176,1,Voluntary,8/1/2020,INTAUDMAN,P2E

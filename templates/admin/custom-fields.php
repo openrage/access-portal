@@ -9,17 +9,17 @@
 
 <?php if (!empty($fields)): ?>
 <div class="table-wrapper">
-    <table>
+    <table class="data-table" data-table-id="admin-custom-fields">
         <thead>
             <tr>
-                <th style="width:50px">Order</th>
+                <th style="width:50px" data-sort-type="number">Order</th>
                 <th>Label</th>
                 <th>Key</th>
                 <th style="width:90px">Type</th>
                 <th style="width:90px">Required</th>
                 <th style="width:100px">Show in List</th>
                 <th style="width:90px">Status</th>
-                <th>Actions</th>
+                <th data-no-sort>Actions</th>
             </tr>
         </thead>
         <tbody>

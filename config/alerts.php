@@ -53,5 +53,19 @@ return [
             'label'       => 'High Manual Intervention Rate',
         ],
 
+        'loa_access_not_suspended' => [
+            'enabled'         => true,
+            'threshold_hours' => 24,
+            'severity'        => 'critical',
+            'label'           => 'LOA Access Not Suspended',
+        ],
+
+        'loa_access_not_restored' => [
+            'enabled'         => true,
+            'threshold_hours' => 48,
+            'severity'        => 'warning',
+            'label'           => 'LOA Access Not Restored',
+        ],
+
     ],
 ];

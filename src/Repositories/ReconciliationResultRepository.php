@@ -107,30 +107,94 @@ final class ReconciliationResultRepository
     }
 
     /**
-     * Deletes stale reconciliation results, intentionally skipping rows with
-     * link_status = 'manual' or is_service_account = TRUE so user-created
-     * overrides survive re-reconciliation.
+     * Wipe stale reconciliation results before regenerating them.
+     *
+     * The default mode preserves operator overrides (manual links and
+     * service-account flags) so they survive routine re-reconciliation.
+     * Pass $includeProtected = true from the "Clear All Results" UI to
+     * also drop those — used when the operator wants a true reset.
+     *
+     * Per-source clears also sweep any legacy rows with NULL source_system
+     * (left over from before the source-scoped migration) so they can't
+     * silently linger as stale ghosts forever.
+     *
+     * Returns the row count actually deleted.
      */
-    public function clearOldResults(?string $sourceSystem = null): void
+    public function clearOldResults(?string $sourceSystem = null, bool $includeProtected = false): int
     {
+        $protect = $includeProtected
+            ? ''
+            : " AND link_status != 'manual' AND is_service_account = FALSE";
+
         try {
             if ($sourceSystem !== null) {
                 $stmt = $this->pdo->prepare(
                     "DELETE FROM reconciliation_results
-                      WHERE source_system = :sys
-                        AND link_status != 'manual'
-                        AND is_service_account = FALSE"
+                      WHERE (source_system = :sys OR source_system IS NULL)
+                        {$protect}"
                 );
                 $stmt->execute([':sys' => $sourceSystem]);
-            } else {
-                $this->pdo->exec(
-                    "DELETE FROM reconciliation_results
-                      WHERE link_status != 'manual'
-                        AND is_service_account = FALSE"
-                );
+                return $stmt->rowCount();
             }
+
+            $stmt = $this->pdo->prepare(
+                "DELETE FROM reconciliation_results WHERE TRUE {$protect}"
+            );
+            $stmt->execute();
+            return $stmt->rowCount();
         } catch (\PDOException $e) {
             throw new \RuntimeException('Failed to clear reconciliation results: ' . $e->getMessage());
+        }
+    }
+
+    /**
+     * Operator-driven "Clear All Results" — wipes every row across every
+     * source system. Returns the number of rows removed for audit logging.
+     */
+    public function clearAllResults(bool $includeProtected = false): int
+    {
+        return $this->clearOldResults(null, $includeProtected);
+    }
+
+    /**
+     * Surgical pre-reconcile cleanup for one source system.
+     *
+     * Only removes rows that are genuinely stale:
+     *   (a) import-bound rows whose connector_imports row no longer exists
+     *       (already cascade-deleted via FK, but we re-check for safety
+     *       against any pre-cascade legacy data); AND
+     *   (b) auto-generated gap rows (import_id IS NULL, person_id IS NOT
+     *       NULL) — these are derived per run from current matrix vs.
+     *       reality, so they're cheap to regenerate and shouldn't carry
+     *       yesterday's compliance gaps forward.
+     *
+     * Manual links (link_status = 'manual') and service-account flagged
+     * rows (is_service_account = TRUE) are NEVER touched, so operator
+     * decisions survive every reconciliation run.
+     *
+     * Returns the total number of reconciliation rows removed.
+     */
+    public function cleanupOrphaned(string $sourceSystem): int
+    {
+        $stmt = $this->pdo->prepare(
+            "DELETE FROM reconciliation_results rr
+              WHERE rr.source_system = :sys
+                AND rr.link_status        != 'manual'
+                AND rr.is_service_account  = FALSE
+                AND (
+                      (rr.import_id IS NOT NULL
+                       AND NOT EXISTS (
+                           SELECT 1 FROM connector_imports ci
+                            WHERE ci.import_id = rr.import_id
+                       ))
+                   OR rr.import_id IS NULL
+                )"
+        );
+        try {
+            $stmt->execute([':sys' => $sourceSystem]);
+            return $stmt->rowCount();
+        } catch (\PDOException $e) {
+            throw new \RuntimeException('Failed to clean up orphaned reconciliation rows: ' . $e->getMessage());
         }
     }
 
@@ -160,59 +224,112 @@ final class ReconciliationResultRepository
         }
     }
 
+    /**
+     * Returns reconciliation rows for the admin grid, deduplicated to one
+     * row per (effective person, source system).
+     *
+     * Why dedup is needed:
+     *   - One person can have several rows in the same source system —
+     *     e.g. a "no_import" placeholder from when no import existed yet,
+     *     a "correct" row once a match arrives, and ghost imports for
+     *     alternate accounts. The richer row should hide the placeholder.
+     *
+     * Quality ranking (1 = keep, larger = hide when something better exists):
+     *   1. Manually-linked rows (operator's truth).
+     *   2. Service-account flagged rows (operator's truth).
+     *   3. Matched + correct
+     *   4. Matched + extra_access
+     *   5. Matched + missing_access
+     *   6. Matched (any other status)
+     *   7. no_import placeholder
+     *   8. Anything else (no_job_code, …)
+     *
+     * Ghost rows (no person_id and no linked_person_id) are NEVER deduped
+     * — each ghost is a distinct unmatched import.
+     *
+     * Filters are applied AFTER the dedup ranking so a user filtering to
+     * "no_import" sees only persons who genuinely have no successful
+     * import in that source.
+     */
     public function getResults(array $filters = []): array
     {
         $where  = [];
         $params = [];
 
         if (isset($filters['confidence_min'])) {
-            $where[]                = 'rr.confidence_score >= :min_conf';
-            $params[':min_conf']    = $filters['confidence_min'];
+            $where[]             = 'confidence_score >= :min_conf';
+            $params[':min_conf'] = $filters['confidence_min'];
         }
 
         if (isset($filters['issues'])) {
-            $where[]               = 'rr.issues @> :issue_json';
+            $where[]               = 'issues @> :issue_json';
             $params[':issue_json'] = json_encode([$filters['issues']]);
         }
 
         if (isset($filters['source_system'])) {
-            $where[]           = 'COALESCE(rr.source_system, ci.source_system) = :source';
+            $where[]           = 'source_system = :source';
             $params[':source'] = $filters['source_system'];
         }
 
         if (isset($filters['search'])) {
-            $where[]           = '(ci.external_id ILIKE :search OR ci.full_name ILIKE :search
-                                   OR p.first_name ILIKE :search OR p.last_name ILIKE :search
-                                   OR lp.first_name ILIKE :search OR lp.last_name ILIKE :search)';
+            $where[]           = '(external_id ILIKE :search OR full_name ILIKE :search
+                                   OR first_name ILIKE :search OR last_name ILIKE :search
+                                   OR linked_first_name ILIKE :search OR linked_last_name ILIKE :search)';
             $params[':search'] = '%' . $filters['search'] . '%';
         }
 
         if (isset($filters['link_status'])) {
-            $where[]                   = 'rr.link_status = :link_status';
-            $params[':link_status']    = $filters['link_status'];
+            $where[]                = 'link_status = :link_status';
+            $params[':link_status'] = $filters['link_status'];
         }
 
-        $whereClause = $where ? 'WHERE ' . implode(' AND ', $where) : '';
+        $whereClause = $where ? 'AND ' . implode(' AND ', $where) : '';
 
         $sql = "
-            SELECT rr.*,
-                   COALESCE(rr.source_system, ci.source_system) AS source_system,
-                   ci.external_id,
-                   ci.full_name,
-                   ci.badge_number,
-                   p.first_name,
-                   p.last_name,
-                   p.status AS person_status,
-                   lp.first_name  AS linked_first_name,
-                   lp.last_name   AS linked_last_name,
-                   lp.badge_number AS linked_badge_number,
-                   lp.status      AS linked_person_status
-            FROM reconciliation_results rr
-            LEFT JOIN connector_imports ci ON rr.import_id = ci.import_id
-            LEFT JOIN people p             ON rr.person_id = p.person_id
-            LEFT JOIN people lp            ON rr.linked_person_id = lp.person_id
+            WITH ranked AS (
+                SELECT
+                    rr.result_id, rr.import_id, rr.person_id, rr.linked_person_id,
+                    rr.confidence_score, rr.issues, rr.details, rr.matched_at,
+                    rr.link_status, rr.linked_by, rr.linked_at,
+                    rr.is_service_account, rr.created_at, rr.updated_at,
+                    COALESCE(rr.source_system, ci.source_system) AS source_system,
+                    ci.external_id, ci.full_name, ci.badge_number,
+                    p.first_name,  p.last_name,  p.status AS person_status,
+                    lp.first_name  AS linked_first_name,
+                    lp.last_name   AS linked_last_name,
+                    lp.badge_number AS linked_badge_number,
+                    lp.status      AS linked_person_status,
+                    COALESCE(rr.linked_person_id, rr.person_id) AS eff_person_id,
+                    ROW_NUMBER() OVER (
+                        PARTITION BY COALESCE(rr.linked_person_id, rr.person_id),
+                                     COALESCE(rr.source_system, ci.source_system)
+                        ORDER BY
+                            CASE
+                                WHEN rr.link_status = 'manual'                          THEN 1
+                                WHEN rr.is_service_account                               THEN 2
+                                WHEN rr.import_id IS NOT NULL
+                                     AND rr.issues @> '[\"correct\"]'                   THEN 3
+                                WHEN rr.import_id IS NOT NULL
+                                     AND rr.issues @> '[\"extra_access\"]'              THEN 4
+                                WHEN rr.import_id IS NOT NULL
+                                     AND rr.issues @> '[\"missing_access\"]'            THEN 5
+                                WHEN rr.import_id IS NOT NULL                           THEN 6
+                                WHEN rr.issues @> '[\"no_import\"]'                     THEN 7
+                                ELSE 8
+                            END,
+                            rr.matched_at DESC,
+                            rr.result_id  DESC
+                    ) AS rn
+                FROM reconciliation_results rr
+                LEFT JOIN connector_imports ci ON rr.import_id = ci.import_id
+                LEFT JOIN people p             ON rr.person_id = p.person_id
+                LEFT JOIN people lp            ON rr.linked_person_id = lp.person_id
+            )
+            SELECT *
+            FROM ranked
+            WHERE (eff_person_id IS NULL OR rn = 1)
             {$whereClause}
-            ORDER BY rr.matched_at DESC
+            ORDER BY matched_at DESC
         ";
 
         try {
@@ -261,6 +378,36 @@ final class ReconciliationResultRepository
         );
         $stmt->execute(array_map('intval', $resultIds));
         return $stmt->fetchAll(\PDO::FETCH_ASSOC);
+    }
+
+    /**
+     * One-click "Mark Correct": converts a high-confidence auto match into
+     * a manual link AND collapses issues to ['correct']. The person is
+     * inferred from the existing linked_person_id (if any) or the engine's
+     * person_id. Returns the updated row, or null if no person is attached
+     * (caller should redirect the user to the Link… modal in that case).
+     */
+    public function markAsCorrect(int $resultId, string $markedBy): ?array
+    {
+        $stmt = $this->pdo->prepare(
+            "UPDATE reconciliation_results
+                SET linked_person_id = COALESCE(linked_person_id, person_id),
+                    link_status      = 'manual',
+                    linked_by        = :by,
+                    linked_at        = now(),
+                    issues           = '[\"correct\"]'::jsonb,
+                    updated_at       = now()
+              WHERE result_id = :id
+                AND COALESCE(linked_person_id, person_id) IS NOT NULL
+              RETURNING result_id, person_id, linked_person_id"
+        );
+        try {
+            $stmt->execute([':by' => $markedBy, ':id' => $resultId]);
+            $row = $stmt->fetch(PDO::FETCH_ASSOC);
+            return $row ?: null;
+        } catch (\PDOException $e) {
+            throw new \RuntimeException('Failed to mark reconciliation result as correct: ' . $e->getMessage());
+        }
     }
 
     /**

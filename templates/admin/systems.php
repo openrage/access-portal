@@ -10,14 +10,14 @@
 
 <?php if (!empty($systems)): ?>
 <div class="table-wrapper">
-    <table>
+    <table class="data-table" data-table-id="admin-systems">
         <thead>
             <tr>
                 <th>System Name</th>
                 <th>Description</th>
                 <th style="width:90px">Status</th>
-                <th style="width:120px">Job Codes</th>
-                <th>Actions</th>
+                <th style="width:120px" data-sort-type="number">Job Codes</th>
+                <th data-no-sort>Actions</th>
             </tr>
         </thead>
         <tbody>

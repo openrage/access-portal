@@ -1,0 +1,257 @@
+employee_number,last_name,first_name,job_title,department,badge_number,hire_date,prox_card,license_level,status,term_date,job_codes,departments
+14,Stapelkamp,Caroline,Director of Finance,Finance,2001492,12/19/2016,14459257,1,Voluntary,3/28/2024,DIRFIN,Finance
+28,Barrett,Justin,Cage & Club Shift Manager,Finance,2008994,1/23/2017,14459212,2,Voluntary,6/15/2017,FINCCSHIFT,Finance
+41,Cheever,Marvena,Cage & Club Manager,Finance,2008939,2/2/2017,14459200,2,Active,,FINCCMAN,Finance
+46,Baldwin,Cheryl,Count Room Manager,Finance,2008929,2/6/2017,14459195,2,Voluntary,1/20/2018,FINCOUNTMAN,Finance
+63,Smith,Brian,Director of Finance,Finance,2009094,2/18/2017,14459179,1,Voluntary,7/11/2024,DIRFIN,Finance
+63,Smith,Brian,Director of Finance,Finance,2009094,4/15/2026,14539570,1,Active - Rehire,,DIRFIN,Finance
+67,Hernandez,Joyce,Cage & Club Shift Manager,Finance,2009071,2/20/2017,14459175,2,Released,6/26/2020,FINCCSHIFT,Finance
+68,Hyman,Breanna,Cage & Club Shift Manager,Finance,2008935,2/20/2017,14459174,2,Involuntary,8/22/2017,FINCCSHIFT,Finance
+69,Hensley,Logan,Cage & Club Assistant Manager,Finance,2008926,2/20/2017,14459173,2,Active,,FINCCASSMAN,Finance
+82,Whitely,Stefanie,Revenue Auditor,Finance,2009163,2/18/2017,14459088,2,Voluntary,9/12/2017,FINAUD,Finance
+83,Papp,Maggie,Revenue Auditor,Finance,2009120,2/18/2017,14459087,2,Voluntary,12/5/2019,FINAUD,Finance
+84,Schenk,Dominik,Controller,Finance,2008959,2/18/2017,14459086,1,Active,,FINCONT,Finance
+85,Showalter,Tina,Accounts Payable Clerk,Finance,2008961,2/18/2017,14459085,2,Active,,FINAPCLER,Finance
+86,Bradford,Katrina,Cage & Club Shift Manager,Finance,2009206,2/20/2017,14459083,2,Involuntary,4/9/2018,FINCCSHIFT,Finance
+111,Thompson,Jaron,Cage & Club Shift Manager,Finance,2009340,3/4/2017,14539755,2,Voluntary,5/18/2019,FINCCSHIFT,Finance
+118,Walker,Roxanne,Cage & Club Cashier,Finance,2009338,3/13/2017,14539306,2,Voluntary,3/21/2017,FINCCCASH,Finance
+144,Kichler,Megan,Cage & Club Cashier,Finance,2009072,3/4/2017,14539724,2,Involuntary,5/26/2017,FINCCCASH,Finance
+145,Tustin,Carrie,Cage & Club Cashier,Finance,2008971,3/4/2017,14539723,2,Involuntary,12/27/2017,FINCCCASH,Finance
+146,Riley,Tara,Cage & Club Cashier,Finance,2009032,3/4/2017,14539722,2,Voluntary,3/24/2017,FINCCCASH,Finance
+147,Shepherd,Ramona,Cage & Club Cashier,Finance,2008463,3/4/2017,14539721,2,Voluntary,12/10/2017,FINCCCASH,Finance
+148,Harris,Kitty,Cage & Club Cashier,Finance,2009135,3/4/2017,14539720,2,Voluntary,3/24/2017,FINCCCASH,Finance
+149,Manes,Vickie,Cage & Club Cashier,Finance,2008937,3/4/2017,14539719,2,Voluntary,4/11/2017,FINCCCASH,Finance
+150,Barnett,John,Cage & Club Cashier,Finance,2009019,3/4/2017,14539718,2,Voluntary,3/24/2017,FINCCCASH,Finance
+151,Paasch,Carla,Cage & Club Cashier,Finance,2009224,3/7/2017,14539717,2,Active,,FINCCCASH,Finance
+152,Wilson,Cheryle,Cage & Club Cashier,Finance,2009192,3/4/2017,14539716,2,Involuntary,5/14/2018,FINCCCASH,Finance
+154,Moore,Wendy,Count Room Attendant,Finance,2008981,3/4/2017,14539714,2,Voluntary,10/31/2017,FINCOUNTATT,Finance
+155,Johnson,Beth,Count Room Attendant,Finance,2009226,3/4/2017,14539713,2,Voluntary,10/28/2018,FINCOUNTATT,Finance
+156,Cronister,Scott,Count Room Attendant,Finance,2009242,3/4/2017,14539712,2,Involuntary,7/28/2017,FINCOUNTATT,Finance
+157,Trout,Amber,Count Room Attendant,Finance,2009331,3/4/2017,14539711,2,Involuntary,8/7/2017,FINCOUNTATT,Finance
+158,Cole,Dan,Count Room Attendant,Finance,2008932,3/4/2017,14539710,2,Voluntary,4/28/2017,FINCOUNTATT,Finance
+159,Butler,Janet,Main Bank/Employee Window,Finance,2008934,3/4/2017,14539709,2,Voluntary,10/7/2017,"FINCCCASH,FINBANKER",Finance
+160,Pulliam,Martha,Main Bank/Employee Window,Finance,2009021,3/4/2017,14539708,2,Voluntary,3/14/2018,FINBANKER,Finance
+161,Moyer,Ralph,Main Bank/Employee Window,Finance,2009166,3/4/2017,14539707,2,Involuntary,8/22/2017,FINBANKER,Finance
+162,Brown,Nina,Main Bank/Employee Window,Finance,2009251,3/4/2017,14539706,2,Involuntary,8/22/2017,FINBANKER,Finance
+164,Schofield,Robin,Main Bank/Employee Window,Finance,2009240,3/4/2017,14539704,2,Voluntary,3/9/2019,FINBANKER,Finance
+165,Thompson,Laminda,Main Bank/Employee Window,Finance,2009374,3/4/2017,14539703,2,Involuntary,8/22/2017,FINBANKER,Finance
+165,Thompson,Laminda,Main Bank/Employee Window,Finance,2009374,3/28/2018,14539679,2,Involuntary,2/8/2019,FINBANKER,Finance
+166,Ashworth,Julie,Revenue Auditor,Finance,2009368,3/4/2017,14539702,2,Voluntary,12/31/2019,FINAUD,Finance
+210,McKendry,Lisa,Cage & Club Cashier,Finance,2008962,3/4/2017,14459558,2,Involuntary,3/21/2017,FINCCCASH,Finance
+211,Swezey,Mary,Cage & Club Cashier,Finance,2009167,3/4/2017,14459557,2,Voluntary,8/11/2017,FINCCCASH,Finance
+212,Stewart,Stephanie,Cage & Club Cashier,Finance,2009236,3/4/2017,14459556,2,Involuntary,4/20/2017,FINCCCASH,Finance
+216,Emerson,Patricia,Cage & Club Cashier,Finance,2009020,3/4/2017,14459553,2,Voluntary,3/30/2023,"FINCCCASH,FINCOUNTATT",Finance
+223,Martin,Alice,Cage & Club Cashier,Finance,2009371,3/4/2017,14459546,2,Voluntary,3/18/2021,FINCCCASH,Finance
+230,Crossman,Ellery,Cage & Club Shift Manager,Finance,2009400,3/7/2017,14459541,2,Voluntary,12/27/2017,"FINCCSHIFT,FINBANKER",Finance
+241,Han,Ashley,Revenue Auditor,Finance,2009109,9/1/2021,14539302,2,Voluntary,4/12/2023,FINAUD,Finance
+241,Han,Ashley,Staff Accountant,Finance,2009109,5/29/2024,14459324,2,Active - Rehire,,FINACCT,Finance
+337,Keller,Todd,Main Bank/Employee Window,Finance,2009443,3/14/2017,14539303,2,Involuntary,4/11/2017,FINBANKER,Finance
+338,Gorman,Gerald,Main Bank/Employee Window,Finance,2009442,3/14/2017,14539302,2,Voluntary,4/19/2018,FINBANKER,Finance
+344,Newton,Emily,Count Room Attendant,Finance,2009444,3/18/2017,14539287,2,Voluntary,4/21/2017,FINCOUNTATT,Finance
+430,Clutter,Jessica,Cage & Club Cashier,Finance,2009504,4/12/2017,14459134,2,Voluntary,3/15/2018,"FINCCCASH,FINCOUNTATT",Finance
+433,Encarnacion,Brittany,Cage & Club Shift Manager,Finance,2009565,4/12/2017,14459070,2,Involuntary,6/14/2022,FINCCSHIFT,Finance
+448,Price,Jennifer,Count Room Attendant,Finance,2009657,4/26/2017,14539422,2,Voluntary,5/4/2017,FINCOUNTATT,Finance
+452,Gravett,Chandler,Count Room Attendant,Finance,2009658,11/20/2019,14539509,2,Voluntary,5/15/2021,FINCOUNTATT,Finance
+484,Corado-Cordera,Mario,Count Room Attendant,Finance,2010070,8/23/2017,14539432,2,Involuntary,9/4/2017,FINCOUNTATT,Finance
+487,Jennings,Jared,Count Room Attendant,Finance,2010201,9/22/2017,14539446,2,Involuntary,9/29/2017,FINCOUNTATT,Finance
+495,Patrick,Danielle,Cage & Club Cashier,Finance,2010292,10/23/2017,14539757,2,Voluntary,12/12/2017,FINCCCASH,Finance
+496,Lowder ,Teresa,Cage & Club Cashier,Finance,2010289,10/23/2017,14459506,2,Voluntary,3/17/2019,FINCCCASH,Finance
+506,Newport,Karen,Count Room Manager,Finance,2010369,11/15/2017,14539442,2,Voluntary,4/19/2018,FINCOUNTMAN,Finance
+507,Clay,Dylan,Main Bank/Employee Window,Finance,2010370,11/15/2017,14459088,2,Involuntary,11/24/2017,FINBANKER,Finance
+510,Bowman,Paige,Cage & Club Shift Manager,Finance,2010371,11/22/2017,14459209,2,Voluntary,11/12/2018,"FINCCCASH,FINCCSHIFT",Finance
+514,Paxton,Sandra,Count Room Attendant,Finance,2010402,11/29/2017,14459564,2,Voluntary,12/13/2017,FINCOUNTATT,Finance
+515,Allen,Kimberly,Count Room Attendant,Finance,2010418,12/6/2017,14459562,2,Involuntary,1/1/2022,FINCOUNTATT,Finance
+521,Jones,Debra,Cage & Club Cashier,Finance,2010472,12/20/2017,14459508,2,Involuntary,2/5/2018,FINCCCASH,Finance
+522,Bomar,Denise,Cage & Club Cashier,Finance,2010471,12/20/2017,14539669,2,Voluntary,3/2/2018,FINCCCASH,Finance
+523,Sattler,Jacob,Main Bank/Employee Window,Finance,2010475,12/20/2017,14539429,2,Voluntary,12/9/2018,FINBANKER,Finance
+532,Wilkinson,Marsha,Cage & Club Cashier,Finance,2010504,12/20/2017,14459564,2,Active,,"FINCCCASH,FINCOUNTATT",Finance
+537,Summers,Bryan,Count Room Attendant,Finance,2010526,1/3/2018,14539681,2,Involuntary,2/12/2018,FINCOUNTATT,Finance
+546,Chesney,Whitley,Cage & Club Cashier,Finance,2010644,2/14/2018,14459492,2,Voluntary,3/18/2020,FINCCCASH,Finance
+548,Schreppel,Jordan,Cage & Club Cashier,Finance,2010679,2/28/2018,14459131,2,Involuntary,5/2/2018,FINCCCASH,Finance
+549,Cleveland-Huffman ,Hallie,Cage & Club Shift Manager,Finance,2010680,2/21/2018,14539757,2,Voluntary,4/1/2018,"FINCCSHIFT,FINBANKER",Finance
+555,Wood,Mary,Cage & Club Cashier,Finance,2010752,3/14/2018,14459490,2,Voluntary,6/16/2020,"FINCCCASH,FINCOUNTATT",Finance
+556,Beersman,Danielle,Count Room Attendant,Finance,2010759,3/21/2018,14539277,2,Voluntary,5/28/2018,FINCOUNTATT,Finance
+559,Falkenstien,Kinsley,Cage & Club Cashier,Finance,2010803,4/4/2018,14459483,2,Voluntary,12/19/2018,"FINCCCASH,FINBANKER",Finance
+560,Mihalko ,Troy,Count Room Attendant,Finance,2010801,4/4/2018,14539669,2,Voluntary,5/20/2018,FINCOUNTATT,Finance
+562,Coleman,Joseph,Count Room Attendant,Finance,2010813,4/11/2018,14539422,2,Involuntary,4/23/2018,FINCOUNTATT,Finance
+572,Peters,Katie,Cage & Club Cashier,Finance,2010866,4/25/2018,14539295,2,Voluntary,7/7/2018,FINCCCASH,Finance
+573,Stephan,Samuel,Cage & Club Cashier,Finance,2010874,4/25/2018,14459472,2,Involuntary,5/6/2018,FINCCCASH,Finance
+574,Still,Sharlene,Main Bank/Employee Window,Finance,2010884,4/25/2018,14459176,2,Voluntary,5/7/2018,FINBANKER,Finance
+580,Baumgardner,Tylie,Count Room Manager,Finance,2010912,5/9/2018,14459503,2,Voluntary,7/19/2018,FINCOUNTMAN,Finance
+581,Wilkinson,Jana,Cage & Club Cashier,Finance,2010915,5/9/2018,14459469,2,Voluntary,1/2/2020,FINCCCASH,Finance
+584,Zamora ,Tony,Count Room Attendant,Finance,2010948,5/9/2018,14539432,2,Voluntary ,6/14/2018,FINCOUNTATT,Finance
+586,Alvarado,Jansis,Cage & Club Cashier,Finance,2010947,5/9/2018,14539442,2,Voluntary,10/20/2020,"FINCCCASH,FINBANKER",Finance
+593,Leabo,Jonnie,Count Room Attendant,Finance,2010914,6/6/2018,14539457,2,Voluntary ,8/3/2021,FINCOUNTATT,Finance
+596,Holmes,Paige,Cage & Club Cashier,Finance,2011007,6/6/2018,14539316,2,Involuntary,7/24/2018,FINCCCASH,Finance
+601,Rion,Ashleigh,Count Room Attendant,Finance,2011040,6/13/2018,14459228,2,Voluntary,9/25/2018,FINCOUNTATT,Finance
+603,Rosales,Jase,Count Room Attendant,Finance,2011068,6/20/2018,14459522,2,Involuntary,2/1/2019,FINCOUNTATT,Finance
+628,Eckles,Mercedes,Cage & Club Cashier,Finance,2011218,8/8/2018,14459174,2,Involuntary,5/27/2019,"FINCCCASH,FINBANKER",Finance
+633,Rowley,Micheala,Cage & Club Cashier,Finance,2011254,8/15/2018,14539759,2,Involuntary,8/21/2018,FINCCCASH,Finance
+634,Hovater,Lorrie,Cage & Club Cashier,Finance,2011256,8/15/2018,14459500,2,Involuntary,10/19/2018,"FINCCCASH,FINCOUNTATT",Finance
+639,Kelly,Nichole,Count Room Attendant,Finance,2011352,9/12/2018,14539759,2,Voluntary,3/23/2020,FINCOUNTATT,Finance
+649,Graham,Clara,Purchasing and Payroll Specialist,Finance,2011464,10/10/2018,14539318,2,Active,,FINPURCPAY,Finance
+654,Dunaway,Jaymie,Cage & Club Cashier,Finance,2011470,10/17/2018,14459484,2,Voluntary,9/14/2020,FINCCCASH,Finance
+669,McKee,Brandon,Count Room Manager,Finance,2011592,11/21/2018,14539719,2,Involuntary,1/1/2022,FINCOUNTMAN,Finance
+670,Thacker,Dainya,Count Room Attendant,Finance,2011591,11/21/2018,14459486,2,Voluntary,6/8/2019,FINCOUNTATT,Finance
+670,Thacker,Dainya,Cage & Club Cashier,Finance,2011591,8/18/2021,14459537,2,Voluntary,5/20/2022,FINCCCASH,Finance
+671,McMillin,Kiera,Cage & Club Cashier,Finance,2011605,11/21/2018,14539757,2,Involuntary,11/28/2018,FINCCCASH,Finance
+673,Pattison,Stephanie,Count Room Attendant,Finance,2011606,11/21/2018,14539280,2,Voluntary,6/13/2019,FINCOUNTATT,Finance
+676,January,Karen,Count Room Attendant,Finance,2011658,12/5/2018,14539422,2,Involuntary,1/14/2019,FINCOUNTATT,Finance
+679,Feuerborn,Payton,Cage & Club Cashier,Finance,2011676,12/19/2018,14539438,2,Voluntary,1/17/2019,FINCCCASH,Finance
+684,Lee ,Charlene,Cage & Club Cashier,Finance,2011785,1/30/2019,14539453,2,Voluntary,6/2/2020,FINCCCASH,Finance
+707,Patrick,Angela,Count Room Attendant,Finance,2011912,2/20/2019,14459515,2,Voluntary,6/17/2019,FINCOUNTATT,Finance
+711,Praiswater,Rhawnie,Buyer,Finance,2011931,2/27/2019,14459504,2,Voluntary,7/2/2021,FINBUY,Finance
+717,Tucker,Julie,Main Bank/Employee Window,Finance,2011950,3/6/2019,14459176,2,Voluntary,3/23/2019,FINBANKER,Finance
+718,Yeager,Debra,Cage & Club Cashier,Finance,2009412,3/6/2019,14539303,2,Involuntary,12/3/2019,"FINCCCASH,FINBANKER",Finance
+723,McFarland,Louise,Cage & Club Cashier,Finance,2011965,3/20/2019,14459069,2,Involuntary,12/26/2025,FINCCCASH,Finance
+728,Arbuckle,Lisa,Main Bank/Employee Window,Finance,2012038,3/27/2019,14459483,2,Released,6/26/2020,FINBANKER,Finance
+729,Olson,Nicholas,Count Room Attendant,Finance,2012109,4/17/2019,14539534,2,Involuntary,1/1/2022,FINCOUNTATT,Finance
+10082,Jackson,Bailey,Count Room Attendant,Finance,2012346,6/20/2019,14459068,2,Voluntary,2/27/2020,FINCOUNTATT,Finance
+10088,Arnold,Tracy,Cage & Club Cashier,Finance,2012400,6/26/2019,14539704,2,Involuntary,2/13/2020,FINCCCASH,Finance
+10095,Baker,Veronica,Cage & Club Cashier,Finance,2012445,7/3/2019,14459108,2,Voluntary,10/1/2019,FINCCCASH,Finance
+10097,Blackburn,Jessica,Cage & Club Cashier,Finance,2012443,7/3/2019,14459494,2,Voluntary,10/1/2019,FINCCCASH,Finance
+10103,Haen,Cassandra,Count Room Attendant,Finance,2012495,7/10/2019,14459479,2,Voluntary,7/30/2019,FINCOUNTATT,Finance
+10104,Hannigan,Sara,Count Room Attendant,Finance,2012496,7/10/2019,14539754,2,Voluntary,6/19/2021,FINCOUNTATT,Finance
+10105,Pline,Emily,Cage & Club Cashier,Finance,2012447,7/10/2019,14539688,2,Released,6/26/2020,FINCCCASH,Finance
+10105,Pline,Emily,Cage & Club Cashier,Finance,2012447,12/7/2022,14539513,2,Involuntary,1/16/2023,FINCCCASH,Finance
+10121,Fullhart,Katherin,Count Room Attendant,Finance,2012604,8/7/2019,14459533,2,Voluntary,10/19/2021,FINCOUNTATT,Finance
+10160,Norris,Debra,Cage & Club Cashier,Finance,2013059,12/30/2019,14459223,2,Active,,FINCCCASH,Finance
+10161,Gilliland,Deana,Count Room Attendant,Finance,2013060,12/30/2019,14459170,2,Involuntary,1/1/2020,FINCOUNTATT,Finance
+10165,Payne,Melissa,Cage & Club Cashier,Finance,2013074,1/8/2020,14539755,2,Voluntary,1/12/2020,FINCCCASH,Finance
+10172,Fleck,Neely,Cage & Club Shift Manager,Finance,2013132,1/22/2020,14459311,2,Active,,FINCCSHIFT,Finance
+10177,Jeffcoat,Cindy,Count Room Attendant,Finance,2013164,1/29/2020,14459509,2,Voluntary,5/2/2021,FINCOUNTATT,Finance
+10184,Moomey,Maralynn,Count Room Attendant,Finance,2013244,2/26/2020,14459123,2,Voluntary,5/23/2020,FINCOUNTATT,Finance
+10189,Adkins,Donald,Cage & Club Cashier,Finance,2013333,5/27/2020,14539732,2,Voluntary,9/7/2020,"FINCCCASH,FINBANKER",Finance
+10193,Trowbridge,Samantha,Main Bank/Employee Window,Finance,2013384,6/17/2020,14539756,2,Voluntary,7/26/2021,"FINCCCASH,FINBANKER",Finance
+10194,Timpe,Alexander,Count Room Manager,Finance,2013378,6/24/2020,14459473,2,Voluntary,5/25/2022,FINCOUNTMAN,Finance
+10195,Emerson,Brittany,Count Room Attendant,Finance,2013404,7/1/2020,14459507,2,Voluntary,9/3/2020,FINCOUNTATT,Finance
+10213,Burton,Charles,Main Bank/Employee Window,Finance,2013502,9/9/2020,14539716,2,Involuntary,10/10/2020,FINBANKER,Finance
+10216,Ellis,Grayson,Cage & Club Cashier,Finance,2013519,9/23/2020,14539293,2,Voluntary,11/15/2020,FINCCCASH,Finance
+10217,Perrino,Amosia,Cage & Club Cashier,Finance,2013520,9/23/2020,14539732,2,Voluntary,1/15/2021,FINCCCASH,Finance
+10220,Christman,Jesse,Cage & Club Cashier,Finance,2013540,10/7/2020,14539730,2,Voluntary,4/5/2021,FINCCCASH,Finance
+10226,Holcomb,Jacob,Cage & Club Cashier,Finance,2013626,11/18/2020,14539293,2,Voluntary,12/29/2020,FINCCCASH,Finance
+10230,Clyde,Michelle,Cage & Club Cashier,Finance,2013659,12/2/2020,14539357,2,Voluntary,7/18/2021,FINCCCASH,Finance
+10239,Geier,Terri-Ann,Count Room Attendant,Finance,2013749,1/13/2021,14539732,2,Voluntary,6/19/2021,FINCOUNTATT,Finance
+10240,Spencer-Leone,Sonjia,Cage & Club Cashier,Finance,2013756,1/20/2021,14539513,2,Voluntary,12/10/2021,"FINCCCASH,FINBANKER",Finance
+10261,Hunt,Emily,Cage & Club Cashier,Finance,2014092,5/12/2021,14539430,2,Involuntary,6/22/2021,FINCCCASH,Finance
+10272,Phelps,Colton,Count Room Attendant,Finance,2014161,6/2/2021,14539439,2,Involuntary,2/11/2022,FINCOUNTATT,Finance
+10275,Riley,Joanie,Cage & Club Cashier,Finance,2014181,6/9/2021,14539431,2,Involuntary,7/20/2021,FINCCCASH,Finance
+10294,Hale,Shyan,Cage & Club Cashier,Finance,2014305,7/14/2021,14459537,2,Voluntary,7/17/2021,FINCCCASH,Finance
+10296,Garbin,Noah,Cage & Club Cashier,Finance,2014328,7/21/2021,14459498,2,Voluntary,3/31/2022,FINCCCASH,Finance
+10298,Underwood,Shane,Revenue Auditor,Finance,2014360,7/28/2021,14539737,2,Voluntary,8/4/2021,FINAUD,Finance
+10299,Cowen,Brenden,Count Room Attendant,Finance,2014327,7/28/2021,14539700,2,Involuntary,12/29/2021,FINCOUNTATT,Finance
+10306,Wilson,Anna,Buyer,Finance,2008150,8/18/2021,14539305,2,Voluntary,10/21/2021,FINBUY,Finance
+10311,Grenier,Jennifer,Cage & Club Cashier,Finance,2014458,8/25/2021,14539732,2,Involuntary,9/28/2021,FINCCCASH,Finance
+10320,Nellis,Alyssa,Cage & Club Cashier,Finance,2014514,9/15/2021,14539359,2,Voluntary,5/10/2022,FINCCCASH,Finance
+10330,Anderson,Keshaun,Count Room Attendant,Finance,2014639,10/20/2021,14459533,2,Involuntary,12/21/2021,FINCOUNTATT,Finance
+10332,Davis,Sophia,Count Room Attendant,Finance,2014641,10/27/2021,14539282,2,Involuntary,1/1/2022,FINCOUNTATT,Finance
+10333,Wade,Lisa,Cage & Club Cashier,Finance,2014642,10/27/2021,14459472,2,Involuntary,12/20/2021,FINCCCASH,Finance
+10350,Lame,Courtney,Cage & Club Cashier,Finance,2014735,12/1/2021,14539674,2,Voluntary,5/28/2022,FINCCCASH,Finance
+10353,Burdick,Megan,Revenue Auditor,Finance,2014746,12/22/2021,14539368,2,Voluntary,5/21/2022,FINAUD,Finance
+10366,Kinney,Melissa,Count Room Manager,Finance,2014858,1/19/2022,14539409,2,Active,,FINCOUNTMAN,Finance
+10367,Alexander,Nichole ,Count Room Attendant,Finance,2014859,1/19/2022,14539407,2,Voluntary,6/14/2022,FINCOUNTATT,Finance
+10368,Poulsen,Katrina,Count Room Attendant,Finance,2014866,1/26/2022,14539701,2,Voluntary,5/6/2022,FINCOUNTATT,Finance
+10371,Addis,Jesse,Cage & Club Cashier,Finance,2014905,2/2/2022,14539389,2,Voluntary,3/9/2022,FINCCCASH,Finance
+10372,Martin,Savana,Cage & Club Shift Manager,Finance,2014715,2/9/2022,14539713,2,Voluntary,10/28/2022,"FINCCCASH,FINCCSHIFT",Finance
+10378,Leigh,Brandon,Count Room Attendant,Finance,2014922,2/9/2022,14539374,2,Voluntary,7/7/2022,FINCOUNTATT,Finance
+10384,Stilabower,Ashley,Cage & Club Cashier,Finance,2014944,2/16/2022,14539380,2,Involuntary,3/25/2022,FINCCCASH,Finance
+10385,Jolly,Rebecca,Count Room Attendant,Finance,2014945,2/16/2022,14539370,2,Involuntary,6/9/2023,FINCOUNTATT,Finance
+10388,Crane,Hunter,Count Room Attendant,Finance,2014967,2/23/2022,14539383,2,Voluntary,3/31/2022,FINCOUNTATT,Finance
+10390,Masterson,Alexander,Main Bank/Employee Window,Finance,2014995,3/2/2022,14539391,2,Voluntary,6/20/2022,FINBANKER,Finance
+10399,Robinson,Tiffany,Cage & Club Cashier,Finance,2015091,3/23/2022,14539414,2,Involuntary,4/21/2022,FINCCCASH,Finance
+10406,Marshman,Jo,Cage & Club Cashier,Finance,2015194,4/13/2022,14539299,2,Voluntary,5/10/2022,FINCCCASH,Finance
+10407,Ladouceur,Deborah,Cage & Club Cashier,Finance,2015195,4/13/2022,14539509,2,Voluntary,4/14/2022,FINCCCASH,Finance
+10412,Wagner,Andrea,Cage & Club Shift Manager,Finance,2015244,4/27/2022,14539485,2,Involuntary,9/24/2024,"FINCCCASH,FINCCSHIFT",Finance
+10412,Wagner,Andrea,Cage & Club Shift Manager,Finance,2015244,1/22/2025,14459455,2,Active - Rehire,,"FINCCCASH,FINCCSHIFT",Finance
+10416,Cook,Andrew,Count Room Attendant,Finance,2015275,5/4/2022,14459517,2,Voluntary,8/18/2022,FINCOUNTATT,Finance
+10417,Highfield,Dustin,Count Room Attendant,Finance,2015276,5/4/2022,14539278,2,Voluntary,8/18/2022,FINCOUNTATT,Finance
+10417,Highfield,Dustin,Count Room Attendant,Finance,2015276,3/12/2025,14539357,2,Voluntary,10/1/2025,FINCOUNTATT,Finance
+10423,Teague,Melissa,Cage & Club Cashier,Finance,2015299,5/18/2022,14539359,2,Involuntary,5/23/2023,FINCCCASH,Finance
+10424,Gosser,Kayla,Count Room Attendant,Finance,2015331,5/18/2022,14539701,2,Active,,FINCOUNTATT,Finance
+10425,Coles,Holly,Cage & Club Cashier,Finance,2015332,5/18/2022,14539268,2,Involuntary,11/22/2022,FINCCCASH,Finance
+10433,Uber,Dawn,Cage & Club Shift Manager,Finance,2015405,6/15/2022,14539617,2,Active,,"FINCCCASH,FINCCSHIFT",Finance
+10440,Williams,Brooke,Cage & Club Cashier,Finance,2015484,6/29/2022,14459181,2,Voluntary,9/10/2022,FINCCCASH,Finance
+10441,Strahan,Mindi,Cage & Club Cashier,Finance,2015485,6/29/2022,14539755,2,Involuntary,7/8/2022,FINCCCASH,Finance
+10450,Fryar,Cheri,Revenue Auditor,Finance,2015536,7/13/2022,14459091,2,Voluntary,9/28/2022,FINAUD,Finance
+10451,Poroj Morales,Jackeline,Count Room Attendant,Finance,2015538,7/13/2022,14539316,2,Voluntary,12/17/2024,FINCOUNTATT,Finance
+10453,Ritchey,Blake,Count Room Attendant,Finance,2015556,7/20/2022,14539374,2,Active,,FINCOUNTATT,Finance
+10457,Wilkinson,Janice,Cage & Club Cashier,Finance,2015615,8/10/2022,14459476,2,Voluntary,8/26/2022,FINCCCASH,Finance
+10463,Dickens,Mason,Count Room Attendant,Finance,2015693,8/24/2022,14539278,2,Voluntary,5/11/2023,FINCOUNTATT,Finance
+10469,Stahl,Blazee,Cage & Club Cashier,Finance,2015740,9/7/2022,14539282,2,Voluntary,3/12/2023,FINCCCASH,Finance
+10471,Henry,Megan,Count Room Attendant,Finance,2015793,9/21/2022,14539564,2,Involuntary,10/3/2022,FINCOUNTATT,Finance
+10486,Eisenhauer,Shelbey,Cage & Club Cashier,Finance,2015957,11/9/2022,14539713,2,Involuntary,1/26/2023,FINCCCASH,Finance
+10486,Eisenhauer,Shelbey,Cage & Club Cashier,Finance,2015957,7/26/2023,14459536,2,Voluntary,10/31/2023,FINCCCASH,Finance
+10493,Gudgen,Taylir,Cage & Club Cashier,Finance,2016056,12/7/2022,14459493,2,Involuntary,1/16/2023,FINCCCASH,Finance
+10494,Humphries,Laterrell,Cage & Club Cashier,Finance,2016057,12/7/2022,14459220,2,Voluntary,1/2/2023,FINCCCASH,Finance
+10500,Madden,Paula,Main Bank/Employee Window,Finance,2016086,1/4/2023,14539299,2,Voluntary,1/23/2023,FINBANKER,Finance
+10508,Schettler,Jasmyn,Cage & Club Cashier,Finance,2016163,1/25/2023,14459478,2,Voluntary,7/5/2023,"FINCCCASH,FINBANKER",Finance
+10510,Ezell,Jennifer,Cage & Club Shift Manager,Finance,2016177,2/1/2023,14539350,2,Voluntary,11/11/2024,"FINCCCASH,FINCCSHIFT",Finance
+10513,Burns,Kathleen,Cage & Club Cashier,Finance,2016212,2/15/2023,14459557,2,Voluntary,8/27/2023,"FINCCCASH,FINBANKER",Finance
+10515,Salas,Joselin,Cage & Club Cashier,Finance,2016227,2/22/2023,14539683,2,Involuntary,7/10/2023,FINCCCASH,Finance
+10517,Curts,Richard,Cage & Club Cashier,Finance,2016235,2/22/2023,14539452,2,Involuntary,8/22/2023,FINCCCASH,Finance
+10519,Thompson,Mary Elle,Cage & Club Cashier,Finance,2016257,3/1/2023,14539390,2,Voluntary,11/9/2023,FINCCCASH,Finance
+10526,Gage-Schwegman,Trenton,Main Bank/Employee Window,Finance,2016324,3/29/2023,14459390,2,Involuntary,4/6/2023,FINBANKER,Finance
+10532,Vagher,Eugene,Count Room Attendant,Finance,2016468,4/26/2023,14459413,2,Voluntary,6/5/2023,FINCOUNTATT,Finance
+10537,Catron,Taylor,Senior Revenue Auditor,Finance,2016489,5/24/2023,14539395,2,Active,,FINSRAUD,Finance
+10539,"Lindbloom, JR",Ryan,Count Room Attendant,Finance,2016589,5/24/2023,14539400,2,Involuntary,8/1/2023,FINCOUNTATT,Finance
+10544,Logan-Downing,Gabrielle,Main Bank/Employee Window,Finance,2016556,5/31/2023,14539748,2,Involuntary,6/3/2023,FINBANKER,Finance
+10545,Cameron,Jaimey,Revenue Auditor,Finance,2016602,5/31/2023,14459385,2,Involuntary,6/28/2023,FINAUD,Finance
+10547,Asmussen,Guy,Main Bank/Employee Window,Finance,2016669,6/28/2023,14459393,2,Involuntary,7/14/2023,FINBANKER,Finance
+10548,Tarter,Samantha,Count Room Attendant,Finance,2016679,6/28/2023,14459392,2,Voluntary,8/2/2023,FINCOUNTATT,Finance
+10553,Avila,Cody,Cage & Club Cashier,Finance,2016771,7/26/2023,14539479,2,Voluntary,10/25/2023,FINCCCASH,Finance
+10555,Yoakam,Patrick,Count Room Attendant,Finance,2016794,7/26/2023,14539391,2,Voluntary,8/22/2023,FINCOUNTATT,Finance
+10556,Merando,Dawson,Revenue Auditor,Finance,2016796,7/26/2023,14459397,2,Voluntary,10/6/2024,FINAUD,Finance
+10561,Ketron,Colton,Count Room Attendant,Finance,2016841,8/9/2023,14459403,2,Involuntary,9/26/2023,FINCOUNTATT,Finance
+10563,White,Clayton,Main Bank/Employee Window,Finance,2016839,8/16/2023,14459372,2,Voluntary,9/10/2023,FINBANKER,Finance
+10570,Marcan-Venson,Carol ,Cage & Club Cashier,Finance,2016920,8/30/2023,14539700,2,Voluntary,3/13/2024,FINCCCASH,Finance
+10573,Jones,Thomas,Cage & Club Cashier,Finance,2016945,9/6/2023,14459451,2,Voluntary,5/16/2024,FINCCCASH,Finance
+10574,Carpenter,Austin,Cage & Club Cashier,Finance,2016950,9/6/2023,14539553,2,Involuntary,12/15/2023,"FINCCCASH,FINBANKER",Finance
+10575,Stout,Ethan,Count Room Attendant,Finance,2016964,9/13/2023,14459370,2,Involuntary,12/5/2023,FINCOUNTATT,Finance
+10601,Reliford,Javon,Count Room Attendant,Finance,2016965,10/25/2023,14539280,2,Voluntary,12/17/2024,FINCOUNTATT,Finance
+10610,Ritchey,Shannon,Cage & Club Cashier,Finance,2017219,11/22/2023,14539752,2,Voluntary,12/1/2023,FINCCCASH,Finance
+10615,DeShazer,Michelle,Main Bank/Employee Window,Finance,2017258,12/6/2023,14459108,2,Involuntary,12/7/2023,"FINCCCASH,FINBANKER",Finance
+10620,Booker,Kenzie,Main Bank/Employee Window,Finance,2017261,12/13/2023,14459398,2,Voluntary,1/25/2024,FINBANKER,Finance
+10623,Smith,Johnna,Cage & Club Cashier,Finance,2017344,1/3/2024,14459411,2,Voluntary,4/13/2024,FINCCCASH,Finance
+10631,Lomshek-Blue,Elijah,Cage & Club Cashier,Finance,2017377,1/24/2024,14539752,2,Voluntary,8/30/2025,FINCCCASH,Finance
+10638,Arthur,John,Cage & Club Cashier,Finance,2017494,2/14/2024,14459317,2,Involuntary,4/28/2024,FINCCCASH,Finance
+10659,Schaeffer,Ginny,Count Room Attendant,Finance,2017642,4/3/2024,14459332,2,Involuntary,2/16/2026,FINCOUNTATT,Finance
+10663,Shelton,Brandon,Cage & Club Cashier,Finance,2017715,4/24/2024,14459355,2,Voluntary,12/24/2024,"FINCCCASH,FINBANKER",Finance
+10674,"Anderson, JR",Kendell,Cage & Club Cashier,Finance,2017802,6/5/2024,14459339,2,Involuntary,6/28/2024,FINCCCASH,Finance
+10681,Plunkett,Amber,Cage & Club Cashier,Finance,2017854,6/12/2024,14459326,2,Involuntary,6/15/2024,FINCCCASH,Finance
+10686,Bonine,Christopher,Revenue Auditor,Finance,2017928,7/3/2024,14459370,2,Active,,FINAUD,Finance
+10689,Cooper,Cassidy,Cage & Club Cashier,Finance,2017971,7/10/2024,14539616,2,Active,,FINCCCASH,Finance
+10690,Peterson,Sarah,Director of Finance,Finance,2017972,7/10/2024,14539504,1,Voluntary,3/26/2026,DIRFIN,Finance
+10696,Williams,Luke,Cage & Club Cashier,Finance,2018007,7/31/2024,14539756,2,Involuntary,9/24/2024,FINCCCASH,Finance
+10697,Poznich,Elizabeth,Cage & Club Cashier,Finance,2018025,7/31/2024,14459447,2,Voluntary,1/25/2026,FINCCCASH,Finance
+10704,Fortine,Amy,Cage & Club Shift Manager,Finance,2018118,9/11/2024,14459345,2,Active,,FINCCSHIFT,Finance
+10706,Chase,Makayla,Cage & Club Cashier,Finance,2018141,9/11/2024,14459385,2,Involuntary,9/16/2024,FINCCCASH,Finance
+10720,Hayslip,Amber,Revenue Auditor,Finance,2018277,10/23/2024,14539485,2,Voluntary,11/8/2024,FINAUD,Finance
+10726,Koehler,Brittany,Cage & Club Shift Manager,Finance,2018322,11/6/2024,14539509,2,Voluntary,2/7/2025,"FINCCCASH,FINCCSHIFT",Finance
+10730,Hegeman,Chase,Revenue Auditor,Finance,2018424,12/11/2024,14539286,2,Involuntary,12/19/2025,FINAUD,Finance
+10732,King,Hayden,Count Room Attendant,Finance,2018422,12/18/2024,14459365,2,Involuntary,3/12/2025,FINCOUNTATT,Finance
+10743,VanGilder,Gavin,Count Room Attendant,Finance,2018592,2/5/2025,14539316,2,Involuntary,2/25/2025,FINCOUNTATT,Finance
+10746,Newberry,Kristin,Cage & Club Cashier,Finance,2018634,2/26/2025,14539366,2,Voluntary,6/27/2025,FINCCCASH,Finance
+10757,Wimberly,Britney,Cage & Club Cashier,Finance,2018785,4/2/2025,14459311,2,Involuntary,5/7/2025,FINCCCASH,Finance
+10765,Chapman,Jaimie,Count Room Attendant,Finance,2018815,4/16/2025,14459306,2,Voluntary,9/6/2025,FINCOUNTATT,Finance
+10767,Mavers,Jase,Count Room Attendant,Finance,2018845,4/23/2025,14459293,2,Voluntary,5/16/2025,FINCOUNTATT,Finance
+10775,Mays,Sadie,Cage & Club Cashier,Finance,2018955,6/4/2025,14459302,2,Voluntary,12/9/2025,FINCCCASH,Finance
+10787,Boone,Brandi,Cage & Club Cashier,Finance,2019210,7/30/2025,14459296,2,Voluntary,11/3/2025,FINCCCASH,Finance
+10802,Raney,John,Cage & Club Cashier,Finance,2019390,9/24/2025,14459313,2,Involuntary,10/20/2025,FINCCCASH,Finance
+10803,Pollard Jr,Travis,Cage & Club Cashier,Finance,2014062,9/24/2025,14459315,2,Involuntary,10/2/2025,FINCCCASH,Finance
+10811,Nelson,Kimberly,Count Room Attendant,Finance,2019460,10/15/2025,14459444,2,Active,,FINCOUNTATT,Finance
+10814,Westhoff,Myka,Count Room Attendant,Finance,2019536,10/29/2025,14459272,2,Involuntary,11/25/2025,FINCOUNTATT,Finance
+10815,McGuire,Hayden,Cage & Club Cashier,Finance,2019553,11/12/2025,14459287,2,Active,,"FINCCCASH,FINBANKER",Finance
+10816,Lewis,Cami,Count Room Attendant,Finance,2019577,11/12/2025,14459462,2,Active,,FINCOUNTATT,Finance
+10819,Francisco,Matthew,Cage & Club Cashier,Finance,2019625,11/19/2025,14459358,2,Voluntary,11/20/2025,"FINCCCASH,FINBANKER",Finance
+10828,Jones,John,Count Room Attendant,Finance,2019966,12/31/2025,14459283,2,Active,,FINCOUNTATT,Finance
+10829,Gillis,Christopher,Cage & Club Cashier,Finance,2020078,1/21/2026,14459355,2,Active,,FINCCCASH,Finance
+10830,Lashbrook,Stephanie,Cage & Club Cashier,Finance,2020088,1/28/2026,14459410,2,Active,,FINCCCASH,Finance
+10834,DeWitt,Falynn,Cage & Club Cashier,Finance,2020131,2/11/2026,14459294,2,Voluntary,2/28/2026,FINCCCASH,Finance
+10836,Cobb,Alisha,Cage & Club Cashier,Finance,2020142,2/11/2026,14459314,2,Resigned,2/15/2026,"FINCCCASH,FINBANKER",Finance
+10838,Lomshek-Blue,Laika,Cage & Club Cashier,Finance,2020166,2/18/2026,14459334,2,Active,,FINCCCASH,Finance
+10841,Graham,Christopher,Revenue Auditor,Finance,2020183,2/18/2026,14539752,2,Active,,FINAUD,Finance
+10842,West,Sierra,Cage & Club Shift Manager,Finance,2012658,2/18/2026,14459314,2,Active,,"FINCCCASH,FINCCSHIFT",Finance
+10844,Xiong,Maleana,Cage & Club Cashier,Finance,2020217,2/25/2026,14459350,2,Voluntary,4/6/2026,FINCCCASH,Finance
+10845,Holt,Brenda,Cage & Club Cashier,Finance,2006249,3/4/2026,14459326,2,Active  ,,FINCCCASH,Finance
+10854,Tucker,Henry,Count Room Attendant,Finance,2020326,4/8/2026,14459317,2,Active,,FINCOUNTATT,Finance
+10855,Baker,Cheyenna,Cage & Club Cashier,Finance,2020342,4/8/2026,14459295,2,Active,,FINCCCASH,Finance

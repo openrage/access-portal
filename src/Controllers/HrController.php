@@ -34,14 +34,12 @@ class HrController extends BaseController
         // Auto-flag any overdue terminations / never-started requests
         $repo->checkAndFlagOverdue();
 
-        $search   = $this->getQuery('search');
-        $page     = max(1, (int)$this->getQuery('page'));
-        $perPage  = 25;
-        $offset   = ($page - 1) * $perPage;
-
-        $rows       = $repo->listWithSearchAndPagination($search, $perPage, $offset);
-        $total      = $repo->countWithSearch($search);
-        $totalPages = (int)ceil($total / $perPage);
+        // Pagination removed — load every request and let table-utils.js
+        // sort/filter client-side. Search param kept for deep-links and
+        // CSV export parity.
+        $search = $this->getQuery('search');
+        $rows   = $repo->listWithSearch($search);
+        $total  = count($rows);
 
         // Upcoming deadlines banner (within 24 h)
         $upcomingDeadlines = $repo->getUpcomingDeadlines(24);
@@ -49,11 +47,7 @@ class HrController extends BaseController
         return $this->render('hr/requests', [
             'rows'              => $rows,
             'search'            => $search,
-            'page'              => $page,
-            'totalPages'        => $totalPages,
             'total'             => $total,
-            'perPage'           => $perPage,
-            'offset'            => $offset,
             'upcomingDeadlines' => $upcomingDeadlines,
         ]);
     }
@@ -1019,23 +1013,16 @@ class HrController extends BaseController
         $pdo  = $this->getPdo();
         $repo = new PersonRepository($pdo);
 
-        $search     = $this->getQuery('search');
-        $page       = max(1, (int)$this->getQuery('page'));
-        $perPage    = 25;
-        $offset     = ($page - 1) * $perPage;
-
-        $rows       = $repo->listTerminatedWithSearchAndPagination($search, $perPage, $offset);
-        $total      = $repo->countTerminatedWithSearch($search);
-        $totalPages = (int)ceil($total / $perPage);
+        // Pagination removed — load every terminated person; table-utils.js
+        // takes over for sort + filter on the client.
+        $search = $this->getQuery('search');
+        $rows   = $repo->listTerminatedWithSearch($search);
+        $total  = count($rows);
 
         return $this->render('hr/terminated-people', [
-            'rows'       => $rows,
-            'search'     => $search,
-            'page'       => $page,
-            'totalPages' => $totalPages,
-            'total'      => $total,
-            'perPage'    => $perPage,
-            'offset'     => $offset,
+            'rows'   => $rows,
+            'search' => $search,
+            'total'  => $total,
         ]);
     }
 
@@ -1226,6 +1213,10 @@ class HrController extends BaseController
         // Strip empty strings so buildWhere ignores them
         $filters = array_filter($filters, fn($v) => $v !== '');
 
+        // Audit log keeps server-side pagination — entries grow without
+        // bound and we don't want to ship 50k+ rows to the browser. The
+        // per-page sort + column filter from table-utils.js applies to
+        // the visible page; the form filters above narrow the dataset.
         $perPage    = 50;
         $page       = max(1, (int)$this->getQuery('page'));
         $offset     = ($page - 1) * $perPage;

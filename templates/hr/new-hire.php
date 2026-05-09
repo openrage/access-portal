@@ -24,9 +24,9 @@ $preselectedJcIds = array_map('intval', $old['job_codes'] ?? []);
 
     <div class="form-section-header">Employee Information</div>
 
-    <div style="display:grid;grid-template-columns:1fr 1fr;gap:0 24px">
+    <div class="form-grid-2">
         <div class="form-group">
-            <label>First Name <span style="color:#dc3545">*</span></label>
+            <label>First Name <span class="required">*</span></label>
             <input type="text" name="first_name" value="<?= htmlspecialchars($old['first_name'] ?? '') ?>" required>
             <?php if (!empty($errors['first_name'])): ?>
                 <div class="field-error"><?= htmlspecialchars(implode(' ', $errors['first_name'])) ?></div>
@@ -34,7 +34,7 @@ $preselectedJcIds = array_map('intval', $old['job_codes'] ?? []);
         </div>
 
         <div class="form-group">
-            <label>Last Name <span style="color:#dc3545">*</span></label>
+            <label>Last Name <span class="required">*</span></label>
             <input type="text" name="last_name" value="<?= htmlspecialchars($old['last_name'] ?? '') ?>" required>
             <?php if (!empty($errors['last_name'])): ?>
                 <div class="field-error"><?= htmlspecialchars(implode(' ', $errors['last_name'])) ?></div>
@@ -42,7 +42,7 @@ $preselectedJcIds = array_map('intval', $old['job_codes'] ?? []);
         </div>
 
         <div class="form-group">
-            <label>Badge Number <span style="color:#dc3545">*</span></label>
+            <label>Badge Number <span class="required">*</span></label>
             <input type="text" name="badge_number" inputmode="numeric"
                    value="<?= htmlspecialchars($old['badge_number'] ?? '') ?>"
                    required pattern="\d{7}" maxlength="7" placeholder="7 digits">
@@ -52,7 +52,7 @@ $preselectedJcIds = array_map('intval', $old['job_codes'] ?? []);
         </div>
 
         <div class="form-group">
-            <label>Prox Card Number <span style="color:#dc3545">*</span></label>
+            <label>Prox Card Number <span class="required">*</span></label>
             <input type="text" name="prox_card_number" inputmode="numeric"
                    value="<?= htmlspecialchars($old['prox_card_number'] ?? '') ?>"
                    required pattern="\d{8}" maxlength="8" placeholder="8 digits">
@@ -62,20 +62,17 @@ $preselectedJcIds = array_map('intval', $old['job_codes'] ?? []);
         </div>
     </div>
 
-    <!-- Effective Date — prominent callout -->
-    <div style="background:#ebf8ff;border:1px solid #bee3f8;border-left:4px solid #3182ce;border-radius:6px;padding:14px 18px;margin-bottom:18px">
-        <div style="font-size:0.78rem;font-weight:700;color:#2b6cb0;text-transform:uppercase;letter-spacing:.5px;margin-bottom:6px">
-            &#128197; Start / Effective Date
-        </div>
+    <div class="callout callout-info">
+        <div class="callout-title">&#128197; Start / Effective Date</div>
         <div class="form-group" style="margin-bottom:0">
-            <label style="font-weight:700">Start Date <span style="color:#dc3545">*</span></label>
+            <label style="font-weight:700">Start Date <span class="required">*</span></label>
             <input type="date" name="effective_date" value="<?= htmlspecialchars($old['effective_date'] ?? '') ?>" required
                    style="max-width:220px;font-size:1rem;font-weight:600">
             <?php if (!empty($errors['effective_date'])): ?>
                 <div class="field-error"><?= htmlspecialchars(implode(' ', $errors['effective_date'])) ?></div>
             <?php endif; ?>
         </div>
-        <div style="font-size:0.82rem;color:#2b6cb0;margin-top:6px">
+        <div class="text-sm" style="margin-top:8px">
             Access provisioning should be completed by this date. HR can mark the request
             <strong>Never Started</strong> from the request detail page if the employee does not report.
         </div>
@@ -89,9 +86,9 @@ $preselectedJcIds = array_map('intval', $old['job_codes'] ?? []);
             Select one or more departments to filter the job code list. The first selected department will be assigned to the employee.
         </div>
         <?php if (!empty($departments)): ?>
-        <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:6px 16px">
+        <div class="form-grid-auto">
             <?php foreach ($departments as $dept): ?>
-            <label style="display:flex;align-items:center;gap:8px;padding:6px 10px;border-radius:4px;border:1px solid #e5e9f0;background:#fafbfc;cursor:pointer;user-select:none">
+            <label class="check-tile">
                 <input type="checkbox" name="department_ids[]" class="dept-check"
                        value="<?= $dept['department_id'] ?>"
                        <?= in_array((int)$dept['department_id'], $checkedDeptIds, true) ? 'checked' : '' ?>>
@@ -100,14 +97,14 @@ $preselectedJcIds = array_map('intval', $old['job_codes'] ?? []);
             <?php endforeach; ?>
         </div>
         <?php else: ?>
-            <p style="color:#888;font-style:italic;margin:0">No departments configured yet.</p>
+            <p class="text-muted" style="margin:0;font-style:italic">No departments configured yet.</p>
         <?php endif; ?>
     </div>
 
     <div class="form-section-header" style="margin-top:0">Position Assignment</div>
 
     <div class="form-group">
-        <label>Position(s) <span style="color:#dc3545">*</span></label>
+        <label>Position(s) <span class="required">*</span></label>
         <select name="job_codes[]" id="jc_select" multiple required class="multi-select">
             <?php foreach ($jobCodes as $jc):
                 $id       = (int)$jc['job_code_id'];

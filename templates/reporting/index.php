@@ -12,10 +12,20 @@ $hires = (int)($turnoverSummary['total_hires'] ?? 0);
 $terms = (int)($turnoverSummary['total_terminations'] ?? 0);
 ?>
 
-<div style="display:flex;align-items:baseline;justify-content:space-between;flex-wrap:wrap;gap:12px;margin-bottom:28px">
+<div style="display:flex;align-items:baseline;justify-content:space-between;flex-wrap:wrap;gap:12px;margin-bottom:20px">
     <h2 style="margin:0">Reports</h2>
     <span style="color:#888;font-size:0.88rem">Select a report to view details and export</span>
 </div>
+
+<!-- Executive Summary shortcut -->
+<a href="/reports/executive" style="display:flex;align-items:center;gap:14px;background:linear-gradient(135deg,#2b6cb0,#2c5282);border-radius:10px;padding:18px 22px;text-decoration:none;color:#fff;margin-bottom:28px">
+    <span style="font-size:1.8rem">&#9733;</span>
+    <div style="flex:1">
+        <div style="font-size:1rem;font-weight:700;margin-bottom:2px">Executive Summary Dashboard</div>
+        <div style="font-size:0.83rem;opacity:0.85">One-page overview with charts: headcount, turnover, compliance, and access control KPIs</div>
+    </div>
+    <span style="font-size:1.4rem;opacity:0.7">&#8250;</span>
+</a>
 
 <!-- ============================================================
      SECTION 1 — HR REPORTS

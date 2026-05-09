@@ -14,6 +14,7 @@ use App\Controllers\PersonController;
 use App\Controllers\ReportingController;
 use App\Controllers\AlertController;
 use App\Controllers\UserManagementController;
+use App\Controllers\EmailNotificationsController;
 
 // Start Session
 $sessionCfg = require __DIR__ . '/../config/session.php';
@@ -59,9 +60,11 @@ $router->get("/admin", [HomeController::class, 'admin']);
 // ========================
 // Admin Routes
 // ========================
-$router->get("/admin/access-matrix", [AdminController::class, 'accessMatrix']);
-$router->get("/admin/edit-access-matrix", [AdminController::class, 'editAccessMatrix']);
-$router->post("/admin/update-access-matrix", [AdminController::class, 'updateAccessMatrix']);
+$router->get("/admin/access-matrix",            [AdminController::class, 'accessMatrix']);
+$router->get("/admin/access-matrix/full",       [AdminController::class, 'accessMatrixFull']);
+$router->post("/admin/access-matrix/save",      [AdminController::class, 'saveAccessMatrixJobCode']);
+$router->get("/admin/edit-access-matrix",       [AdminController::class, 'editAccessMatrix']);
+$router->post("/admin/update-access-matrix",    [AdminController::class, 'updateAccessMatrix']);
 
 // Systems
 $router->get("/admin/systems", [AdminController::class, 'systems']);
@@ -98,9 +101,11 @@ $router->post("/admin/delete-department", [AdminController::class, 'deleteDepart
 $router->get("/admin/reconciliation", [AdminController::class, 'reconciliation']);
 $router->post("/admin/run-reconciliation", [AdminController::class, 'runReconciliation']);
 $router->post("/admin/reconciliation/link", [AdminController::class, 'reconciliationLink']);
+$router->post("/admin/reconciliation/mark-correct", [AdminController::class, 'reconciliationMarkCorrect']);
 $router->post("/admin/reconciliation/bulk-link", [AdminController::class, 'reconciliationBulkLink']);
 $router->post("/admin/reconciliation/unlink", [AdminController::class, 'reconciliationUnlink']);
 $router->post("/admin/reconciliation/set-service-account", [AdminController::class, 'reconciliationSetServiceAccount']);
+$router->post("/admin/reconciliation/clear-all", [AdminController::class, 'reconciliationClearAll']);
 $router->get("/admin/people/search", [AdminController::class, 'peopleSearch']);
 
 // Connector Mappings
@@ -129,6 +134,18 @@ $router->post("/admin/users/create", [UserManagementController::class, 'createUs
 $router->get("/admin/users/edit",    [UserManagementController::class, 'editUserForm']);
 $router->post("/admin/users/update", [UserManagementController::class, 'updateUser']);
 $router->post("/admin/users/delete", [UserManagementController::class, 'deleteUser']);
+
+// Email Notifications
+$router->get("/admin/email-notifications",                       [EmailNotificationsController::class, 'index']);
+$router->get("/admin/email-notifications/edit",                  [EmailNotificationsController::class, 'editForm']);
+$router->post("/admin/email-notifications/toggle",               [EmailNotificationsController::class, 'toggleEvent']);
+$router->post("/admin/email-notifications/groups/add",           [EmailNotificationsController::class, 'addGroup']);
+$router->post("/admin/email-notifications/groups/update",        [EmailNotificationsController::class, 'updateGroup']);
+$router->post("/admin/email-notifications/groups/toggle",        [EmailNotificationsController::class, 'toggleGroup']);
+$router->post("/admin/email-notifications/groups/delete",        [EmailNotificationsController::class, 'deleteGroup']);
+$router->post("/admin/email-notifications/recipients/add",       [EmailNotificationsController::class, 'addRecipient']);
+$router->post("/admin/email-notifications/recipients/delete",    [EmailNotificationsController::class, 'deleteRecipient']);
+$router->post("/admin/email-notifications/recipients/toggle",    [EmailNotificationsController::class, 'toggleRecipient']);
 
 // AD Group Sync
 $router->get("/admin/ad-sync",                       [UserManagementController::class, 'adSync']);
@@ -181,6 +198,7 @@ $router->get("/hr/audit-log/export", [HrController::class, 'exportAuditLog']);
 // Reporting Routes
 // ========================
 $router->get("/reports",                          [ReportingController::class, 'index']);
+$router->get("/reports/executive",                [ReportingController::class, 'executiveSummary']);
 $router->get("/reports/turnover",                 [ReportingController::class, 'turnoverReport']);
 $router->get("/reports/turnover/export",          [ReportingController::class, 'turnoverExport']);
 $router->get("/reports/anniversaries",            [ReportingController::class, 'anniversariesReport']);
@@ -209,6 +227,14 @@ $router->get("/dbcheck", function () use ($getPdo) {
     $now = $pdo->query("select now()")->fetchColumn();
     return new Response(200, ["Content-Type" => "text/plain; charset=utf-8"], "DB OK: {$now}\n");
 });
+
+// ========================
+// Module Engine
+// ========================
+// Discover modules under /modules and register their routes/menu items/widgets.
+// Modules cannot override core routes — module routes must live under /m/{key}/.
+\App\Core\ModuleEngine::boot();
+\App\Core\ModuleEngine::applyRoutes($router);
 
 // Dispatch the request
 $response = $router->dispatch(

@@ -1,0 +1,228 @@
+employee_number,last_name,first_name,job_title,department,badge_number,hire_date,prox_card,license_level,status,term_date,job_codes,departments
+3,Bartelson,Chad,Director of Security & Facilities,Security,2001108,10/3/2016,14459259,1,Voluntary,7/12/2018,DIRSEC,Security
+16,Porritt,Bryan,Security Manager,Security,2008775,12/19/2016,14459223,2,Voluntary,5/30/2018,SECMAN,Security
+21,Adams,Joseph,Director of Security & Facilities,Security,2008776,1/4/2017,14459219,1,Active,,DIRSEC,Security
+22,Zachary,Amber,Security Officer,Security,2008846,1/4/2017,14459111,2,Voluntary,9/15/2023,SECOFF,Security
+31,Hedrick,Joshua,Security Officer,Security,2008933,1/26/2017,14459210,2,Voluntary,6/25/2017,SECOFF,Security
+32,Bolinger,Levion,Security Officer,Security,2008892,1/26/2017,14459209,2,Voluntary,9/25/2017,SECOFF,Security
+50,Crihfield,Daniel,Security Shift Manager,Security,2009134,2/9/2017,14459066,2,Involuntary,7/5/2017,SECSHM,Security
+70,Thomas,Randel,Security Officer,Security,2008982,2/20/2017,14459172,2,Active,,SECOFF,Security
+71,Christeson,Damian,Security Shift Manager,Security,2009029,2/20/2017,14459171,2,Voluntary,6/18/2021,"SECOFF,SECSHM",Security
+72,Wammack,Robert,Security Shift Manager,Security,2009033,2/20/2017,14459170,2,Voluntary,3/5/2018,"SECOFF,SECSHM",Security
+74,Poor,Jodi,Security Officer,Security,2009028,2/20/2017,14459168,2,Voluntary,4/4/2017,SECOFF,Security
+76,Miller,William,Security Shift Manager,Security,2008970,2/20/2017,14459166,2,Voluntary,7/22/2020,SECSHM,Security
+78,Aeschliman,Brandon,Security Officer,Security,2008893,2/20/2017,14459092,2,Voluntary,3/2/2017,SECOFF,Security
+161,Moyer,Ralph,Security Officer,Security,2009166,8/31/2017,14539707,2,Active - Rehire,,SECOFF,Security
+193,Kline,Michael,Security Officer,Security,2009067,3/4/2017,14539675,2,Voluntary,7/28/2017,SECOFF,Security
+193,Kline,Michael,Security Officer,Security,2009067,8/5/2017,14539675,2,Voluntary,3/21/2018,SECOFF,Security
+194,Pedrino,Clayton,Security Officer,Security,2009129,3/4/2017,14539674,2,Voluntary,4/18/2017,SECOFF,Security
+195,Davidson,James,Security Officer,Security,2009114,3/4/2017,14539673,2,Voluntary,5/25/2017,SECOFF,Security
+196,Park,Jeffrey,Security Officer,Security,2009121,3/4/2017,14539672,2,Involuntary,5/6/2019,SECOFF,Security
+197,Meck,Shannon,Security Officer,Security,2009119,3/4/2017,14539671,2,Voluntary,7/30/2017,SECOFF,Security
+197,Meck,Shannon,Security Officer,Security,2009119,2/21/2018,14539748,2,Voluntary ,6/1/2019,SECOFF,Security
+198,Abbott,Christian,Security Shift Manager,Security,2009136,3/4/2017,14539670,2,Involuntary,4/9/2019,"SECOFF,SECSHM",Security
+200,Dean,William,Security Shift Manager,Security,2009227,3/4/2017,14539668,2,Voluntary,10/31/2018,SECSHM,Security
+202,Lair,John,Security Officer,Security,2009074,3/4/2017,14539666,2,Voluntary,8/18/2017,SECOFF,Security
+203,Pommier,Randal,Security Manager,Security,2009126,3/4/2017,14459565,2,Voluntary,1/1/2025,SECMAN,Security
+204,Jones,Alex,Security Shift Manager,Security,2009115,3/4/2017,14459564,2,Voluntary,10/30/2017,"SECOFF,SECSHM",Security
+206,Burroughs,Robert,Security Officer,Security,2009161,10/10/2018,14539682,2,Voluntary,2/7/2019,SECOFF,Security
+222,Scott,Nicholas,Security Officer,Security,2008927,3/11/2017,14459547,2,Voluntary,4/14/2017,SECOFF,Security
+229,Crawford,Kevin,Security Officer,Security,2008996,3/5/2017,14459542,2,Voluntary,9/22/2017,SECOFF,Security
+281,Doff-Sotta,Christopher,Security Officer,Security,2009390,3/11/2017,14459506,2,Voluntary,10/7/2017,SECOFF,Security
+282,Charles,Cindy,Security Shift Manager,Security,2009324,3/11/2017,14459505,2,Voluntary,8/13/2018,"SECOFF,SECSHM",Security
+293,McCool,Teresa,Security Officer,Security,2009187,3/11/2017,14459495,2,Voluntary,8/3/2017,SECOFF,Security
+332,Gade,James,Security Shift Manager,Security,2009367,3/12/2017,14539309,2,Involuntary,6/15/2018,"SECOFF,SECSHM",Security
+366,Spencer,Jason,Security Officer,Security,2009402,3/18/2017,14539300,2,Voluntary,7/26/2017,SECOFF,Security
+396,McCabe,Spencer,Security Officer,Security,2009393,3/18/2017,14539343,2,Voluntary,7/3/2017,SECOFF,Security
+405,McKellep,Brendon,Security Officer,Security,2009520,3/25/2017,14539335,2,Involuntary,6/6/2017,SECOFF,Security
+406,Stapelkamp,Zoie,Security Officer,Security,2009519,3/25/2017,14539334,2,Voluntary,1/24/2018,SECOFF,Security
+407,Browne,Colton,Security Officer,Security,2009506,3/25/2017,14539333,2,Voluntary,5/11/2017,SECOFF,Security
+451,Reid,Timothy,Security Officer,Security,2009644,8/2/2023,14459402,2,Involuntary,9/21/2023,SECOFF,Security
+452,Gravett,Chandler,Security Officer,Security,2009658,5/3/2017,14539464,2,Voluntary,12/12/2017,SECOFF,Security
+459,Stevens,Jack,Security Officer,Security,2009698,1/8/2020,14539763,2,Voluntary,2/11/2020,SECOFF,Security
+459,Stevens,Jack,Security Officer,Security,2009698,4/3/2024,14459335,2,Involuntary,5/18/2024,SECOFF,Security
+463,Kinney,Terrance,Security Officer,Security,2009721,5/10/2017,14539453,2,Voluntary,7/28/2017,SECOFF,Security
+464,Redmond,Brandon,Security Officer,Security,2009695,5/10/2017,14539454,2,Voluntary,10/17/2017,SECOFF,Security
+465,Stone,Michael,Security Officer,Security,2009720,5/17/2017,14539451,2,Voluntary,7/6/2017,SECOFF,Security
+470,Sanders,Timothy,Security Officer,Security,2009851,6/21/2017,14539433,2,Voluntary,4/1/2019,SECOFF,Security
+471,Baker,Alisha,Security Officer,Security,2009890,7/5/2017,14539434,2,Voluntary,5/2/2018,SECOFF,Security
+475,Turnbull,Randall,Security Officer,Security,2009964,7/19/2017,14539440,2,Voluntary,8/23/2017,SECOFF,Security
+476,Rush,Mathew,Security Officer,Security,2009965,7/19/2017,14539439,2,Voluntary,3/31/2018,SECOFF,Security
+478,Tate,Donnie,Security Officer,Security,2010005,8/2/2017,14539442,2,Voluntary,9/22/2017,SECOFF,Security
+478,Tate,Donnie,Security Shift Manager,Security,2010005,9/19/2018,14459541,2,Voluntary,5/21/2020,SECSHM,Security
+482,Barton,James,Security Officer,Security,2010043,8/9/2017,14539446,2,Voluntary,8/13/2017,SECOFF,Security
+483,Jackson,Alvin,Security Officer,Security,2010068,8/18/2017,14539447,2,Voluntary,3/22/2018,SECOFF,Security
+485,O'Connor,Kyle,Security Officer,Security,2010133,9/8/2017,14539429,2,Involuntary,12/18/2017,SECOFF,Security
+486,Price,Chase,Security Officer,Security,2010167,9/13/2017,14459169,2,Involuntary,10/9/2017,SECOFF,Security
+492,Robinson,Nicholas,Security Officer,Security,2010288,10/18/2017,14539709,2,Involuntary,11/19/2017,SECOFF,Security
+501,Evans-Heston,Jessica,Security Officer,Security,2010332,11/8/2017,14539277,2,Voluntary,2/21/2018,SECOFF,Security
+504,Carriker,Joseph,Security Officer,Security,2010349,11/9/2017,14459491,2,Voluntary,3/7/2018,SECOFF,Security
+524,Wright,Thomas,Security Officer,Security,2010474,12/20/2017,14539348,2,Voluntary,8/1/2018,SECOFF,Security
+525,Muathe,Quincy,Security Officer,Security,2010476,12/20/2017,14539432,2,Voluntary,5/3/2018,SECOFF,Security
+526,Oldham,John,Security Officer,Security,2010486,12/20/2017,14459188,2,Voluntary ,2/16/2018,SECOFF,Security
+533,Rogers,James,Security Officer,Security,2010505,12/27/2017,14539339,2,Voluntary,9/4/2019,SECOFF,Security
+535,Hart,Dawn,Security Officer,Security,2010525,12/27/2017,14459180,2,Involuntary,1/18/2018,SECOFF,Security
+536,Samuel,Amberly,Security Officer,Security,2010524,1/3/2018,14539667,2,Voluntary,4/24/2018,SECOFF,Security
+539,Thomas,Ronald,Security Officer,Security,2010532,1/10/2018,14459541,2,Voluntary,8/30/2018,SECOFF,Security
+564,Addison,Jonathan,Security Officer,Security,2010823,4/11/2018,14459083,2,Voluntary,4/24/2018,SECOFF,Security
+568,Mynatt,Clifford,Security Officer,Security,2010846,4/18/2018,14539514,2,Involuntary,3/9/2021,SECOFF,Security
+569,Atencio,Carol,Security Officer,Security,2010847,4/18/2018,14459524,2,Involuntary,1/5/2021,SECOFF,Security
+576,Long,Zachary,Security Officer,Security,2010895,4/25/2018,14539337,2,Involuntary,1/17/2019,SECOFF,Security
+579,Montfort,Garland,Security Officer,Security,2010913,5/2/2018,14459083,2,Involuntary,2/18/2020,SECOFF,Security
+585,Burton,Jennifer,Security Officer,Security,2010946,5/9/2018,14539434,2,Voluntary,6/8/2018,SECOFF,Security
+588,Ireland,Jason,Security Officer,Security,2010974,5/23/2018,14459537,2,Involuntary,10/17/2018,SECOFF,Security
+591,Krahling,Sean,Security Shift Manager,Security,2010975,5/30/2018,14539439,2,Voluntary,2/28/2019,SECSHM,Security
+605,Ciotti,Jessie,Security Officer,Security,2011101,6/27/2018,14459116,2,Involuntary,8/2/2018,SECOFF,Security
+606,Boyce,Charles,Security Officer,Security,2011102,6/27/2018,14539352,2,Voluntary,2/20/2019,SECOFF,Security
+607,Smith,Mary,Security Officer,Security,2011100,6/27/2018,14539350,2,Voluntary,7/24/2018,SECOFF,Security
+609,Wilson,Darius,Security Officer,Security,2011127,7/18/2018,14539331,2,Voluntary,1/15/2019,SECOFF,Security
+609,Wilson,Darius,Security Shift Manager,Security,2011127,11/5/2025,14459458,2,Voluntary,2/26/2026,"SECOFF,SECSHM",Security
+636,Gideon,Stephen,Security Officer,Security,2011308,8/29/2018,14459505,2,Voluntary,4/18/2019,SECOFF,Security
+636,Gideon,Stephen,Security Officer,Security,2011308,9/20/2019,14539756,2,Voluntary ,5/16/2020,SECOFF,Security
+641,Hixon,Cortney,Security Officer,Security,2011373,7/14/2021,14539735,2,Voluntary,7/18/2021,SECOFF,Security
+656,Shouse,Jessica,Security Officer,Security,2011514,10/24/2018,14539361,2,Voluntary,8/3/2020,SECOFF,Security
+666,Wyatt,Lois,Security Officer,Security,2011561,11/14/2018,14539438,2,Voluntary,11/27/2018,SECOFF,Security
+668,Schnaufer,Matthew,Security Officer,Security,2011593,11/21/2018,14539692,2,Voluntary,5/15/2019,SECOFF,Security
+674,Moore,Bailey,Security Officer,Security,2011608,11/28/2018,14539668,2,Voluntary,5/24/2019,SECOFF,Security
+675,Faucett,Ricky,Security Officer,Security,2011635,12/12/2018,14459073,2,Involuntary,2/19/2019,SECOFF,Security
+693,Lloyd,Dakota,Security Officer,Security,2011799,1/30/2019,14459217,2,Voluntary,4/12/2019,SECOFF,Security
+695,Karnes,Tyler,Security Officer,Security,2011843,2/6/2019,14539305,2,Voluntary,1/9/2020,SECOFF,Security
+698,O'Dwyer,Jacob,Security Officer,Security,2011864,2/6/2019,14539425,2,Voluntary,4/9/2019,SECOFF,Security
+698,O'Dwyer,Jacob,Security Officer,Security,2011864,7/24/2019,14539290,2,Involuntary ,9/25/2019,SECOFF,Security
+706,Reynolds,Kansas,Security Officer,Security,2001866,2/20/2019,14539712,2,Voluntary,7/17/2019,SECOFF,Security
+721,McKee,Kenneth,Security Officer,Security,2011976,3/13/2019,14459067,2,Voluntary,5/18/2019,SECOFF,Security
+733,Carroll,Tyler,Security Officer,Security,2012186,5/1/2019,14459109,2,Voluntary,7/24/2019,SECOFF,Security
+735,Hayward,Deon,Security Officer,Security,2012117,5/1/2019,14539291,2,Active,,SECOFF,Security
+739,Curran ,Erica,Security Officer,Security,2012213,5/8/2019,14539433,2,Involuntary,5/10/2019,SECOFF,Security
+743,Stephenson,Todd,Security Officer,Security,2012248,5/15/2019,14459133,2,Voluntary,5/18/2019,SECOFF,Security
+744,Young,Kendrick,Security Officer,Security,2012249,5/15/2019,14459066,2,Involuntary,7/16/2019,SECOFF,Security
+746,Brown,Jeremy,Security Officer,Security,2012309,5/29/2019,14459204,2,Voluntary,9/11/2019,SECOFF,Security
+757,Hartman,Austin,Security Officer,Security,2012367,6/12/2019,14539704,2,Voluntary,6/25/2019,SECOFF,Security
+10063,Main,Diana,Security Officer,Security,2003580,5/22/2019,14539695,2,Voluntary,9/9/2019,SECOFF,Security
+10063,Main,Diana,Security Officer,Security,2003580,3/17/2021,14539273,2,Voluntary,4/13/2021,SECOFF,Security
+10069,Venson,Gilbert,Security Officer,Security,2012310,5/29/2019,14539433,2,Voluntary,12/9/2025,SECOFF,Security
+10069,Venson,Gilbert,Security Officer,Security,2012310,4/22/2026,14539573,2,Active - Rehire,,SECOFF,Security
+10096,McColm,Darren,Security Officer,Security,2012440,7/3/2019,14539454,2,Active,,SECOFF,Security
+10102,Farias-Arevalo,Miguel,Security Officer,Security,2012497,7/10/2019,14539686,2,Involuntary,9/4/2019,SECOFF,Security
+10120,Ruddick,Chad,Security Officer,Security,2012605,8/7/2019,14539712,2,Voluntary,8/29/2019,SECOFF,Security
+10124,Hardwick,Justin,Security Officer,Security,2011169,8/21/2019,14539700,2,Voluntary,8/28/2019,SECOFF,Security
+10127,McBride,Brady,Security Officer,Security,2012661,8/21/2019,14459471,2,Voluntary,10/28/2019,SECOFF,Security
+10129,McCloud,Billie,Security Officer,Security,2012705,9/4/2019,14539339,2,Active,,SECOFF,Security
+10136,Hardison,Christopher,Security Officer,Security,2012786,9/25/2019,14539445,2,Voluntary,10/1/2019,SECOFF,Security
+10137,Elder,Abraham,Security Officer,Security,2012787,9/25/2019,14539695,2,Voluntary,12/11/2019,SECOFF,Security
+10139,Smithson,Jaymie,Security Shift Manager,Security,2012762,10/2/2019,14459104,2,Voluntary,6/21/2021,"SECOFF,SECSHM",Security
+10141,Carson,Haddi,Security Officer,Security,2012845,10/16/2019,14539511,2,Involuntary,1/9/2020,SECOFF,Security
+10142,Winebrenner,Blaine,Security Officer,Security,2012846,10/16/2019,14459479,2,Voluntary,11/16/2019,SECOFF,Security
+10144,Dunivan,Sarah,Security Officer,Security,2012865,10/23/2019,14459108,2,Voluntary,9/27/2020,SECOFF,Security
+10146,Ashbacher,Nicholas,Security Officer,Security,2012912,11/6/2019,14539335,2,Voluntary,10/10/2020,SECOFF,Security
+10146,Ashbacher,Nicholas,Security Shift Manager,Security,2012912,2/3/2021,14459209,2,Active - Rehire,,SECSHM,Security
+10151,Hammond,Anthony,Security Officer,Security,2012987,11/27/2019,14459479,2,Involuntary,6/16/2020,SECOFF,Security
+10152,Simmons,Jacob,Security Officer,Security,2012988,11/27/2019,14539513,2,Voluntary,6/30/2020,SECOFF,Security
+10156,Fredricks,Danthony,Security Officer,Security,2013030,12/11/2019,14539307,2,Involuntary,12/28/2019,SECOFF,Security
+10167,Perry,James,Security Officer,Security,2013097,1/8/2020,14459102,2,Voluntary,6/2/2020,SECOFF,Security
+10168,Stevens ,Aaron,Security Officer,Security,2013098,1/8/2020,14459486,2,Voluntary,1/9/2020,SECOFF,Security
+10171,Newcomb,Ryan,Security Officer,Security,2013131,1/15/2020,14539307,2,Voluntary ,6/10/2020,SECOFF,Security
+10176,Ring ,Bryce,Security Officer,Security,2013148,1/29/2020,14459174,2,Voluntary,5/21/2020,SECOFF,Security
+10179,Brumback,Joshua,Security Officer,Security,2013161,2/5/2020,14459125,2,Voluntary,5/20/2020,SECOFF,Security
+10181,Donaldson,Jason,Security Manager,Security,2013245,2/26/2020,14459532,2,Active,,SECMAN,Security
+10188,Lowman,James,Security Officer,Security,2013322,3/11/2020,14539445,2,Voluntary,8/15/2020,SECOFF,Security
+10191,Jefferis,Joseph,Security Shift Manager,Security,2013372,6/10/2020,14539674,2,Voluntary,5/14/2021,"SECOFF,SECSHM",Security
+10197,Koblas,Kimberly,Security Officer,Security,2013408,7/8/2020,14459497,2,Involuntary,8/4/2020,SECOFF,Security
+10198,Avalos,Gershom,Security Officer,Security,2013420,7/15/2020,14459100,2,Voluntary,10/21/2020,SECOFF,Security
+10199,Munger,Broc,Security Officer,Security,2013421,7/15/2020,14539676,2,Voluntary,7/17/2020,SECOFF,Security
+10203,Thomas,Caleb,Security Officer,Security,2013444,8/12/2020,14539331,2,Voluntary,7/31/2021,SECOFF,Security
+10206,Becker,Samantha,Security Officer,Security,2013190,8/19/2020,14539364,2,Voluntary,2/5/2021,SECOFF,Security
+10207,Bardwell,Elwood,Security Officer,Security,2013476,8/26/2020,14539340,2,Voluntary,1/3/2021,SECOFF,Security
+10210,Rosete III,Ramiro,Security Officer,Security,2013475,9/2/2020,14539285,2,Voluntary,11/18/2020,SECOFF,Security
+10221,Anderson,Levi,Security Officer,Security,2013548,10/7/2020,14539763,2,Involuntary,10/12/2020,SECOFF,Security
+10221,Anderson,Levi,Security Officer,Security,2013548,10/26/2020,14539442,2,Voluntary,11/28/2021,SECOFF,Security
+10222,Florence,Sheila,Security Officer,Security,2013549,10/7/2020,14459255,2,Involuntary,10/20/2020,SECOFF,Security
+10225,Simons,Dustin,Security Officer,Security,2013595,10/28/2020,14459503,2,Voluntary,2/11/2022,SECOFF,Security
+10231,Crumpacker,Derek,Security Officer,Security,2013660,12/2/2020,14459120,2,Voluntary,8/26/2021,SECOFF,Security
+10235,Leftwich,Kegan,Security Officer,Security,2013690,12/23/2020,14459087,2,Voluntary,1/3/2021,SECOFF,Security
+10243,Saling,William,Security Officer,Security,2013783,1/27/2021,14539511,2,Voluntary,12/31/2021,SECOFF,Security
+10244,Tureaud,Matthew,Security Shift Manager,Security,2013784,1/27/2021,14459170,2,Voluntary,12/29/2021,"SECOFF,SECSHM",Security
+10248,Warstler,Colton,Security Officer,Security,2013829,2/24/2021,14539512,2,Voluntary,3/20/2021,SECOFF,Security
+10257,Malle,Brandon,Security Officer,Security,2014045,4/28/2021,14539423,2,Voluntary,12/18/2024,SECOFF,Security
+10259,Reed,Ralph,Security Officer,Security,2014068,5/5/2021,14539748,2,Voluntary,8/27/2022,SECOFF,Security
+10260,Baggs,Corwin,Security Officer,Security,2014085,5/12/2021,14539280,2,Involuntary,6/1/2021,SECOFF,Security
+10287,Geier,Sandra,Security Officer,Security,2014271,6/30/2021,14539686,2,Voluntary,7/2/2021,SECOFF,Security
+10299,Cowen,Brenden,Security Shift Manager,Security,2014327,1/18/2023,14459365,2,Involuntary,11/26/2024,"SECOFF,SECSHM",Security
+10300,Jorgensen,Doris,Security Officer,Security,2014373,7/31/2021,14459504,2,Voluntary,10/26/2021,SECOFF,Security
+10301,Peterson,Jacob,Security Officer,Security,2014375,7/31/2021,14539305,2,Voluntary,8/2/2021,SECOFF,Security
+10301,Peterson,Jacob,Security Officer,Security,2014375,10/23/2024,14459318,2,Voluntary ,10/25/2024,SECOFF,Security
+10302,Ripple,Jonathan,Security Shift Manager,Security,2014381,7/31/2021,14539703,2,Voluntary,3/27/2026,SECSHM,Security
+10307,Ripple,Steven ,Security Officer,Security,2014411,8/18/2021,14539327,2,Involuntary,10/6/2021,SECOFF,Security
+10312,Freeman,Eric,Security Officer,Security,2014459,8/25/2021,14459552,2,Active,,SECOFF,Security
+10313,Gillette,Gage,Security Officer,Security,2014461,8/25/2021,14539429,2,Voluntary,10/24/2021,SECOFF,Security
+10328,Hughes,Jeffrey,Security Officer,Security,2014622,10/20/2021,14539286,2,Voluntary,10/3/2024,SECOFF,Security
+10329,Schlesnecker,Charles,Security Officer,Security,2014637,10/20/2021,14539735,2,Involuntary,10/21/2021,SECOFF,Security
+10331,Arthur-Williams,Bobby,Security Officer,Security,2014638,10/27/2021,14539737,2,Voluntary,12/20/2021,SECOFF,Security
+10348,Disney,Keri,Security Officer,Security,2014714,11/24/2021,14539406,2,Involuntary,12/11/2021,SECOFF,Security
+10349,Shelton,Zachary,Security Officer,Security,2014729,11/24/2021,14539407,2,Voluntary,1/17/2022,SECOFF,Security
+10354,Hinman,Ryan,Security Officer,Security,2014795,12/22/2021,14539367,2,Voluntary,4/14/2022,SECOFF,Security
+10357,Lepo,Brett,Security Officer,Security,2014825,1/5/2022,14539413,2,Voluntary,1/19/2022,SECOFF,Security
+10362,Kidd,Brian,Security Officer,Security,2014846,1/12/2022,14539701,2,Voluntary,1/25/2022,SECOFF,Security
+10365,Vigliaturo,Taylor,Security Shift Manager,Security,2014853,1/19/2022,14539289,2,Involuntary,2/24/2022,SECSHM,Security
+10370,LaMar,Owen,Security Officer,Security,2014904,2/2/2022,14539388,2,Voluntary,4/19/2022,SECOFF,Security
+10373,Boehm,Colby,Security Shift Manager,Security,2014864,2/25/2022,14539385,2,Involuntary,3/25/2022,"SECOFF,SECSHM",Security
+10374,Fleck,Alexander,Security Officer,Security,2014895,2/9/2022,14539387,2,Voluntary,6/24/2023,SECOFF,Security
+10375,McKee,Ralph,Security Officer,Security,2014919,2/9/2022,14539376,2,Voluntary,3/4/2022,SECOFF,Security
+10375,McKee,Ralph,Security Officer,Security,2014919,6/8/2022,14539465,2,Voluntary,8/23/2022,SECOFF,Security
+10376,Gatewood,Skylar,Security Shift Manager,Security,2014920,2/9/2022,14539375,2,Active,,SECSHM,Security
+10383,Price,Tyler,Security Officer,Security,2014918,2/16/2022,14539377,2,Involuntary,4/17/2022,SECOFF,Security
+10397,Atkins,Cody,Security Officer,Security,2015076,3/16/2022,14539309,2,Involuntary,3/29/2022,SECOFF,Security
+10413,Walling,Andru ,Security Officer,Security,2015249,4/27/2022,14539398,2,Voluntary,9/18/2023,SECOFF,Security
+10413,Walling,Andru ,Security Officer,Security,2015249,1/15/2025,14539302,2,Voluntary,1/19/2026,SECOFF,Security
+10438,Micus,Michael,Security Officer,Security,2015472,6/29/2022,14539391,2,Voluntary,7/20/2022,SECOFF,Security
+10444,Dinger,Carter,Security Officer,Security,2015481,4/2/2025,14459315,2,Involuntary,8/6/2025,SECOFF,Security
+10447,Sumners,Joey,Security Officer,Security,2015515,7/13/2022,14539513,2,Voluntary,10/10/2022,SECOFF,Security
+10458,Smallwood,Jason,Security Shift Manager,Security,2015616,8/10/2022,14539429,2,Active,,"SECOFF,SECSHM",Security
+10462,Cody,Kaynnan,Security Officer,Security,2015692,8/24/2022,14459544,2,Voluntary,9/17/2022,SECOFF,Security
+10466,Woods,Corey,Security Officer,Security,2015716,4/2/2025,14459307,2,Voluntary,6/2/2025,SECOFF,Security
+10476,Abram,Jakob,Security Officer,Security,2015806,9/28/2022,14459195,2,Involuntary,10/3/2022,SECOFF,Security
+10478,Staten,Kelci,Security Officer,Security,2015823,9/28/2022,14539301,2,Involuntary,11/12/2022,SECOFF,Security
+10481,Greenwood,Meaghen,Security Officer,Security,2015886,10/19/2022,14539275,2,Involuntary,10/29/2022,SECOFF,Security
+10482,Lee,Baraka,Security Officer,Security,2015900,10/19/2022,14459184,2,Involuntary,12/9/2022,SECOFF,Security
+10483,Faucett,Matthew,Security Officer,Security,2015907,10/26/2022,14459108,2,Involuntary,4/3/2023,SECOFF,Security
+10485,Corner,Brent,Security Officer,Security,2015948,11/2/2022,14539283,2,Voluntary,6/6/2023,SECOFF,Security
+10488,Norman,Johnathan,Security Officer,Security,2015979,11/9/2022,14539716,2,Involuntary,11/12/2022,SECOFF,Security
+10497,Allen,Dana,Security Officer,Security,2016062,12/7/2022,14539415,2,Involuntary,12/26/2022,SECOFF,Security
+10498,Dalton,Adam,Security Officer,Security,2013377,12/21/2022,14539753,2,Voluntary,2/15/2023,SECOFF,Security
+10504,Gorman,George,Security Officer,Security,2016124,1/18/2023,14459184,2,Active,,SECOFF,Security
+10536,Noland,Samuel,Security Officer,Security,2016527,5/17/2023,14459378,2,Involuntary,5/30/2023,SECOFF,Security
+10549,Baima,Andrew,Security Officer,Security,2016680,6/28/2023,14459391,2,Involuntary,2/14/2024,SECOFF,Security
+10552,Garrett,Javonte,Security Officer,Security,2016743,7/12/2023,14459380,2,Voluntary,8/16/2023,SECOFF,Security
+10562,"King, JR",John,Security Officer,Security,2016842,8/9/2023,14539400,2,Involuntary,9/26/2023,SECOFF,Security
+10600,Mead,Casey,Security Officer,Security,2017129,10/25/2023,14539404,2,Involuntary,11/1/2023,SECOFF,Security
+10601,Reliford,Javon,Security Officer,Security,2016965,11/12/2025,14459350,2,Voluntary,2/17/2026,SECOFF,Security
+10604,Vance,Colton,Security Shift Manager,Security,2017154,11/8/2023,14459367,2,Voluntary,5/31/2024,"SECOFF,SECSHM",Security
+10616,Atwood,Weston,Security Officer,Security,2017262,12/6/2023,14539302,2,Voluntary,9/15/2024,SECOFF,Security
+10616,Atwood,Weston,Security Shift Manager,Security,2017262,1/8/2025,14539418,2,Active - Rehire,,"SECOFF,SECSHM",Security
+10632,Wagner,Dominick,Security Officer,Security,2017409,1/24/2024,14539475,2,Involuntary,2/24/2024,SECOFF,Security
+10646,Smith,Terry,Security Officer,Security,2017573,3/6/2024,14459350,2,Voluntary,3/13/2024,SECOFF,Security
+10655,Pepper,Carl ,Security Officer,Security,2017627,3/27/2024,14539314,2,Involuntary ,5/3/2024,SECOFF,Security
+10660,Coffey,Christopher,Security Officer,Security,2017647,4/3/2024,14459334,2,Voluntary,6/21/2025,SECOFF,Security
+10661,Estrada,James,Security Officer,Security,2017643,4/10/2024,14459333,2,Involuntary,5/14/2024,SECOFF,Security
+10662,Lollar,Joseph ,Security Officer,Security,2017697,4/24/2024,14459356,2,Voluntary,5/21/2024,SECOFF,Security
+10678,Robberts,Troy,Security Shift Manager,Security,2017835,6/5/2024,14459344,2,Active,,SECSHM,Security
+10688,Fiuzat,Homer,Security Officer,Security,2017958,7/10/2024,14459335,2,Involuntary,7/12/2024,SECOFF,Security
+10701,Moua,Kenneth,Security Officer,Security,2018070,8/21/2024,14459345,2,Involuntary,9/3/2024,SECOFF,Security
+10708,Morey,Robert,Security Officer,Security,2018166,9/18/2024,14459475,2,Voluntary,3/15/2025,SECOFF,Security
+10723,Queen,Shane,Security Officer,Security,2018304,10/30/2024,14539286,2,Voluntary,12/9/2024,SECOFF,Security
+10729,Spencer,Ryan,Security Shift Manager,Security,2018423,12/11/2024,14539757,2,Active,,SECSHM,Security
+10737,Coen Jr,Gary,Security Officer,Security,2018507,1/8/2025,14459257,2,Voluntary,3/13/2025,SECOFF,Security
+10740,Haddan,Brandy,Security Officer,Security,2018565,1/29/2025,14459374,2,Voluntary,4/12/2025,SECOFF,Security
+10770,Osiier,Celia,Security Officer,Security,2018881,4/30/2025,14459297,2,Involuntary,6/24/2025,SECOFF,Security
+10778,Mockler,Tyler,Security Shift Manager,Security,2019087,6/18/2025,14459272,2,Voluntary,10/11/2025,"SECOFF,SECSHM",Security
+10789,Yager,Darion,Security Officer,Security,2006515,8/6/2025,14459458,2,Voluntary,10/27/2025,SECOFF,Security
+10790,Mayo,Aries,Security Officer,Security,2019242,8/6/2025,14459374,2,Active,,SECOFF,Security
+10800,Gosser,Ryan,Security Officer,Security,2018708,9/10/2025,14459338,2,Voluntary,11/6/2025,SECOFF,Security
+10807,Elam,Cody,Security Officer,Security,2019438,10/8/2025,14459353,2,Active,,SECOFF,Security
+10824,Schroeder,Christopher,Security Officer,Security,2019831,12/17/2025,14459302,2,Voluntary,2/5/2026,SECOFF,Security
+10825,Holmes,Cory,Security Officer,Security,2019908,12/17/2025,14459313,2,Active,,SECOFF,Security
+10827,Beatrice,Coraley,Security Officer,Security,2019965,12/31/2025,14459338,2,Involuntary,3/2/2026,SECOFF,Security
+10835,Middleton,Dylan,Security Officer,Security,2020141,2/11/2026,14539324,2,Active,,SECOFF,Security
+10839,Green,Valerie,Security Officer,Security,2020168,2/18/2026,14459413,2,Active,,SECOFF,Security
+10840,Giddings,Elizabeth,Security Officer,Security,2020178,2/18/2026,14539286,2,Active,,SECOFF,Security
+10858,Walker,Lacy,Security Officer,Security,2020376,4/15/2026,14539568,2,Active,,SECOFF,Security

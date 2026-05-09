@@ -1,0 +1,79 @@
+department,job_code,description
+Finance,FINAPCLER,Accounts Payable Clerk
+GA,GAADMASS,Admin Assistant
+F&B,FBPORT,Bar Porter
+F&B,FBBARTEN,Bartender
+F&B,FBBEVSERV,Beverage Server
+Finance,FINCCCASH,Cage & Club Cashier
+Finance,FINCCMAN,Cage & Club Manager
+Finance,FINCCSHIFT,Cage & Club Shift Manager
+Marketing,MARHOST,Casino Host
+P2E,P2ECOMP,Compliance Officer
+Finance,FINCONT,Controller
+F&B,FBCOOK,Cook
+Finance,FINCOUNTATT,Count Room Attendant
+Finance,FINCOUNTMAN,Count Room Manager
+Gaming,GAMDEALER,Dealer
+IT,DIRIT,Director of IT
+HR,DIRHR,Director of HR
+F&B,DIRFB,Director of F&B
+Gaming,DIRGAM,Director of Gaming
+Marketing,DIRMAR,Director of Marketing
+Facilities,FACENGIN,Engineer
+Facilities,FACEVSATT,EVS Attendant
+Facilities,FACEVSLEAD,EVS Lead
+F&B,FBCHEF,Executive Chef
+F&B,FBMAN,F&B Manager
+F&B,FBSUP,F&B Supervisor
+GA,GM,General Manager
+F&B,FBHOST,Hostess/Cashier
+HR,HRADM,HR Admin
+Internal Audit,INTAUDMAN,Internal Audit Manager
+Internal Audit,INTAUD,Internal Auditor
+IT,ITMAN,IT Manager
+Gaming,GAMLEADSLTTECH,Lead Slot Tech
+Finance,FINBANKER,Main Bank/Employee Window
+Marketing,MARCOORD,Marketing Coordinator
+Marketing,MARMAN,Marketing Manager
+Finance,FINAYROLL,Payroll Accounting Clerk
+IT,ITTECH,PC Technician
+Marketing,MARPDMAN,Player Development Manager
+F&B,FBSERV,Restaurant Server
+Finance,FINAUD,Revenue Auditor
+Security,SECMAN,Security Manager
+Security,SECOFF,Security Officer
+Security,SECSHM,Security Shift Manager
+Finance,FINSRAUD,Senior Revenue Auditor
+Gaming,GAMSLTATT,Slot Attendant
+Gaming,GAMSLTMAN,Slot Manager
+Gaming,GAMSLTTECH,Slot Technician
+F&B,FBSOUS,Sous Chef
+Finance,FINACCT,Staff Accountant
+F&B,FBSTEW,Steward
+Surveillance,SURAGENT,Surveillance Agent
+Surveillance,SURSUP,Surveillance Supervisor
+Surveillance,SURTECH,Surveillance Technician
+Gaming,GAMTBLSHM,Table Games Casino Shift Manager
+Gaming,GAMTBLSUP,Table Games Supervisor
+Gaming,GAMSLTSUP,Slot Supervisor
+Surveillance,SURMAN,Surveillance Manager
+Finance,DIRFIN,Director of Finance
+Gaming,GAMTBLMAN,Table Games Manager
+HR,HRBEN,Benefits Specialist
+F&B,FBBUS,Bus Person
+Gaming,GAMDRP,Drop Team
+F&B,FBBANQSUP,Banquet Supervisor
+Security,DIRSEC,Director of Security
+Surveillance,SURASSMAN,Surveillance Assistant Manager
+Finance,FINBUY,Buyer
+Facilities,FACCHFENGINE,Chief Engineer
+Facilities,FACMAN,Facilities Manager
+GA,GAASSGM,Assistant General Manager
+Facilities,FACRECAGENT,Receiving Agent
+F&B,FBLEADCOOK,Lead Cook
+Surveillance,DIRSURV,Director of Surveillance
+Finance,FINPURCPAY,Purchasing and Payroll Specialist
+Internal Audit,INTAUDSR,Senior Internal Auditor
+Finance,FINCCASSMAN,Cage & Club Assistant Manager
+Marketing,MARSRCOORD,Senior Marketing Coordinator
+HR,HREMPMAN,Employment Manager

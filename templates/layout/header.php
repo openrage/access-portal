@@ -14,7 +14,14 @@
         <nav class="nav">
             <a href="/">Home</a>
             <?php $user = \App\Security\Session::user(); ?>
-            <?php if ($user && (in_array('hr', $user['roles'] ?? [], true) || in_array('admin', $user['roles'] ?? [], true))): ?>
+            <?php
+            $userRoles = $user['roles'] ?? [];
+            $moduleRegistry = class_exists('\\App\\Core\\ModuleEngine') ? \App\Core\ModuleEngine::registry() : null;
+            $hrModuleItems    = $moduleRegistry ? $moduleRegistry->getMenuItems('hr',      $userRoles) : [];
+            $adminModuleItems = $moduleRegistry ? $moduleRegistry->getMenuItems('admin',   $userRoles) : [];
+            $reportModuleItems = $moduleRegistry ? $moduleRegistry->getMenuItems('reports', $userRoles) : [];
+            ?>
+            <?php if ($user && (in_array('hr', $userRoles, true) || in_array('admin', $userRoles, true))): ?>
                 <div class="dropdown">
                     <button class="btn btn-nav" type="button">HR &#9662;</button>
                     <div class="dropdown-menu">
@@ -22,11 +29,19 @@
                         <a href="/hr/new-hire">New Hire</a>
                         <a href="/people">People</a>
                         <a href="/hr/terminated-people">Terminated</a>
+                        <?php if (!empty($hrModuleItems)): ?>
+                        <div class="dropdown-divider"></div>
+                        <?php foreach ($hrModuleItems as $mi): ?>
+                        <a href="<?= htmlspecialchars($mi['url']) ?>" title="From module: <?= htmlspecialchars($mi['module']) ?>">
+                            <?= $mi['icon'] !== '' ? $mi['icon'] . ' ' : '' ?><?= htmlspecialchars($mi['label']) ?>
+                        </a>
+                        <?php endforeach; ?>
+                        <?php endif; ?>
                     </div>
                 </div>
             <?php endif; ?>
             <?php
-            $roles = $user['roles'] ?? [];
+            $roles = $userRoles;
             $canReports = in_array('hr', $roles, true) || in_array('admin', $roles, true)
                        || in_array('reports', $roles, true) || in_array('auditor', $roles, true);
             ?>
@@ -35,6 +50,7 @@
                     <button class="btn btn-nav" type="button">Reports &#9662;</button>
                     <div class="dropdown-menu">
                         <a href="/reports">All Reports</a>
+                        <a href="/reports/executive" style="font-weight:600">&#9733; Executive Summary</a>
                         <div class="dropdown-divider"></div>
                         <a href="/reports/hr-activity">HR Activity</a>
                         <a href="/reports/employee-movement">Employee Movement</a>
@@ -47,6 +63,14 @@
                         <a href="/reports/reconciliation">Reconciliation</a>
                         <a href="/reports/access-matrix">Access Matrix</a>
                         <a href="/reports/audit-trail">Audit Trail</a>
+                        <?php if (!empty($reportModuleItems)): ?>
+                        <div class="dropdown-divider"></div>
+                        <?php foreach ($reportModuleItems as $mi): ?>
+                        <a href="<?= htmlspecialchars($mi['url']) ?>" title="From module: <?= htmlspecialchars($mi['module']) ?>">
+                            <?= $mi['icon'] !== '' ? $mi['icon'] . ' ' : '' ?><?= htmlspecialchars($mi['label']) ?>
+                        </a>
+                        <?php endforeach; ?>
+                        <?php endif; ?>
                     </div>
                 </div>
             <?php endif; ?>
@@ -83,8 +107,17 @@
                         <div class="dropdown-divider"></div>
                         <a href="/admin/users">Users &amp; Roles</a>
                         <a href="/admin/ad-sync">AD Group Sync</a>
+                        <a href="/admin/email-notifications">Email Notifications</a>
                         <div class="dropdown-divider"></div>
                         <a href="/hr/audit-log">Audit Log</a>
+                        <?php if (!empty($adminModuleItems)): ?>
+                        <div class="dropdown-divider"></div>
+                        <?php foreach ($adminModuleItems as $mi): ?>
+                        <a href="<?= htmlspecialchars($mi['url']) ?>" title="From module: <?= htmlspecialchars($mi['module']) ?>">
+                            <?= $mi['icon'] !== '' ? $mi['icon'] . ' ' : '' ?><?= htmlspecialchars($mi['label']) ?>
+                        </a>
+                        <?php endforeach; ?>
+                        <?php endif; ?>
                     </div>
                 </div>
             <?php endif; ?>

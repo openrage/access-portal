@@ -288,6 +288,57 @@ final class PersonRepository
     return $stmt->fetchAll();
   }
 
+  /**
+   * All terminated people in one shot — no LIMIT/OFFSET. Used by the
+   * pagination-free /hr/terminated-people view; the page does sort/filter
+   * client-side via table-utils.js.
+   */
+  public function listTerminatedWithSearch(string $search = ''): array
+  {
+    $where = "WHERE p.status = 'terminated'";
+    $params = [];
+    if ($search !== '') {
+      $where .= " AND (
+        p.first_name ILIKE :search OR
+        p.last_name ILIKE :search OR
+        p.badge_number ILIKE :search OR
+        p.prox_card_number ILIKE :search
+      )";
+      $params[':search'] = '%' . $search . '%';
+    }
+
+    $stmt = $this->pdo->prepare(
+      "SELECT
+               p.person_id,
+               p.badge_number,
+               p.first_name,
+               p.last_name,
+               p.prox_card_number,
+               p.status,
+               COALESCE(
+                 string_agg(
+                   COALESCE(NULLIF(TRIM(jc.description), ''), '(No description)'),
+                   ', '
+                   ORDER BY jc.job_code
+                 ) FILTER (WHERE TRUE),
+                 ''
+               ) AS positions_display
+             FROM people p
+             LEFT JOIN person_job_codes pj
+               ON pj.person_id = p.person_id
+             LEFT JOIN job_codes jc
+               ON jc.job_code_id = pj.job_code_id
+             $where
+             GROUP BY p.person_id, p.badge_number, p.first_name, p.last_name, p.prox_card_number, p.status
+             ORDER BY p.last_name, p.first_name"
+    );
+    foreach ($params as $key => $value) {
+      $stmt->bindValue($key, $value);
+    }
+    $stmt->execute();
+    return $stmt->fetchAll();
+  }
+
   public function listTerminatedWithSearchAndPagination(string $search = '', int $limit = 25, int $offset = 0): array
   {
     $where = "WHERE p.status = 'terminated'";
@@ -442,9 +493,14 @@ final class PersonRepository
     $params = [':status' => 'active'];
 
     foreach ($terms as $i => $term) {
-      $param = ":term{$i}";
-      $conditions[] = "(LOWER(first_name) LIKE {$param} OR LOWER(last_name) LIKE {$param})";
-      $params[$param] = "%{$term}%";
+      // PDO with native prepares (the default for pgsql) requires each
+      // named placeholder to appear exactly once in the SQL, so use two
+      // distinct names for the same value rather than reusing :term{$i}.
+      $first = ":term{$i}_first";
+      $last  = ":term{$i}_last";
+      $conditions[]   = "(LOWER(first_name) LIKE {$first} OR LOWER(last_name) LIKE {$last})";
+      $params[$first] = "%{$term}%";
+      $params[$last]  = "%{$term}%";
     }
 
     // Extra broad search for first initial + last name (tfredrickson)
@@ -496,16 +552,20 @@ final class PersonRepository
   }
 
   /**
-   * Fast search used by the "Link to Person" modal. Returns both active and
-   * terminated people so ghost assignments can be detected later.
+   * Fast search used by the "Link to Person" modal. Pass $hideTerminated
+   * = false to also return terminated people (used for ghost-assignment
+   * detection); the modal defaults to active-only.
    */
-  public function searchForLinking(string $query, int $limit = 25): array
+  public function searchForLinking(string $query, int $limit = 25, bool $hideTerminated = true): array
   {
-    $q = trim($query);
+    $q          = trim($query);
+    $statusSql  = $hideTerminated ? "AND status = 'active'" : '';
+
     if ($q === '') {
       $stmt = $this->pdo->prepare(
         "SELECT person_id, badge_number, first_name, last_name, status
          FROM people
+         WHERE TRUE {$statusSql}
          ORDER BY last_name, first_name
          LIMIT :lim"
       );
@@ -517,10 +577,11 @@ final class PersonRepository
     $stmt = $this->pdo->prepare(
       "SELECT person_id, badge_number, first_name, last_name, status
        FROM people
-       WHERE badge_number ILIKE :q
+       WHERE (badge_number ILIKE :q
           OR first_name   ILIKE :q
           OR last_name    ILIKE :q
-          OR (first_name || ' ' || last_name) ILIKE :q
+          OR (first_name || ' ' || last_name) ILIKE :q)
+          {$statusSql}
        ORDER BY
            CASE WHEN badge_number = :exact THEN 0 ELSE 1 END,
            last_name, first_name

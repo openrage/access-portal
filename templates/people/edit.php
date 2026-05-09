@@ -51,9 +51,9 @@ $hireDate    = !empty($person['hire_date'])
     <!-- Core fields -->
     <div class="form-section-header">Core Information</div>
 
-    <div style="display:grid; grid-template-columns:1fr 1fr; gap:0 24px;">
+    <div class="form-grid-2">
         <div class="form-group">
-            <label>First Name <span style="color:#dc3545">*</span></label>
+            <label>First Name <span class="required">*</span></label>
             <input type="text" name="first_name" value="<?= $v('first_name') ?>" required>
             <?php if (!empty($errors['first_name'])): ?>
                 <div class="field-error"><?= htmlspecialchars(implode(' ', $errors['first_name'])) ?></div>
@@ -61,7 +61,7 @@ $hireDate    = !empty($person['hire_date'])
         </div>
 
         <div class="form-group">
-            <label>Last Name <span style="color:#dc3545">*</span></label>
+            <label>Last Name <span class="required">*</span></label>
             <input type="text" name="last_name" value="<?= $v('last_name') ?>" required>
             <?php if (!empty($errors['last_name'])): ?>
                 <div class="field-error"><?= htmlspecialchars(implode(' ', $errors['last_name'])) ?></div>
@@ -107,7 +107,7 @@ $hireDate    = !empty($person['hire_date'])
         <div class="form-group">
             <label>
                 <?= htmlspecialchars($label) ?>
-                <?php if ($required): ?><span style="color:#dc3545">*</span><?php endif; ?>
+                <?php if ($required): ?><span class="required">*</span><?php endif; ?>
             </label>
 
             <?php if ($type === 'text'): ?>

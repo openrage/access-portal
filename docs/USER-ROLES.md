@@ -1,6 +1,6 @@
 # KCC Access Portal — User Roles & Permissions
 
-**Version:** 1.0  
+**Version:** 1.4  
 **Last Updated:** April 2026
 
 ---
@@ -47,15 +47,19 @@ Full access to all portal functionality.
 - Link/unlink reconciliation results
 - Mark accounts as service accounts
 - Manage Portal Users (`/admin/users`)
-- Manage AD Group → Role Mappings (`/admin/users`)
+- Manage AD Group → Role Mappings (`/admin/ad-sync`)
+- Manage Email Events, Templates, and Recipients (`/admin/email-notifications`) — including module-defined events
+- Manage Alerts (`/admin/alerts`) — view, acknowledge, run detection
 
 ### Reports
 - Access all reports and export all data
+- **Executive Summary Dashboard** (`/reports/executive`)
 - Compliance Dashboard
 - Ghost Access Report
 - Reconciliation Report
 - Audit Trail Report
 - All HR reports (turnover, anniversaries, HR activity, employee movement)
+- Leave History (`/m/leave-management/history`)
 
 ### Audit Log
 - View and export full audit log (`/hr/audit-log`)
@@ -76,10 +80,25 @@ Focused on day-to-day HR workflow operations.
 - Mark new hires as Never Started
 - View request history and details
 
+### Leave Management (LOA Module)
+- Submit LOA events (`/m/leave-management/new`)
+- Confirm leave started and cancel LOA events
+- Record employee returns
+- View active LOA dashboard (`/m/leave-management`)
+- View full LOA history and export (`/m/leave-management/history`)
+
 ### Reports
-- Compliance Dashboard (`/reports/compliance`) — read-only
+All HR reports and compliance dashboards are available to the `hr` role:
+- **Executive Summary Dashboard** (`/reports/executive`)
 - HR Activity Report (`/reports/hr-activity`)
-- Audit Log — view only
+- Employee Movement Report (`/reports/employee-movement`)
+- Turnover Report (`/reports/turnover`)
+- Service Anniversaries (`/reports/anniversaries`)
+- HR Compliance Report (`/reports/hr-compliance`)
+- Leave History Report (`/m/leave-management/history`)
+- Ghost Compliance Dashboard (`/reports/compliance`)
+- Audit Trail Report (`/reports/audit-trail`)
+- Audit Log — view only (`/hr/audit-log`)
 
 ### Not Available to HR
 - Admin configuration pages
@@ -87,6 +106,7 @@ Focused on day-to-day HR workflow operations.
 - Connector management
 - Reconciliation engine
 - User and role management
+- Email notification template management
 - Ghost access report
 
 ---
@@ -96,6 +116,7 @@ Focused on day-to-day HR workflow operations.
 Read-only access to reporting and dashboards. No ability to submit or modify data.
 
 ### Reports Available
+- **Executive Summary Dashboard** (`/reports/executive`)
 - Turnover Report (`/reports/turnover`)
 - Anniversaries Report (`/reports/anniversaries`)
 - HR Activity Report (`/reports/hr-activity`)
@@ -112,8 +133,18 @@ All reports include a CSV export button available to the `reports` role.
 
 ### Not Available to Reports Role
 - Any HR workflow submission
-- Any admin configuration
+- Any admin configuration (including email notifications)
 - Audit log viewer (full audit log — use Audit Trail report instead)
+
+---
+
+## Module Role Gating
+
+Modules declare a `requires_role` in their `module.json`. Module menu items, dashboard widgets, and report cards are filtered against this role automatically. Module routes must additionally enforce role checks in their handlers (typically with `requireHrOrAdmin()`).
+
+| Module | Required Role |
+|--------|---------------|
+| Leave Management | `hr` (admins also have access via role precedence) |
 
 ---
 
@@ -166,7 +197,7 @@ To immediately invalidate an active session, the admin must clear server-side se
 
 For environments with many AD groups, admins can define flexible mappings in the portal without editing `config/ad.php`:
 
-1. Go to `/admin/users` → **AD Group Role Mappings**
+1. Go to `/admin/ad-sync` → **AD Group Role Mappings**
 2. Enter the full AD group DN and select the target portal role
 3. Save
 

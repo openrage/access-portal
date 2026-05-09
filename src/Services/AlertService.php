@@ -54,7 +54,9 @@ final class AlertService
             $this->checkOverdueTerminations($triggeredBy),
             $this->checkHighReconDrift($triggeredBy),
             $this->checkNeverStartedNewHires($triggeredBy),
-            $this->checkHighManualInterventions($triggeredBy)
+            $this->checkHighManualInterventions($triggeredBy),
+            $this->checkLoaAccessNotSuspended($triggeredBy),
+            $this->checkLoaAccessNotRestored($triggeredBy)
         );
     }
 
@@ -225,6 +227,106 @@ final class AlertService
         $alertId = $this->persist('high_manual_interventions', $rule['severity'] ?? 'info', $rule['label'], $message, ['count' => $count, 'window_days' => $windowDays]);
         $this->trySendEmail($alertId, $rule['label'], $message);
         $this->logGenerated($triggeredBy, 'high_manual_interventions', $count, $alertId);
+
+        return [$alertId];
+    }
+
+    private function checkLoaAccessNotSuspended(string $triggeredBy): array
+    {
+        $rule = $this->config['rules']['loa_access_not_suspended'] ?? [];
+        if (empty($rule['enabled'])) {
+            return [];
+        }
+
+        $thresholdHours = (int)($rule['threshold_hours'] ?? 24);
+        $dedupHours     = (int)($this->config['dedup_hours'] ?? 24);
+
+        try {
+            $stmt = $this->pdo->prepare("
+                SELECT COUNT(DISTINCT e.id)
+                FROM loa_events e
+                WHERE e.status = 'on_leave'
+                  AND e.access_action != 'none'
+                  AND e.affected_systems != '[]'
+                  AND e.started_at IS NOT NULL
+                  AND e.started_at < NOW() - (:hours * INTERVAL '1 hour')
+                  AND EXISTS (
+                      SELECT 1
+                      FROM json_array_elements_text(e.affected_systems::json) AS sys_name
+                      JOIN systems s ON s.system_name = sys_name AND s.active = TRUE
+                      WHERE NOT EXISTS (
+                          SELECT 1 FROM loa_system_actions sa
+                          WHERE sa.loa_id = e.id
+                            AND sa.system_id = s.system_id
+                            AND sa.phase = 'suspend'
+                      )
+                  )
+            ");
+            $stmt->bindValue(':hours', $thresholdHours, PDO::PARAM_INT);
+            $stmt->execute();
+            $count = (int) $stmt->fetchColumn();
+        } catch (\Throwable) {
+            return [];
+        }
+
+        if ($count < 1 || $this->repo->hasRecentAlert('loa_access_not_suspended', $dedupHours)) {
+            return [];
+        }
+
+        $message = "{$count} leave event(s) have not had access suspended more than {$thresholdHours} hours after leave started.";
+        $alertId = $this->persist('loa_access_not_suspended', $rule['severity'] ?? 'critical', $rule['label'], $message, ['count' => $count, 'threshold_hours' => $thresholdHours]);
+        $this->trySendEmail($alertId, $rule['label'], $message);
+        $this->logGenerated($triggeredBy, 'loa_access_not_suspended', $count, $alertId);
+
+        return [$alertId];
+    }
+
+    private function checkLoaAccessNotRestored(string $triggeredBy): array
+    {
+        $rule = $this->config['rules']['loa_access_not_restored'] ?? [];
+        if (empty($rule['enabled'])) {
+            return [];
+        }
+
+        $thresholdHours = (int)($rule['threshold_hours'] ?? 48);
+        $dedupHours     = (int)($this->config['dedup_hours'] ?? 24);
+
+        try {
+            $stmt = $this->pdo->prepare("
+                SELECT COUNT(DISTINCT e.id)
+                FROM loa_events e
+                WHERE e.status = 'returned'
+                  AND e.access_action = 'suspend'
+                  AND e.affected_systems != '[]'
+                  AND e.returned_at IS NOT NULL
+                  AND e.returned_at < NOW() - (:hours * INTERVAL '1 hour')
+                  AND EXISTS (
+                      SELECT 1
+                      FROM json_array_elements_text(e.affected_systems::json) AS sys_name
+                      JOIN systems s ON s.system_name = sys_name AND s.active = TRUE
+                      WHERE NOT EXISTS (
+                          SELECT 1 FROM loa_system_actions sa
+                          WHERE sa.loa_id = e.id
+                            AND sa.system_id = s.system_id
+                            AND sa.phase = 'restore'
+                      )
+                  )
+            ");
+            $stmt->bindValue(':hours', $thresholdHours, PDO::PARAM_INT);
+            $stmt->execute();
+            $count = (int) $stmt->fetchColumn();
+        } catch (\Throwable) {
+            return [];
+        }
+
+        if ($count < 1 || $this->repo->hasRecentAlert('loa_access_not_restored', $dedupHours)) {
+            return [];
+        }
+
+        $message = "{$count} returned employee(s) have not had access restored more than {$thresholdHours} hours after their recorded return.";
+        $alertId = $this->persist('loa_access_not_restored', $rule['severity'] ?? 'warning', $rule['label'], $message, ['count' => $count, 'threshold_hours' => $thresholdHours]);
+        $this->trySendEmail($alertId, $rule['label'], $message);
+        $this->logGenerated($triggeredBy, 'loa_access_not_restored', $count, $alertId);
 
         return [$alertId];
     }

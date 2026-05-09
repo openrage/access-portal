@@ -57,33 +57,20 @@ foreach ($rows as $r) {
 </div>
 <?php endif; ?>
 
-<!-- Search -->
-<form method="GET" action="/hr/requests" style="margin-bottom:16px">
-    <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
-        <input type="text" name="search" value="<?= htmlspecialchars($search ?? '') ?>"
-            placeholder="Search by name, badge, type, status, or submitter..."
-            style="flex:1;min-width:200px;padding:8px 12px;border:1px solid #cbd5e0;border-radius:4px;font-size:0.9rem">
-        <button type="submit" class="btn btn-secondary">Search</button>
-        <?php if (!empty($search)): ?>
-            <a href="/hr/requests" class="btn btn-secondary" style="background:#6c757d;color:#fff">Clear</a>
-        <?php endif; ?>
-    </div>
-</form>
-
 <?php if (!empty($rows)): ?>
 <div class="table-wrapper">
-    <table>
+    <table class="data-table" data-table-id="hr-requests">
         <thead>
             <tr>
-                <th style="width:50px">ID</th>
-                <th style="width:110px">Type</th>
-                <th>Employee</th>
-                <th>Positions</th>
-                <th style="width:90px">Badge</th>
-                <th style="width:110px">Effective Date</th>
-                <th style="width:130px">Status</th>
-                <th style="width:130px">IT Deadline</th>
-                <th style="width:90px">By</th>
+                <th style="width:50px" class="nowrap" data-sort-type="number">ID</th>
+                <th style="width:110px" class="nowrap">Type</th>
+                <th class="col-name">Employee</th>
+                <th class="col-positions">Positions</th>
+                <th style="width:90px" class="nowrap">Badge</th>
+                <th style="width:110px" class="nowrap" data-sort-type="date">Effective Date</th>
+                <th style="width:130px" class="nowrap">Status</th>
+                <th style="width:130px" class="nowrap" data-sort-type="date">IT Deadline</th>
+                <th style="width:90px" class="nowrap">By</th>
             </tr>
         </thead>
         <tbody>
@@ -108,12 +95,16 @@ foreach ($rows as $r) {
                         <?= $tLabel ?>
                     </span>
                 </td>
+                <?php $empName = htmlspecialchars($r['first_name'] . ' ' . $r['last_name']); ?>
                 <td style="font-weight:500">
                     <a href="/hr/request?id=<?= (int)$r['request_id'] ?>" style="color:#2d3748;text-decoration:none">
-                        <?= htmlspecialchars($r['first_name'] . ' ' . $r['last_name']) ?>
+                        <span class="cell-truncate cell-truncate-name" title="<?= $empName ?>"><?= $empName ?></span>
                     </a>
                 </td>
-                <td style="font-size:0.82rem;color:#555"><?= htmlspecialchars((string)($r['positions_display'] ?? '')) ?></td>
+                <?php $posStr = htmlspecialchars((string)($r['positions_display'] ?? '')); ?>
+                <td style="font-size:0.82rem;color:#555">
+                    <?php if ($posStr !== ''): ?><span class="cell-truncate cell-truncate-positions" title="<?= $posStr ?>"><?= $posStr ?></span><?php endif; ?>
+                </td>
                 <td style="font-size:0.82rem;color:#555"><?= htmlspecialchars((string)($r['badge_number'] ?? '')) ?></td>
                 <td style="font-size:0.85rem"><?= htmlspecialchars((string)($r['start_or_effective_date'] ?? '')) ?></td>
                 <td>
@@ -146,30 +137,6 @@ foreach ($rows as $r) {
             <?php endforeach; ?>
         </tbody>
     </table>
-</div>
-
-<!-- Pagination -->
-<div style="margin-top:20px;text-align:center">
-    <p style="margin-bottom:10px;color:#718096;font-size:0.88rem">
-        Showing <?= $offset + 1 ?>–<?= min($offset + count($rows), $total) ?> of <?= number_format($total) ?> requests
-    </p>
-    <div>
-        <?php if ($page > 1): ?>
-            <a href="?<?= http_build_query(array_merge($_GET, ['page' => $page - 1])) ?>" class="btn btn-secondary" style="margin-right:8px">&#8592; Prev</a>
-        <?php endif; ?>
-
-        <?php for ($i = max(1, $page - 2); $i <= min($totalPages, $page + 2); $i++): ?>
-            <?php if ($i == $page): ?>
-                <span style="margin:0 4px;font-weight:700;color:#2d3748"><?= $i ?></span>
-            <?php else: ?>
-                <a href="?<?= http_build_query(array_merge($_GET, ['page' => $i])) ?>" style="margin:0 4px;color:#3182ce"><?= $i ?></a>
-            <?php endif; ?>
-        <?php endfor; ?>
-
-        <?php if ($page < $totalPages): ?>
-            <a href="?<?= http_build_query(array_merge($_GET, ['page' => $page + 1])) ?>" class="btn btn-secondary" style="margin-left:8px">Next &#8594;</a>
-        <?php endif; ?>
-    </div>
 </div>
 
 <?php else: ?>

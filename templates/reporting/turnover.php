@@ -86,6 +86,43 @@ $head  = (int)($summary['active_headcount'] ?? 0);
     </div>
 </div>
 
+<!-- ── Monthly Trend Chart ─────────────────────────────────── -->
+<?php if (!empty($byMonth)): ?>
+<div style="background:#fff;border:1px solid #e2e8f0;border-radius:10px;padding:20px;margin-bottom:28px">
+    <h3 style="font-size:0.95rem;margin:0 0 16px;color:#2d3748">Monthly Trend</h3>
+    <div style="position:relative;height:220px">
+        <canvas id="turnoverChart"></canvas>
+    </div>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<script>
+(function() {
+    var labels  = <?= json_encode(array_column($byMonth, 'month_label')) ?>;
+    var hires   = <?= json_encode(array_map(fn($r) => (int)$r['new_hires'] + (int)$r['rehires'], $byMonth)) ?>;
+    var terms   = <?= json_encode(array_map(fn($r) => (int)$r['terminations'], $byMonth)) ?>;
+    new Chart(document.getElementById('turnoverChart'), {
+        type: 'bar',
+        data: {
+            labels: labels,
+            datasets: [
+                { label: 'Hires', data: hires, backgroundColor: '#68d391', borderColor: '#38a169', borderWidth: 1 },
+                { label: 'Terminations', data: terms, backgroundColor: '#fc8181', borderColor: '#e53e3e', borderWidth: 1 }
+            ]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: { legend: { position: 'top' } },
+            scales: {
+                x: { grid: { display: false } },
+                y: { beginAtZero: true, ticks: { precision: 0 } }
+            }
+        }
+    });
+})();
+</script>
+<?php endif; ?>
+
 <!-- ── Two-column lower section ───────────────────────────── -->
 <div style="display:grid;grid-template-columns:1fr 1fr;gap:24px;margin-bottom:28px">
 

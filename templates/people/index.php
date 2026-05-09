@@ -1,37 +1,29 @@
 <?php include __DIR__ . '/../layout/header.php'; ?>
 
-<h2>Active People</h2>
-
-<!-- Search bar -->
-<div class="search-bar">
-    <form method="GET" action="/people" style="display:contents">
-        <input type="text" name="search"
-               value="<?= htmlspecialchars($search ?? '') ?>"
-               placeholder="Search by name, badge, prox card, or custom fields…">
-        <button type="submit" class="btn btn-transfer" style="margin:0">Search</button>
-        <?php if (!empty($search)): ?>
-            <a href="/people" class="btn btn-secondary" style="margin:0">Clear</a>
-        <?php endif; ?>
-        <a href="/people/export?<?= http_build_query(['search' => $search ?? '']) ?>"
-           class="btn btn-export" style="margin:0 0 0 auto">Export CSV</a>
-    </form>
+<div style="display:flex;align-items:baseline;justify-content:space-between;flex-wrap:wrap;gap:10px;margin-bottom:16px">
+    <h2 style="margin:0">Active People</h2>
+    <a href="/people/export?<?= http_build_query(['search' => $search ?? '']) ?>"
+       class="btn btn-export" style="margin:0">Export CSV</a>
 </div>
 
 <?php if (!empty($rows)): ?>
 
 <div class="table-wrapper">
-    <table>
+    <table class="data-table" data-table-id="people">
         <thead>
             <tr>
-                <th>Badge</th>
-                <th>Name</th>
-                <th>Department</th>
-                <th>Prox Card</th>
-                <th>Positions</th>
-                <?php foreach ($listFields as $lf): ?>
-                    <th><?= htmlspecialchars($lf['field_label']) ?></th>
+                <th class="nowrap">Badge</th>
+                <th class="col-name">Name</th>
+                <th class="col-dept">Department</th>
+                <th class="nowrap">Prox Card</th>
+                <th class="col-positions">Positions</th>
+                <?php foreach ($listFields as $lf):
+                    $fname = (string)($lf['field_name'] ?? '');
+                    $thCls = $fname === 'job_title' ? ' class="col-jobtitle"' : '';
+                ?>
+                    <th<?= $thCls ?>><?= htmlspecialchars($lf['field_label']) ?></th>
                 <?php endforeach; ?>
-                <th>Actions</th>
+                <th data-no-sort>Actions</th>
             </tr>
         </thead>
         <tbody>
@@ -44,13 +36,14 @@
             ?>
                 <tr>
                     <td><code style="background:none;border:none;padding:0;font-size:0.9em;color:#555"><?= $badge ?></code></td>
-                    <td><strong><?= $name ?></strong></td>
-                    <td><?= $dept ?></td>
+                    <td><strong class="cell-truncate cell-truncate-name" title="<?= $name ?>"><?= $name ?></strong></td>
+                    <td><?php if ($dept !== ''): ?><span class="cell-truncate cell-truncate-dept" title="<?= $dept ?>"><?= $dept ?></span><?php endif; ?></td>
                     <td><?= $prox ?></td>
-                    <td><?= $pos ?></td>
+                    <td><?php if ($pos !== ''): ?><span class="cell-truncate cell-truncate-positions" title="<?= $pos ?>"><?= $pos ?></span><?php endif; ?></td>
                     <?php foreach ($listFields as $lf):
-                        $fid = (int)$lf['field_id'];
-                        $val = (string)($r['_custom'][$fid] ?? '');
+                        $fid   = (int)$lf['field_id'];
+                        $fname = (string)($lf['field_name'] ?? '');
+                        $val   = (string)($r['_custom'][$fid] ?? '');
                         if ($lf['field_type'] === 'boolean') {
                             echo '<td>' . htmlspecialchars(($val === '1') ? 'Yes' : (($val === '0') ? 'No' : '')) . '</td>';
                         } elseif ($lf['field_type'] === 'person' && $val !== '') {
@@ -61,7 +54,17 @@
                                 echo '<td></td>';
                             }
                         } else {
-                            echo '<td>' . htmlspecialchars($val) . '</td>';
+                            // Default: every text-type custom field gets a
+                            // truncate wrapper so a single long value can't
+                            // blow the table past the viewport. Job Title
+                            // gets the slightly narrower variant.
+                            $esc = htmlspecialchars($val);
+                            if ($val === '') {
+                                echo '<td></td>';
+                            } else {
+                                $variant = $fname === 'job_title' ? ' cell-truncate-jobtitle' : '';
+                                echo '<td><span class="cell-truncate' . $variant . '" title="' . $esc . '">' . $esc . '</span></td>';
+                            }
                         }
                     endforeach; ?>
                     <td class="actions-col">
@@ -75,28 +78,15 @@
     </table>
 </div>
 
-<!-- Pagination -->
-<p class="pagination-info">
-    Showing <?= $offset + 1 ?>–<?= min($offset + count($rows), $total) ?> of <?= number_format($total) ?> people
-</p>
-<div class="pagination">
-    <?php if ($page > 1): ?>
-        <a href="?<?= http_build_query(array_merge($_GET, ['page' => $page - 1])) ?>" class="page-link">&#8592; Prev</a>
-    <?php endif; ?>
-
-    <?php for ($i = max(1, $page - 2); $i <= min($totalPages, $page + 2); $i++): ?>
-        <a href="?<?= http_build_query(array_merge($_GET, ['page' => $i])) ?>"
-           class="page-link <?= $i === $page ? 'active' : '' ?>"><?= $i ?></a>
-    <?php endfor; ?>
-
-    <?php if ($page < $totalPages): ?>
-        <a href="?<?= http_build_query(array_merge($_GET, ['page' => $page + 1])) ?>" class="page-link">Next &#8594;</a>
-    <?php endif; ?>
-</div>
-
 <?php else: ?>
-    <div style="background:white;border-radius:8px;padding:40px;text-align:center;color:#666;box-shadow:0 2px 8px rgba(0,0,0,0.06)">
-        No active people found<?php if (!empty($search)): ?> matching "<strong><?= htmlspecialchars($search) ?></strong>"<?php endif; ?>.
+    <div class="empty-state">
+        <div class="empty-state-icon">&#128100;</div>
+        <div class="empty-state-title">No active people found</div>
+        <?php if (!empty($search)): ?>
+            <p>No matches for "<strong><?= htmlspecialchars($search) ?></strong>". Try a different search term.</p>
+        <?php else: ?>
+            <p>Use <a href="/hr/new-hire">New Hire</a> to add an employee.</p>
+        <?php endif; ?>
     </div>
 <?php endif; ?>
 

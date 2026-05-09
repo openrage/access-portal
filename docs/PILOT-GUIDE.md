@@ -1,6 +1,6 @@
 # KCC Access Portal — Pilot Guide
 
-**Version:** 2.0  
+**Version:** 2.2  
 **Last Updated:** April 2026  
 **Owner:** Bryan Kichler  
 **Pilot Duration:** 4–6 weeks
@@ -13,7 +13,7 @@ The KCC Access Portal is an **access governance and compliance system** that bri
 
 It is **not** an HRIS. It works alongside your existing HR system by:
 
-- Receiving structured HR events (New Hire, Transfer, Termination, Rehire)
+- Receiving structured HR events (New Hire, Transfer, Termination, Rehire, Leave of Absence)
 - Telling IT exactly what access to provision or revoke, based on the Access Control Matrix
 - Tracking IT's actions with timestamps and compliance SLA windows
 - Importing actual access data from real systems and surfacing drift, ghost accounts, and mismatches
@@ -22,12 +22,25 @@ It is **not** an HRIS. It works alongside your existing HR system by:
 
 ---
 
+## What's New for the Pilot
+
+The portal entered the pilot with a final round of polish:
+
+- **Configurable email notifications** — every notification template (subject, body, recipients) is editable in the UI at `/admin/email-notifications`. No code or config edits required.
+- **Multi-template per event** — one event (e.g., New Hire) can simultaneously send a detailed mail to Helpdesk and a one-line summary to Management, each with its own template and recipient list.
+- **Module-defined email events** — modules (like Leave Management) register their own events, which appear in the same admin UI alongside core HR events.
+- **Leave of Absence module** — full LOA governance workflow with system-by-system suspension/restore checklist and audit trail.
+- **Polished UI/UX** — refined navigation, dashboard widgets, compliance badges, and consistent stat-card layout across reports.
+- **Configurable debug logging** — admins can enable/disable verbose logging per environment via `config/debug.php`.
+
+---
+
 ## Pilot Goals & Success Criteria
 
 | Goal | Success Measure |
 |------|-----------------|
-| All HR events go through the portal | 100% of New Hire / Transfer / Termination / Rehire requests submitted via portal during pilot |
-| IT receives clear, actionable notifications | Zero missed or ambiguous requests |
+| All HR events go through the portal | 100% of New Hire / Transfer / Termination / Rehire / LOA requests submitted via portal during pilot |
+| IT receives clear, actionable notifications | Zero missed or ambiguous requests; templates approved by HR + IT |
 | Termination compliance | All terminations completed (or documented) within 72-hour SLA |
 | Reconciliation value proven | Minimum 4 full reconciliation runs completed with issues reviewed and actioned |
 | Alert system in use | Alerts reviewed and acknowledged within 24 hours of generation |
@@ -40,12 +53,15 @@ It is **not** an HRIS. It works alongside your existing HR system by:
 
 **In Scope During Pilot**
 - New Hire, Transfer, Termination, Rehire workflows
+- Leave of Absence (LOA) governance via the Leave Management module
 - IT Action Logging against each request
 - Access Control Matrix (Job Code → System)
 - Connector imports and Reconciliation
 - Compliance Dashboard and 72-hour SLA tracking
 - Compliance Alerting (Ghost Access, Overdue Terminations, Recon Drift)
-- Reporting Suite (HR Activity, Turnover, Ghost Access, Audit Trail, etc.)
+- Configurable email notification system (multi-template, multi-recipient, admin-managed)
+- Reporting Suite (Executive Summary, HR Activity, Turnover, Ghost Access, Audit Trail, Leave History) with Chart.js visual summaries
+- Scheduled report exports via `bin/export-reports.php` (cron-ready)
 - Full audit logging of all actions
 
 **Out of Scope During Pilot**
@@ -60,7 +76,7 @@ It is **not** an HRIS. It works alongside your existing HR system by:
 
 | Role | Team | Responsibilities During Pilot |
 |------|------|-------------------------------|
-| **Admin** | IT / Portal Admin | System configuration, matrix maintenance, connectors, reconciliation, alert monitoring |
+| **Admin** | IT / Portal Admin | System configuration, matrix maintenance, connectors, reconciliation, alert monitoring, email template management |
 | **HR Users** | HR Department | Submit all workforce events through the portal |
 | **Reports** | Compliance / Management | Review reports, compliance dashboard, alert history |
 
@@ -70,11 +86,13 @@ It is **not** an HRIS. It works alongside your existing HR system by:
 
 ### 1. HR Submits a Request
 
-HR navigates to the portal (Top Nav → HR) and submits a New Hire, Transfer, Termination, or Rehire. The form captures employee details and job codes. Job codes are the link to the Access Control Matrix.
+HR navigates to the portal (Top Nav → HR) and submits a New Hire, Transfer, Termination, Rehire, or LOA event. The form captures employee details and job codes. Job codes are the link to the Access Control Matrix.
 
 ### 2. IT Is Notified by Email
 
-Immediately after submission, the portal emails `helpdesk@kansascrossingcasino.com` (or the configured helpdesk address) with:
+Immediately after submission, the portal renders the appropriate email event from its admin-managed templates and sends one email per configured **template group** for that event. By default each event ships with a single "Helpdesk" template addressed to the helpdesk inbox; admins can add additional groups (e.g., Management, Compliance) at `/admin/email-notifications`.
+
+A typical Helpdesk email contains:
 - Employee name and badge number
 - Request type and effective date
 - The specific systems IT needs to act on (derived from job codes × Access Control Matrix)
@@ -136,6 +154,17 @@ The alerting system monitors for compliance conditions and generates alerts when
 
 Admins see unread alert counts in the nav badge and dashboard. Each alert can be **Acknowledged** once reviewed. Run detection manually at `/admin/alerts → Run Detection`, or configure a cron job for automatic nightly detection.
 
+### 8. Leave of Absence Governance
+
+Use the Leave Management module (HR → Leave of Absence) when an employee is going on leave and access should be **suspended** during that time. The module:
+- Records who is on leave, the leave type, and the access action (Suspend / Revoke / No Change)
+- Pulls the affected systems from the Access Matrix automatically
+- Provides a per-system suspension and restoration checklist for IT
+- Sends a configurable LOA email at submission and a separate "return" email when the employee comes back
+- Closes the event with a full audit trail when access is restored
+
+Leave Management is the canonical reference module — its email events appear at `/admin/email-notifications` alongside core HR events and are admin-editable.
+
 ---
 
 ## Week-by-Week Pilot Plan
@@ -144,10 +173,11 @@ Admins see unread alert counts in the nav badge and dashboard. Each alert can be
 - [ ] Validate and complete the Access Control Matrix (all job codes mapped to correct systems)
 - [ ] Run initial connector imports for all four systems
 - [ ] Run baseline reconciliation — review and document initial findings
+- [ ] Review every email event at `/admin/email-notifications` — confirm subjects, bodies, and recipients per template group
 - [ ] Configure alert recipients in `config/alerts.php`
 - [ ] Run alert detection — acknowledge pre-existing baseline alerts
+- [ ] Send a test submission of each HR action and confirm the helpdesk receives the corresponding email
 - [ ] HR & IT training session (45–60 minutes, use Quickstart guides)
-- [ ] Confirm helpdesk email is receiving portal notifications
 
 ### Week 1 — Go-Live
 - [ ] All HR events submitted through portal (no parallel process except documented backup)
@@ -160,6 +190,7 @@ Admins see unread alert counts in the nav badge and dashboard. Each alert can be
 - [ ] Reduce check-ins to 3× per week
 - [ ] Focus on SLA adherence (72-hour termination window)
 - [ ] Review reconciliation results — begin resolving ghost accounts
+- [ ] Tune email templates if recipients request wording or recipient changes (no deploys needed)
 - [ ] Export the Audit Trail and verify it is understandable
 - [ ] Gather feedback: what feels slow, missing, or confusing?
 
@@ -180,15 +211,19 @@ Admins see unread alert counts in the nav badge and dashboard. Each alert can be
 - [ ] Access Control Matrix complete at `/admin/access-matrix`
 - [ ] All four connectors configured and run successfully at `/admin/connectors`
 - [ ] AD Group → Role mappings verified at `/admin/ad-sync`
+- [ ] Email events reviewed at `/admin/email-notifications` — defaults seeded, recipients confirmed
 - [ ] Helpdesk email confirmed working (submit a test request, verify email received)
 - [ ] Alert recipients configured in `config/alerts.php`
+- [ ] Leave Management module visible at `/m/leave-management` (loaded automatically on first boot)
 
 **Ongoing (Weekly)**
 - [ ] Run connectors (or confirm cron is running)
 - [ ] Run reconciliation and review new findings
 - [ ] Check alerts at `/admin/alerts` — acknowledge reviewed items
 - [ ] Review Compliance Dashboard at `/reports/compliance`
+- [ ] Review Executive Summary at `/reports/executive` — share with management
 - [ ] Export HR Compliance report and share with management
+- [ ] Confirm `bin/export-reports.php` cron is running and files are landing in `storage/reports/`
 
 ---
 
@@ -199,11 +234,13 @@ Admins see unread alert counts in the nav badge and dashboard. Each alert can be
 - [ ] Can submit a New Hire (test submission)
 - [ ] Can find an employee in the People directory
 - [ ] Knows where to find the Terminated People list (`/hr/terminated-people`)
+- [ ] Knows where to submit an LOA (`/m/leave-management/new`)
 
 **Ongoing**
 - [ ] Every new hire submitted through portal before or on start date
 - [ ] Every termination submitted on the effective date
 - [ ] Every transfer submitted as soon as the role change is confirmed
+- [ ] Every leave of absence submitted before the leave start date
 - [ ] Never Started flagged in the portal on the day HR learns of it
 
 ---
@@ -213,6 +250,7 @@ Admins see unread alert counts in the nav badge and dashboard. Each alert can be
 - **Matrix accuracy is everything.** Reconciliation results are only as good as the Access Control Matrix. Expect some initial cleanup.
 - **Connector imports must run before reconciliation.** Stale connector data means stale results. Run connectors at least nightly.
 - **Alert dedup window is 24 hours by default.** A condition that resolves and recurs within the same day will not generate a second alert until the first is acknowledged.
+- **Email defaults are seeded only on first boot.** After admin edits, redeploys never overwrite live templates — but a fresh database starts from the bundled defaults again.
 - **This is a live system.** Do not use production badge numbers or employee data for testing in the production environment.
 
 ---
@@ -223,6 +261,7 @@ Honest feedback improves the system. We want to know:
 - What feels slow, confusing, or missing?
 - What is working better than before?
 - Are there workflows you wish the portal handled differently?
+- Are the email templates clear, or do they need rewording?
 
 **Feedback channels:**
 1. Reply to the weekly pilot check-in email
@@ -243,5 +282,9 @@ Honest feedback improves the system. We want to know:
 
 - [HR-QUICKSTART.md](HR-QUICKSTART.md) — Step-by-step guide for HR staff
 - [IT-QUICKSTART.md](IT-QUICKSTART.md) — Step-by-step guide for IT staff / admins
+- [USER-ROLES.md](USER-ROLES.md) — Role permissions reference
 - [governance-model.md](governance-model.md) — Product philosophy and scope boundaries
+- [TROUBLESHOOTING.md](TROUBLESHOOTING.md) — CLI log commands, debug logging, and common issue diagnostics
 - [CONFIGURATION.md](CONFIGURATION.md) — Config file reference
+- [architecture.md](architecture.md) — System architecture and Module Engine overview
+- [../modules/README.md](../modules/README.md) — Module authoring guide
