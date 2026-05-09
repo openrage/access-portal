@@ -13,7 +13,7 @@ final class JobCodeRepository
     public function listActive(): array
     {
         $stmt = $this->pdo->query(
-            "SELECT job_code_id, job_code, COALESCE(description,'') AS description
+            "SELECT job_code_id, job_code, COALESCE(description,'') AS description, is_management
              FROM job_codes
              WHERE active = TRUE
              ORDER BY job_code"
@@ -24,7 +24,7 @@ final class JobCodeRepository
     public function listAll(): array
     {
         $stmt = $this->pdo->query(
-            "SELECT job_code_id, job_code, description, active, created_at
+            "SELECT job_code_id, job_code, description, active, is_management, created_at
              FROM job_codes
              ORDER BY job_code"
         );
@@ -34,7 +34,7 @@ final class JobCodeRepository
     public function findById(int $jobCodeId): ?array
     {
         $stmt = $this->pdo->prepare(
-            "SELECT job_code_id, job_code, description, active, created_at
+            "SELECT job_code_id, job_code, description, active, is_management, created_at
              FROM job_codes
              WHERE job_code_id = :job_code_id"
         );
@@ -43,31 +43,35 @@ final class JobCodeRepository
         return $result ?: null;
     }
 
-    public function create(string $jobCode, string $description = ''): int
+    public function create(string $jobCode, string $description = '', bool $isManagement = false): int
     {
         $stmt = $this->pdo->prepare(
-            "INSERT INTO job_codes (job_code, description)
-             VALUES (:job_code, :description)
+            "INSERT INTO job_codes (job_code, description, is_management)
+             VALUES (:job_code, :description, :is_management)
              RETURNING job_code_id"
         );
-        $stmt->execute([
-            ':job_code' => $jobCode,
-            ':description' => $description,
-        ]);
+        $stmt->bindValue(':job_code',      $jobCode,      PDO::PARAM_STR);
+        $stmt->bindValue(':description',   $description,  PDO::PARAM_STR);
+        $stmt->bindValue(':is_management', $isManagement, PDO::PARAM_BOOL);
+        $stmt->execute();
         return (int) $stmt->fetchColumn();
     }
 
-    public function update(int $jobCodeId, string $jobCode, string $description, bool $active): void
+    public function update(int $jobCodeId, string $jobCode, string $description, bool $active, bool $isManagement = false): void
     {
         $stmt = $this->pdo->prepare(
             "UPDATE job_codes
-             SET job_code = :job_code, description = :description, active = :active
+             SET job_code      = :job_code,
+                 description   = :description,
+                 active        = :active,
+                 is_management = :is_management
              WHERE job_code_id = :job_code_id"
         );
-        $stmt->bindValue(':job_code_id', $jobCodeId, PDO::PARAM_INT);
-        $stmt->bindValue(':job_code', $jobCode, PDO::PARAM_STR);
-        $stmt->bindValue(':description', $description, PDO::PARAM_STR);
-        $stmt->bindValue(':active', $active, PDO::PARAM_BOOL);
+        $stmt->bindValue(':job_code_id',   $jobCodeId,    PDO::PARAM_INT);
+        $stmt->bindValue(':job_code',      $jobCode,      PDO::PARAM_STR);
+        $stmt->bindValue(':description',   $description,  PDO::PARAM_STR);
+        $stmt->bindValue(':active',        $active,       PDO::PARAM_BOOL);
+        $stmt->bindValue(':is_management', $isManagement, PDO::PARAM_BOOL);
         $stmt->execute();
     }
 

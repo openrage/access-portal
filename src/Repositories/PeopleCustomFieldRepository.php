@@ -41,6 +41,35 @@ class PeopleCustomFieldRepository
         return $stmt->fetchAll();
     }
 
+    /**
+     * Active custom fields whose `show_on_<form>` flag is true. Powers the
+     * per-form visibility toggle on the admin custom fields UI.
+     *
+     * Allowed $form values: new_hire, transfer, termination, rehire.
+     * Anything else returns an empty array.
+     */
+    public function listForForm(string $form): array
+    {
+        // Whitelist the column to keep the dynamic SQL safe.
+        $col = match ($form) {
+            'new_hire'    => 'show_on_new_hire',
+            'transfer'    => 'show_on_transfer',
+            'termination' => 'show_on_termination',
+            'rehire'      => 'show_on_rehire',
+            default       => null,
+        };
+        if ($col === null) {
+            return [];
+        }
+        $stmt = $this->pdo->prepare(
+            "SELECT * FROM people_custom_fields
+              WHERE active = TRUE AND {$col} = TRUE
+              ORDER BY sort_order, field_label"
+        );
+        $stmt->execute();
+        return $stmt->fetchAll();
+    }
+
     public function findById(int $id): ?array
     {
         $stmt = $this->pdo->prepare("SELECT * FROM people_custom_fields WHERE field_id = :id");
@@ -49,6 +78,11 @@ class PeopleCustomFieldRepository
         return $row ?: null;
     }
 
+    /**
+     * $showOn keys: new_hire, transfer, termination, rehire. Any missing
+     * key defaults to true (show everywhere) so existing callers that
+     * don't pass it preserve the old behavior.
+     */
     public function create(
         string $fieldLabel,
         string $fieldName,
@@ -56,23 +90,33 @@ class PeopleCustomFieldRepository
         ?string $fieldOptions,
         bool $isRequired,
         bool $showInList,
-        int $sortOrder
+        int $sortOrder,
+        array $showOn = []
     ): int {
         $stmt = $this->pdo->prepare("
             INSERT INTO people_custom_fields
-                (field_label, field_name, field_type, field_options, is_required, show_in_list, sort_order, active)
+                (field_label, field_name, field_type, field_options,
+                 is_required, show_in_list, sort_order, active,
+                 show_on_new_hire, show_on_transfer,
+                 show_on_termination, show_on_rehire)
             VALUES
-                (:label, :name, :type, :options, :required, :show, :order, TRUE)
+                (:label, :name, :type, :options,
+                 :required, :show, :order, TRUE,
+                 :on_new_hire, :on_transfer, :on_termination, :on_rehire)
             RETURNING field_id
         ");
         $stmt->execute([
-            ':label'    => $fieldLabel,
-            ':name'     => $fieldName,
-            ':type'     => $fieldType,
-            ':options'  => $fieldOptions,
-            ':required' => $isRequired  ? 'true' : 'false',
-            ':show'     => $showInList  ? 'true' : 'false',
-            ':order'    => $sortOrder,
+            ':label'          => $fieldLabel,
+            ':name'           => $fieldName,
+            ':type'           => $fieldType,
+            ':options'        => $fieldOptions,
+            ':required'       => $isRequired  ? 'true' : 'false',
+            ':show'           => $showInList  ? 'true' : 'false',
+            ':order'          => $sortOrder,
+            ':on_new_hire'    => ($showOn['new_hire']    ?? true) ? 'true' : 'false',
+            ':on_transfer'    => ($showOn['transfer']    ?? true) ? 'true' : 'false',
+            ':on_termination' => ($showOn['termination'] ?? true) ? 'true' : 'false',
+            ':on_rehire'      => ($showOn['rehire']      ?? true) ? 'true' : 'false',
         ]);
         return (int)$stmt->fetchColumn();
     }
@@ -86,31 +130,40 @@ class PeopleCustomFieldRepository
         bool $isRequired,
         bool $showInList,
         int $sortOrder,
-        bool $active
+        bool $active,
+        array $showOn = []
     ): void {
         $stmt = $this->pdo->prepare("
             UPDATE people_custom_fields SET
-                field_label   = :label,
-                field_name    = :name,
-                field_type    = :type,
-                field_options = :options,
-                is_required   = :required,
-                show_in_list  = :show,
-                sort_order    = :order,
-                active        = :active,
-                updated_at    = now()
+                field_label         = :label,
+                field_name          = :name,
+                field_type          = :type,
+                field_options       = :options,
+                is_required         = :required,
+                show_in_list        = :show,
+                sort_order          = :order,
+                active              = :active,
+                show_on_new_hire    = :on_new_hire,
+                show_on_transfer    = :on_transfer,
+                show_on_termination = :on_termination,
+                show_on_rehire      = :on_rehire,
+                updated_at          = now()
             WHERE field_id = :id
         ");
         $stmt->execute([
-            ':label'    => $fieldLabel,
-            ':name'     => $fieldName,
-            ':type'     => $fieldType,
-            ':options'  => $fieldOptions,
-            ':required' => $isRequired ? 'true' : 'false',
-            ':show'     => $showInList  ? 'true' : 'false',
-            ':order'    => $sortOrder,
-            ':active'   => $active      ? 'true' : 'false',
-            ':id'       => $id,
+            ':label'          => $fieldLabel,
+            ':name'           => $fieldName,
+            ':type'           => $fieldType,
+            ':options'        => $fieldOptions,
+            ':required'       => $isRequired ? 'true' : 'false',
+            ':show'           => $showInList  ? 'true' : 'false',
+            ':order'          => $sortOrder,
+            ':active'         => $active      ? 'true' : 'false',
+            ':on_new_hire'    => ($showOn['new_hire']    ?? true) ? 'true' : 'false',
+            ':on_transfer'    => ($showOn['transfer']    ?? true) ? 'true' : 'false',
+            ':on_termination' => ($showOn['termination'] ?? true) ? 'true' : 'false',
+            ':on_rehire'      => ($showOn['rehire']      ?? true) ? 'true' : 'false',
+            ':id'             => $id,
         ]);
     }
 

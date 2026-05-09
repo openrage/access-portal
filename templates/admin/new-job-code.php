@@ -18,6 +18,15 @@
         <textarea name="description" rows="3"><?= htmlspecialchars($old['description'] ?? '') ?></textarea>
     </div>
 
+    <div class="form-group">
+        <label>
+            <input type="hidden" name="is_management" value="0">
+            <input type="checkbox" name="is_management" value="1"
+                   <?= (!empty($old['is_management']) && $old['is_management'] === '1') ? 'checked' : '' ?>>
+            Management role — eligible to appear in the Manager dropdown
+        </label>
+    </div>
+
     <div class="form-actions">
         <button type="submit" class="btn btn-transfer">Create Job Code</button>
         <a href="/admin/job-codes" class="btn">Cancel</a>

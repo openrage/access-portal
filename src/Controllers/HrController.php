@@ -17,9 +17,165 @@ use App\Repositories\HrRequestSystemActionRepository;
 use App\Repositories\PersonRepository;
 use App\Repositories\PersonJobCodeRepository;
 use App\Repositories\AuditLogRepository;
+use App\Repositories\PeopleCustomFieldRepository;
 
 class HrController extends BaseController
 {
+    // ──────────────────────────────────────────────────────────────
+    // Effective-dating helpers
+    // ──────────────────────────────────────────────────────────────
+
+    /**
+     * True when the given effective date is today or earlier — i.e. the
+     * request should mutate people / person_job_codes immediately.
+     * Future-dated requests defer their state mutations until the cron
+     * (bin/apply-pending-hr-requests.php) picks them up after IT marks
+     * them complete.
+     */
+    private function isEffectiveNow(?string $effectiveDate): bool
+    {
+        if ($effectiveDate === null || $effectiveDate === '') {
+            return true; // no date → treat as immediate
+        }
+        return $effectiveDate <= date('Y-m-d');
+    }
+
+    /**
+     * Replay one HR request's state mutations against people /
+     * person_job_codes. Idempotent — `markApplied()` stamps applied_at so
+     * the cron skips already-applied rows. Cancelled and never_started
+     * requests are NEVER passed in here, so prior person state is
+     * preserved when an in-flight request is voided.
+     */
+    private function applyHrRequest(\PDO $pdo, array $request): void
+    {
+        if (!empty($request['applied_at'])) {
+            return; // already applied; idempotency
+        }
+
+        $reqId      = (int) $request['request_id'];
+        $type       = (string) $request['request_type'];
+        $badge      = (string) ($request['badge_number'] ?? '');
+        $first      = (string) ($request['first_name']   ?? '');
+        $last       = (string) ($request['last_name']    ?? '');
+        $prox       = (string) ($request['prox_card_number'] ?? '');
+        $effDate    = (string) ($request['start_or_effective_date'] ?? date('Y-m-d'));
+        $deptId     = isset($request['department_id']) && (int) $request['department_id'] > 0
+                        ? (int) $request['department_id'] : null;
+
+        $personRepo = new PersonRepository($pdo);
+        $pjRepo     = new PersonJobCodeRepository($pdo);
+        $reqRepo    = new HrRequestRepository($pdo);
+
+        switch ($type) {
+            case 'new_hire':
+            case 'rehire':
+            case 'transfer':
+                $personId = $personRepo->upsertActive($badge, $first, $last, $prox);
+                if ($deptId !== null) {
+                    $personRepo->setDepartment($personId, $deptId);
+                }
+                $newIds = $reqRepo->getPositionJobCodeIds($reqId, 'requested');
+                if (!empty($newIds)) {
+                    $pjRepo->setActiveJobCodes($personId, $newIds, $effDate);
+                }
+                break;
+
+            case 'termination':
+                $person = $personRepo->findByBadge($badge);
+                if ($person !== null) {
+                    $personRepo->setTerminated((int) $person['person_id']);
+                    $pjRepo->endAll((int) $person['person_id'], $effDate);
+                }
+                break;
+        }
+
+        $reqRepo->markApplied($reqId);
+    }
+
+    // ──────────────────────────────────────────────────────────────
+    // Custom-field helpers (shared by the four HR form actions)
+    // ──────────────────────────────────────────────────────────────
+
+    /**
+     * Returns the render-time bag for the per-form custom fields:
+     *   customFields, cfValues, activePeople, managementPeople.
+     * `$personId` is optional — when provided, existing values are
+     * pre-loaded so the form can show what's already on file.
+     */
+    private function loadHrCustomFields(string $form, ?int $personId = null): array
+    {
+        $pdo        = $this->getPdo();
+        $cfRepo     = new PeopleCustomFieldRepository($pdo);
+        $personRepo = new PersonRepository($pdo);
+
+        $fields = $cfRepo->listForForm($form);
+        $values = ($personId !== null) ? $cfRepo->getValuesForPerson($personId) : [];
+
+        // Only pay for the people lists when a person-type field is in play.
+        $hasPersonField = false;
+        foreach ($fields as $f) {
+            if (($f['field_type'] ?? '') === 'person') {
+                $hasPersonField = true;
+                break;
+            }
+        }
+
+        return [
+            'customFields'     => $fields,
+            'cfValues'         => $values,
+            'activePeople'     => $hasPersonField ? $personRepo->listActiveForDropdown() : [],
+            'managementPeople' => $hasPersonField ? $personRepo->getManagementEmployees() : [],
+        ];
+    }
+
+    /**
+     * Reads cf_<field_id> from $_POST, runs per-type validation, and
+     * returns [field_id => value|null]. Errors are pushed into &$errors
+     * keyed by 'cf_<field_id>'.
+     */
+    private function validateHrCustomFields(array $fields, array &$errors): array
+    {
+        $values = [];
+        foreach ($fields as $field) {
+            $fid = (int)$field['field_id'];
+            $key = 'cf_' . $fid;
+            $raw = trim($_POST[$key] ?? '');
+
+            if (!empty($field['is_required']) && $raw === '') {
+                $this->addValidationError($errors, $key, $field['field_label'] . ' is required.');
+            }
+
+            if ($raw !== '') {
+                switch ($field['field_type']) {
+                    case 'number':
+                        if (!is_numeric($raw)) {
+                            $this->addValidationError($errors, $key, $field['field_label'] . ' must be a number.');
+                        }
+                        break;
+                    case 'date':
+                        if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $raw)) {
+                            $this->addValidationError($errors, $key, $field['field_label'] . ' must be a valid date (YYYY-MM-DD).');
+                        }
+                        break;
+                    case 'boolean':
+                        if (!in_array($raw, ['1', '0'], true)) {
+                            $raw = '0';
+                        }
+                        break;
+                    case 'person':
+                        if (!\ctype_digit($raw) || (int)$raw <= 0) {
+                            $this->addValidationError($errors, $key, $field['field_label'] . ' must be a valid person selection.');
+                        }
+                        break;
+                }
+            }
+
+            $values[$fid] = $raw === '' ? null : $raw;
+        }
+        return $values;
+    }
+
     // ──────────────────────────────────────────────────────────────
     // HR Requests List
     // ──────────────────────────────────────────────────────────────
@@ -547,13 +703,13 @@ class HrController extends BaseController
         $jcRepo   = new JobCodeRepository($pdo);
         $deptRepo = new DepartmentRepository($pdo);
 
-        return $this->render('hr/new-hire', [
+        return $this->render('hr/new-hire', array_merge([
             'jobCodes'       => $jcRepo->listActive(),
             'jobCodesByDept' => $jcRepo->getAllGroupedByDepartment(),
             'departments'    => $deptRepo->listActive(),
             'old'            => ['department_ids' => []],
             'errors'         => [],
-        ]);
+        ], $this->loadHrCustomFields('new_hire')));
     }
 
     public function newHireSubmit(): Response
@@ -586,23 +742,26 @@ class HrController extends BaseController
         $effectiveDate  = $this->validateRequiredDate($errors, 'effective_date', 'Start Date');
         $departmentId   = !empty($rawDeptIds) ? $rawDeptIds[0] : null;
 
+        $pdo      = $this->getPdo();
+        $cfRepo   = new PeopleCustomFieldRepository($pdo);
+        $cfFields = $cfRepo->listForForm('new_hire');
+        $cfValues = $this->validateHrCustomFields($cfFields, $errors);
+
         if (!empty($errors)) {
             \App\Http\Flash::set('error', 'Please fix the errors below.');
 
-            $pdo      = $this->getPdo();
             $jcRepo   = new JobCodeRepository($pdo);
             $deptRepo = new DepartmentRepository($pdo);
 
-            return $this->render('hr/new-hire', [
+            return $this->render('hr/new-hire', array_merge([
                 'jobCodes'       => $jcRepo->listActive(),
                 'jobCodesByDept' => $jcRepo->getAllGroupedByDepartment(),
                 'departments'    => $deptRepo->listActive(),
                 'old'            => $old,
                 'errors'         => $errors,
-            ]);
+            ], $this->loadHrCustomFields('new_hire')));
         }
 
-        $pdo        = $this->getPdo();
         $personRepo = new PersonRepository($pdo);
         $pjRepo     = new PersonJobCodeRepository($pdo);
         $reqRepo    = new HrRequestRepository($pdo);
@@ -619,6 +778,7 @@ class HrController extends BaseController
             }
 
             $pjRepo->setActiveJobCodes($personId, $jobCodeIds, $effectiveDate);
+            $cfRepo->setAllValuesForPerson($personId, $cfValues);
 
             $reqId = $reqRepo->create([
                 'request_type'  => 'new_hire',
@@ -697,7 +857,7 @@ class HrController extends BaseController
         $proxCard   = (string)($person['prox_card_number'] ?? '');
         $badge      = (string)$person['badge_number'];
 
-        return $this->render('hr/transfer', [
+        return $this->render('hr/transfer', array_merge([
             'person'         => $person,
             'curDesc'        => $curDesc,
             'jobCodes'       => $jobCodes,
@@ -714,7 +874,7 @@ class HrController extends BaseController
             'errors'   => [],
             'badge'    => $badge,
             'proxCard' => $proxCard,
-        ]);
+        ], $this->loadHrCustomFields('transfer', $personId)));
     }
 
     public function transferSubmit(): Response
@@ -759,13 +919,17 @@ class HrController extends BaseController
         $departmentId = !empty($rawDeptIds) ? $rawDeptIds[0]
             : ($person['department_id'] ? (int)$person['department_id'] : null);
 
+        $cfRepo   = new PeopleCustomFieldRepository($pdo);
+        $cfFields = $cfRepo->listForForm('transfer');
+        $cfValues = $this->validateHrCustomFields($cfFields, $errors);
+
         if (!empty($errors)) {
             \App\Http\Flash::set('error', 'Please fix the errors below.');
             $jobCodes   = $jcRepo->listActive();
             $currentIds = $pjRepo->listActiveJobCodeIds((int)$person['person_id']);
             $curDesc    = $this->buildJobCodeDescriptions($jobCodes, $currentIds);
 
-            return $this->render('hr/transfer', [
+            return $this->render('hr/transfer', array_merge([
                 'person'         => $person,
                 'curDesc'        => $curDesc,
                 'jobCodes'       => $jobCodes,
@@ -775,7 +939,7 @@ class HrController extends BaseController
                 'errors'         => $errors,
                 'badge'          => (string)$person['badge_number'],
                 'proxCard'       => $old['prox_card_number'],
-            ], 422);
+            ], $this->loadHrCustomFields('transfer', (int)$person['person_id'])), 422);
         }
 
         $personId   = (int)$person['person_id'];
@@ -807,6 +971,7 @@ class HrController extends BaseController
             $personRepo->upsertActive($badgeNumber, $person['first_name'], $person['last_name'], $proxCardNumber);
             $personRepo->setDepartment($personId, $departmentId);
             $pjRepo->setActiveJobCodes($personId, $newIds, $effectiveDate);
+            $cfRepo->setAllValuesForPerson($personId, $cfValues);
 
             $pdo->commit();
         } catch (\Throwable $e) {
@@ -874,7 +1039,7 @@ class HrController extends BaseController
 
         $complianceCfg = require __DIR__ . '/../../config/compliance.php';
 
-        return $this->render('hr/termination', [
+        return $this->render('hr/termination', array_merge([
             'person'         => $person,
             'curDesc'        => $curDesc,
             'proxCard'       => $proxCard,
@@ -886,7 +1051,7 @@ class HrController extends BaseController
                 'notes'            => '',
             ],
             'errors' => [],
-        ]);
+        ], $this->loadHrCustomFields('termination', $personId)));
     }
 
     public function terminationSubmit(): Response
@@ -920,6 +1085,10 @@ class HrController extends BaseController
             exit;
         }
 
+        $cfRepo   = new PeopleCustomFieldRepository($pdo);
+        $cfFields = $cfRepo->listForForm('termination');
+        $cfValues = $this->validateHrCustomFields($cfFields, $errors);
+
         if (!empty($errors)) {
             \App\Http\Flash::set('error', 'Please fix the errors below.');
             $jobCodes   = $jcRepo->listActive();
@@ -927,7 +1096,7 @@ class HrController extends BaseController
             $curDesc    = $this->buildJobCodeDescriptions($jobCodes, $currentIds);
             $complianceCfg = require __DIR__ . '/../../config/compliance.php';
 
-            return $this->render('hr/termination', [
+            return $this->render('hr/termination', array_merge([
                 'person'         => $person,
                 'curDesc'        => $curDesc,
                 'proxCard'       => $old['prox_card_number'],
@@ -935,7 +1104,7 @@ class HrController extends BaseController
                 'complianceHours' => (int)($complianceCfg['termination_window_hours'] ?? 72),
                 'old'            => $old,
                 'errors'         => $errors,
-            ], 422);
+            ], $this->loadHrCustomFields('termination', (int)$person['person_id'])), 422);
         }
 
         $personId   = (int)$person['person_id'];
@@ -968,6 +1137,7 @@ class HrController extends BaseController
 
             $personRepo->setTerminated($personId);
             $pjRepo->endAll($personId, $effectiveDate);
+            $cfRepo->setAllValuesForPerson($personId, $cfValues);
 
             $pdo->commit();
         } catch (\Throwable $e) {
@@ -1059,7 +1229,7 @@ class HrController extends BaseController
         $proxCard   = (string)($person['prox_card_number'] ?? '');
         $badge      = (string)$person['badge_number'];
 
-        return $this->render('hr/rehire', [
+        return $this->render('hr/rehire', array_merge([
             'person'   => $person,
             'curDesc'  => $curDesc,
             'jobCodes' => $jobCodes,
@@ -1073,7 +1243,7 @@ class HrController extends BaseController
             'errors'   => [],
             'badge'    => $badge,
             'proxCard' => $proxCard,
-        ]);
+        ], $this->loadHrCustomFields('rehire', $personId)));
     }
 
     public function rehireSubmit(): Response
@@ -1118,13 +1288,17 @@ class HrController extends BaseController
             exit;
         }
 
+        $cfRepo   = new PeopleCustomFieldRepository($pdo);
+        $cfFields = $cfRepo->listForForm('rehire');
+        $cfValues = $this->validateHrCustomFields($cfFields, $errors);
+
         if (!empty($errors)) {
             \App\Http\Flash::set('error', 'Please fix the errors below.');
             $jobCodes   = $jcRepo->listActive();
             $currentIds = $pjRepo->listActiveJobCodeIds((int)$person['person_id']);
             $curDesc    = $this->buildJobCodeDescriptions($jobCodes, $currentIds);
 
-            return $this->render('hr/rehire', [
+            return $this->render('hr/rehire', array_merge([
                 'person'   => $person,
                 'curDesc'  => $curDesc,
                 'jobCodes' => $jobCodes,
@@ -1132,7 +1306,7 @@ class HrController extends BaseController
                 'errors'   => $errors,
                 'badge'    => (string)$person['badge_number'],
                 'proxCard' => $old['prox_card_number'],
-            ], 422);
+            ], $this->loadHrCustomFields('rehire', (int)$person['person_id'])), 422);
         }
 
         $personId = (int)$person['person_id'];
@@ -1143,6 +1317,7 @@ class HrController extends BaseController
         try {
             $personRepo->upsertActive($badgeNumber, $firstName, $lastName, $proxCardNumber);
             $pjRepo->setActiveJobCodes($personId, $newIds, $effectiveDate);
+            $cfRepo->setAllValuesForPerson($personId, $cfValues);
 
             $reqId = $reqRepo->create([
                 'request_type'     => 'rehire',

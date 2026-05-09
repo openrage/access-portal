@@ -145,16 +145,25 @@ $hireDate    = !empty($person['hire_date'])
                     <?php endforeach; ?>
                 </select>
 
-            <?php elseif ($type === 'person'): ?>
+            <?php elseif ($type === 'person'):
+                // The `manager` field is scoped to people who currently hold
+                // an active management job code. Every other person-type
+                // custom field still gets the full active-people list.
+                $isManagerField = (($f['field_name'] ?? '') === 'manager');
+                $personPool     = $isManagerField ? ($managementPeople ?? []) : $activePeople;
+            ?>
                 <select name="<?= $key ?>" <?= $required ? 'required' : '' ?>>
                     <option value="">— none —</option>
-                    <?php foreach ($activePeople as $ap):
+                    <?php foreach ($personPool as $ap):
                         $apId = (int)$ap['person_id'];
                         $apLabel = htmlspecialchars($ap['last_name'] . ', ' . $ap['first_name'] . ' (' . $ap['badge_number'] . ')');
                         $selected = (string)$apId === (string)$value ? ' selected' : '';
                     ?>
                         <option value="<?= $apId ?>"<?= $selected ?>><?= $apLabel ?></option>
                     <?php endforeach; ?>
+                    <?php if ($isManagerField && empty($personPool)): ?>
+                        <option value="" disabled>(no employees currently hold a management job code)</option>
+                    <?php endif; ?>
                 </select>
             <?php endif; ?>
 

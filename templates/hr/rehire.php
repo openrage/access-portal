@@ -86,6 +86,8 @@
         <div class="help-text">Hold Ctrl (Windows) or Cmd (Mac) to select multiple. Up to 3 positions.</div>
     </div>
 
+    <?php include __DIR__ . '/_custom_fields.php'; ?>
+
     <div class="form-group">
         <label>Notes</label>
         <textarea name="notes" rows="3"><?= htmlspecialchars($old['notes'] ?? '') ?></textarea>

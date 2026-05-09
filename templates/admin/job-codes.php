@@ -15,6 +15,7 @@
             <tr>
                 <th>Job Code</th>
                 <th>Description</th>
+                <th style="width:110px">Type</th>
                 <th style="width:90px">Status</th>
                 <th data-no-sort>Actions</th>
             </tr>
@@ -24,6 +25,13 @@
                 <tr>
                     <td><strong><?= htmlspecialchars($jobCode['job_code']) ?></strong></td>
                     <td style="color:#555;font-size:0.9rem"><?= htmlspecialchars($jobCode['description']) ?></td>
+                    <td>
+                        <?php if (!empty($jobCode['is_management'])): ?>
+                            <span class="badge" style="background:#5b3a91;color:#fff" title="Eligible to appear in the Manager dropdown">Management</span>
+                        <?php else: ?>
+                            <span style="color:#aaa;font-size:0.85rem">—</span>
+                        <?php endif; ?>
+                    </td>
                     <td>
                         <?php if ($jobCode['active']): ?>
                             <span class="badge badge-success">Active</span>

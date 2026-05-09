@@ -597,8 +597,9 @@ class AdminController extends BaseController
         $this->requireAdmin();
         $this->checkCsrfToken('/admin/job-codes');
 
-        $jobCode = trim($_POST['job_code'] ?? '');
-        $description = trim($_POST['description'] ?? '');
+        $jobCode      = trim($_POST['job_code'] ?? '');
+        $description  = trim($_POST['description'] ?? '');
+        $isManagement = (($_POST['is_management'] ?? '0') === '1');
 
         $errors = [];
         if (empty($jobCode)) {
@@ -616,11 +617,12 @@ class AdminController extends BaseController
         $jobCodeRepo = new JobCodeRepository($pdo);
 
         try {
-            $jobCodeId = $jobCodeRepo->create($jobCode, $description);
+            $jobCodeId = $jobCodeRepo->create($jobCode, $description, $isManagement);
 
             $this->logAction('create_job_code', [
-                'job_code_id' => $jobCodeId,
-                'job_code'    => $jobCode,
+                'job_code_id'   => $jobCodeId,
+                'job_code'      => $jobCode,
+                'is_management' => $isManagement,
             ]);
 
             \App\Http\Flash::set('success', 'Job code created successfully.');
@@ -675,9 +677,10 @@ class AdminController extends BaseController
             exit;
         }
 
-        $jobCode = trim($_POST['job_code'] ?? '');
-        $description = trim($_POST['description'] ?? '');
-        $active = ($_POST['active'] ?? '0') === '1';
+        $jobCode      = trim($_POST['job_code'] ?? '');
+        $description  = trim($_POST['description'] ?? '');
+        $active       = (($_POST['active']        ?? '0') === '1');
+        $isManagement = (($_POST['is_management'] ?? '0') === '1');
 
         $pdo         = $this->getPdo();
         $jobCodeRepo = new JobCodeRepository($pdo);
@@ -696,12 +699,13 @@ class AdminController extends BaseController
         }
 
         try {
-            $jobCodeRepo->update($jobCodeId, $jobCode, $description, $active);
+            $jobCodeRepo->update($jobCodeId, $jobCode, $description, $active, $isManagement);
 
             $this->logAction('update_job_code', [
-                'job_code_id' => $jobCodeId,
-                'job_code'    => $jobCode,
-                'active'      => $active,
+                'job_code_id'   => $jobCodeId,
+                'job_code'      => $jobCode,
+                'active'        => $active,
+                'is_management' => $isManagement,
             ]);
 
             \App\Http\Flash::set('success', 'Job code updated successfully.');
@@ -1600,6 +1604,12 @@ class AdminController extends BaseController
         $showList  = ($_POST['show_in_list'] ?? '0') === '1';
         $sortOrder = (int)($_POST['sort_order'] ?? 0);
         $rawOptions = trim($_POST['field_options'] ?? '');
+        $showOn = [
+            'new_hire'    => ($_POST['show_on_new_hire']    ?? '0') === '1',
+            'transfer'    => ($_POST['show_on_transfer']    ?? '0') === '1',
+            'termination' => ($_POST['show_on_termination'] ?? '0') === '1',
+            'rehire'      => ($_POST['show_on_rehire']      ?? '0') === '1',
+        ];
 
         $validTypes = ['text', 'number', 'date', 'select', 'boolean', 'person'];
 
@@ -1639,12 +1649,13 @@ class AdminController extends BaseController
         $repo = new \App\Repositories\PeopleCustomFieldRepository($pdo);
 
         try {
-            $id = $repo->create($label, $fieldName, $type, $fieldOptions, $required, $showList, $sortOrder);
+            $id = $repo->create($label, $fieldName, $type, $fieldOptions, $required, $showList, $sortOrder, $showOn);
 
             $this->logAction('create_custom_field', [
                 'field_id'    => $id,
                 'field_label' => $label,
                 'field_type'  => $type,
+                'show_on'     => $showOn,
             ]);
 
             \App\Http\Flash::set('success', "Custom field \"{$label}\" created.");
@@ -1706,6 +1717,12 @@ class AdminController extends BaseController
         $sortOrder  = (int)($_POST['sort_order'] ?? 0);
         $active     = ($_POST['active'] ?? '0') === '1';
         $rawOptions = trim($_POST['field_options'] ?? '');
+        $showOn = [
+            'new_hire'    => ($_POST['show_on_new_hire']    ?? '0') === '1',
+            'transfer'    => ($_POST['show_on_transfer']    ?? '0') === '1',
+            'termination' => ($_POST['show_on_termination'] ?? '0') === '1',
+            'rehire'      => ($_POST['show_on_rehire']      ?? '0') === '1',
+        ];
 
         $validTypes = ['text', 'number', 'date', 'select', 'boolean', 'person'];
 
@@ -1751,13 +1768,14 @@ class AdminController extends BaseController
         $repo = new \App\Repositories\PeopleCustomFieldRepository($pdo);
 
         try {
-            $repo->update($id, $label, $fieldName, $type, $fieldOptions, $required, $showList, $sortOrder, $active);
+            $repo->update($id, $label, $fieldName, $type, $fieldOptions, $required, $showList, $sortOrder, $active, $showOn);
 
             $this->logAction('update_custom_field', [
                 'field_id'    => $id,
                 'field_label' => $label,
                 'field_type'  => $type,
                 'active'      => $active,
+                'show_on'     => $showOn,
             ]);
 
             \App\Http\Flash::set('success', "Custom field \"{$label}\" updated.");

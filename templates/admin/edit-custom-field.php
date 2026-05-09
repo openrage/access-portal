@@ -90,6 +90,38 @@ if (!empty($old['field_options'])) {
         <small class="form-hint">Inactive fields are hidden from person forms and the People list.</small>
     </div>
 
+    <div class="form-group">
+        <label style="font-weight:600">Show on HR forms</label>
+        <small class="form-hint" style="display:block;margin:4px 0 8px">
+            Untick to hide this field from a specific HR form.
+        </small>
+        <?php
+        // On resubmit (validation re-render), honor what the operator just
+        // posted; otherwise read the stored boolean from the row. Treat
+        // any "truthy non-zero" value as checked so PG bool / 't' / true
+        // / '1' all work.
+        $isResubmit = !empty($old) && array_key_exists('field_label', (array)$old);
+        $cfShowChecked = function (string $name) use ($isResubmit, $old, $field): bool {
+            if ($isResubmit) {
+                return (($old[$name] ?? '0') === '1');
+            }
+            $v = $field[$name] ?? true;
+            return !($v === false || $v === '0' || $v === 'f' || $v === 0);
+        };
+        $forms = [
+            'show_on_new_hire'    => 'New Hire',
+            'show_on_transfer'    => 'Transfer',
+            'show_on_termination' => 'Termination',
+            'show_on_rehire'      => 'Rehire',
+        ];
+        foreach ($forms as $name => $label): ?>
+            <label style="display:inline-block;margin-right:18px">
+                <input type="checkbox" name="<?= $name ?>" value="1" <?= $cfShowChecked($name) ? 'checked' : '' ?>>
+                <?= $label ?>
+            </label>
+        <?php endforeach; ?>
+    </div>
+
     <div class="form-actions">
         <button type="submit" class="btn btn-transfer">Save Changes</button>
         <a href="/admin/custom-fields" class="btn">Cancel</a>

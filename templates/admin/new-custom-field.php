@@ -64,6 +64,31 @@
         <small class="form-hint">Lower numbers appear first. Fields with the same order are sorted alphabetically.</small>
     </div>
 
+    <div class="form-group">
+        <label style="font-weight:600">Show on HR forms</label>
+        <small class="form-hint" style="display:block;margin:4px 0 8px">
+            Untick to hide this field from a specific HR form. New fields default to visible everywhere.
+        </small>
+        <?php
+        // Treat first-render (no $old) as "all four checked"; on validation
+        // re-render, honor whatever the operator submitted.
+        $isResubmit = !empty($old) && array_key_exists('field_label', (array)$old);
+        $forms = [
+            'show_on_new_hire'    => 'New Hire',
+            'show_on_transfer'    => 'Transfer',
+            'show_on_termination' => 'Termination',
+            'show_on_rehire'      => 'Rehire',
+        ];
+        foreach ($forms as $name => $label):
+            $checked = $isResubmit ? (($old[$name] ?? '0') === '1') : true;
+        ?>
+            <label style="display:inline-block;margin-right:18px">
+                <input type="checkbox" name="<?= $name ?>" value="1" <?= $checked ? 'checked' : '' ?>>
+                <?= $label ?>
+            </label>
+        <?php endforeach; ?>
+    </div>
+
     <div class="form-actions">
         <button type="submit" class="btn btn-transfer">Create Field</button>
         <a href="/admin/custom-fields" class="btn">Cancel</a>

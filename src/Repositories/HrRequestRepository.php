@@ -102,6 +102,59 @@ final class HrRequestRepository
     }
 
     /**
+     * Stamp applied_at = now() on a request so subsequent runs of the
+     * "apply pending" cron skip it. Called from HrController::applyHrRequest
+     * (and from submit handlers when an immediately-effective request is
+     * eager-applied at submit time).
+     */
+    public function markApplied(int $requestId): void
+    {
+        $this->pdo->prepare(
+            "UPDATE hr_requests SET applied_at = NOW() WHERE request_id = :id"
+        )->execute([':id' => $requestId]);
+    }
+
+    /**
+     * Find completed requests whose effective date has arrived but which
+     * have not yet been applied to people / person_job_codes. Used by
+     * bin/apply-pending-hr-requests.php (cron).
+     *
+     * Cancelled and never_started requests are excluded by the status
+     * filter — applied_at stays NULL on them forever, ignoring the
+     * pending change as the spec requires.
+     */
+    public function findReadyToApply(): array
+    {
+        $stmt = $this->pdo->query(
+            "SELECT *
+               FROM hr_requests
+              WHERE applied_at IS NULL
+                AND status     = 'completed'
+                AND start_or_effective_date IS NOT NULL
+                AND start_or_effective_date <= CURRENT_DATE
+              ORDER BY start_or_effective_date ASC, request_id ASC"
+        );
+        return $stmt->fetchAll();
+    }
+
+    /**
+     * Job-code IDs from hr_request_positions for one request, optionally
+     * filtered by kind ('requested', 'current', 'add', 'remove'). Used by
+     * the apply step to replay the position changes captured at submit time.
+     */
+    public function getPositionJobCodeIds(int $requestId, string $kind = 'requested'): array
+    {
+        $stmt = $this->pdo->prepare(
+            "SELECT job_code_id
+               FROM hr_request_positions
+              WHERE request_id = :rid AND kind = :kind
+              ORDER BY sort_order"
+        );
+        $stmt->execute([':rid' => $requestId, ':kind' => $kind]);
+        return array_map('intval', array_column($stmt->fetchAll(), 'job_code_id'));
+    }
+
+    /**
      * Set the IT action deadline (used when a termination or never-started
      * request is created/triggered).
      */
@@ -370,16 +423,18 @@ final class HrRequestRepository
             $stmt = $this->pdo->prepare("
                 INSERT INTO hr_requests
                     (request_type, status, first_name, last_name, badge_number,
-                     prox_card_number, start_or_effective_date, department, title,
-                     submitted_by, notes, it_action_due_at)
+                     prox_card_number, start_or_effective_date, department, department_id,
+                     title, submitted_by, notes, it_action_due_at)
                 VALUES
                     (:type, 'submitted', :first, :last, :badge, :prox, :eff,
-                     :dept, :title, :submitted_by, :notes, :due_at)
+                     :dept, :dept_id, :title, :submitted_by, :notes, :due_at)
                 RETURNING request_id
             ");
 
             $prox    = trim((string)($data['prox_card_number'] ?? ''));
             $dept    = trim((string)($data['department'] ?? '')) ?: null;
+            $deptId  = isset($data['department_id']) && (int)$data['department_id'] > 0
+                ? (int)$data['department_id'] : null;
             $title   = trim((string)($data['title'] ?? '')) ?: null;
             $notes   = trim((string)($data['notes'] ?? '')) ?: null;
             $dueAt   = $data['it_action_due_at'] ?? null;
@@ -392,6 +447,7 @@ final class HrRequestRepository
                 ':prox'         => ($prox !== '') ? $prox : null,
                 ':eff'          => $data['effective_date'],
                 ':dept'         => $dept,
+                ':dept_id'      => $deptId,
                 ':title'        => $title,
                 ':submitted_by' => $data['submitted_by'],
                 ':notes'        => $notes,

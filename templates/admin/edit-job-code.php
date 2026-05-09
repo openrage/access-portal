@@ -26,6 +26,17 @@
         </label>
     </div>
 
+    <div class="form-group">
+        <label>
+            <input type="hidden" name="is_management" value="0">
+            <input type="checkbox" name="is_management" value="1"
+                   <?= (array_key_exists('is_management', $old)
+                        ? $old['is_management'] === '1'
+                        : !empty($jobCode['is_management'])) ? 'checked' : '' ?>>
+            Management role — eligible to appear in the Manager dropdown
+        </label>
+    </div>
+
     <div class="form-actions">
         <button type="submit" class="btn btn-transfer">Update Job Code</button>
         <a href="/admin/job-codes" class="btn btn-transfer">Cancel</a>

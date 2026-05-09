@@ -15,7 +15,6 @@
                 <th class="nowrap">Badge</th>
                 <th class="col-name">Name</th>
                 <th class="col-dept">Department</th>
-                <th class="nowrap">Prox Card</th>
                 <th class="col-positions">Positions</th>
                 <?php foreach ($listFields as $lf):
                     $fname = (string)($lf['field_name'] ?? '');
@@ -31,14 +30,12 @@
                 $badge = htmlspecialchars((string)$r['badge_number']);
                 $name  = htmlspecialchars($r['first_name'] . ' ' . $r['last_name']);
                 $dept  = htmlspecialchars((string)($r['department_name'] ?? ''));
-                $prox  = htmlspecialchars((string)($r['prox_card_number'] ?? ''));
                 $pos   = htmlspecialchars((string)($r['positions_display'] ?? ''));
             ?>
                 <tr>
                     <td><code style="background:none;border:none;padding:0;font-size:0.9em;color:#555"><?= $badge ?></code></td>
                     <td><strong class="cell-truncate cell-truncate-name" title="<?= $name ?>"><?= $name ?></strong></td>
                     <td><?php if ($dept !== ''): ?><span class="cell-truncate cell-truncate-dept" title="<?= $dept ?>"><?= $dept ?></span><?php endif; ?></td>
-                    <td><?= $prox ?></td>
                     <td><?php if ($pos !== ''): ?><span class="cell-truncate cell-truncate-positions" title="<?= $pos ?>"><?= $pos ?></span><?php endif; ?></td>
                     <?php foreach ($listFields as $lf):
                         $fid   = (int)$lf['field_id'];

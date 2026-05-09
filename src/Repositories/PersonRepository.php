@@ -203,10 +203,10 @@ final class PersonRepository
 
   public function listActiveWithSearch(string $search = ''): array
   {
-    $where = "WHERE p.status = 'active'";
-    $params = [];
+    $params  = [];
+    $extra   = '';
     if ($search !== '') {
-      $where .= " AND (
+      $extra = " AND (
         p.first_name ILIKE :search OR
         p.last_name ILIKE :search OR
         p.badge_number ILIKE :search OR
@@ -215,8 +215,40 @@ final class PersonRepository
       $params[':search'] = '%' . $search . '%';
     }
 
+    // The effective_state CTE picks the most recent COMPLETED hr_request
+    // whose effective date has arrived and uses its request_type to decide
+    // whether the person is currently active or terminated. Cancelled and
+    // never_started requests are excluded by the status filter, so any
+    // voided in-flight request leaves the prior effective state unchanged.
+    //
+    // The has_hr_history CTE prevents a regression where the eager-apply
+    // at submit time corrupts people.status before the effective_date
+    // arrives: a person with a future-dated completed termination has no
+    // effective_state row (the date hasn't arrived) but DOES have HR
+    // history, so we default them to 'active' instead of trusting the
+    // eager-applied 'terminated' status. Only people with NO HR history
+    // at all (legacy / manual rows) fall back to people.status directly.
     $stmt = $this->pdo->prepare(
-      "SELECT
+      "WITH effective_state AS (
+                SELECT DISTINCT ON (badge_number)
+                       badge_number,
+                       CASE WHEN request_type = 'termination'
+                            THEN 'terminated'::person_status
+                            ELSE 'active'::person_status
+                       END AS effective_status
+                  FROM hr_requests
+                 WHERE status = 'completed'
+                   AND start_or_effective_date IS NOT NULL
+                   AND start_or_effective_date <= CURRENT_DATE
+                   AND request_type IN ('new_hire', 'rehire', 'transfer', 'termination')
+                 ORDER BY badge_number, start_or_effective_date DESC, request_id DESC
+            ),
+            has_hr_history AS (
+                SELECT DISTINCT badge_number
+                  FROM hr_requests
+                 WHERE badge_number IS NOT NULL
+            )
+            SELECT
                p.person_id,
                p.badge_number,
                p.first_name,
@@ -239,12 +271,21 @@ final class PersonRepository
                   AND hr.start_or_effective_date IS NOT NULL
                ) AS hire_date
              FROM people p
+             LEFT JOIN effective_state es ON es.badge_number = p.badge_number
+             LEFT JOIN has_hr_history  hh ON hh.badge_number = p.badge_number
              LEFT JOIN departments d ON p.department_id = d.department_id
              LEFT JOIN person_job_codes pj
                ON pj.person_id = p.person_id
              LEFT JOIN job_codes jc
                ON jc.job_code_id = pj.job_code_id
-             $where
+             WHERE COALESCE(
+                       es.effective_status,
+                       CASE WHEN hh.badge_number IS NOT NULL
+                            THEN 'active'::person_status
+                            ELSE p.status
+                       END
+                   ) = 'active'
+             {$extra}
              GROUP BY p.person_id, p.badge_number, p.first_name, p.last_name, p.prox_card_number, p.status, p.department_id, d.department_name
              ORDER BY p.last_name, p.first_name"
     );
@@ -295,10 +336,10 @@ final class PersonRepository
    */
   public function listTerminatedWithSearch(string $search = ''): array
   {
-    $where = "WHERE p.status = 'terminated'";
     $params = [];
+    $extra  = '';
     if ($search !== '') {
-      $where .= " AND (
+      $extra = " AND (
         p.first_name ILIKE :search OR
         p.last_name ILIKE :search OR
         p.badge_number ILIKE :search OR
@@ -307,8 +348,31 @@ final class PersonRepository
       $params[':search'] = '%' . $search . '%';
     }
 
+    // Same effective-state overlay as listActiveWithSearch (including the
+    // has_hr_history fallback that prevents future-dated terminations from
+    // moving people to Terminated before their effective date arrives, even
+    // when the eager-apply at submit time has already mutated p.status).
     $stmt = $this->pdo->prepare(
-      "SELECT
+      "WITH effective_state AS (
+                SELECT DISTINCT ON (badge_number)
+                       badge_number,
+                       CASE WHEN request_type = 'termination'
+                            THEN 'terminated'::person_status
+                            ELSE 'active'::person_status
+                       END AS effective_status
+                  FROM hr_requests
+                 WHERE status = 'completed'
+                   AND start_or_effective_date IS NOT NULL
+                   AND start_or_effective_date <= CURRENT_DATE
+                   AND request_type IN ('new_hire', 'rehire', 'transfer', 'termination')
+                 ORDER BY badge_number, start_or_effective_date DESC, request_id DESC
+            ),
+            has_hr_history AS (
+                SELECT DISTINCT badge_number
+                  FROM hr_requests
+                 WHERE badge_number IS NOT NULL
+            )
+            SELECT
                p.person_id,
                p.badge_number,
                p.first_name,
@@ -324,11 +388,20 @@ final class PersonRepository
                  ''
                ) AS positions_display
              FROM people p
+             LEFT JOIN effective_state es ON es.badge_number = p.badge_number
+             LEFT JOIN has_hr_history  hh ON hh.badge_number = p.badge_number
              LEFT JOIN person_job_codes pj
                ON pj.person_id = p.person_id
              LEFT JOIN job_codes jc
                ON jc.job_code_id = pj.job_code_id
-             $where
+             WHERE COALESCE(
+                       es.effective_status,
+                       CASE WHEN hh.badge_number IS NOT NULL
+                            THEN 'active'::person_status
+                            ELSE p.status
+                       END
+                   ) = 'terminated'
+             {$extra}
              GROUP BY p.person_id, p.badge_number, p.first_name, p.last_name, p.prox_card_number, p.status
              ORDER BY p.last_name, p.first_name"
     );
@@ -605,6 +678,31 @@ final class PersonRepository
        FROM people
        WHERE status = 'active'
        ORDER BY last_name, first_name"
+    );
+    $stmt->execute();
+    return $stmt->fetchAll();
+  }
+
+  /**
+   * Active people who currently hold at least one active job code that is
+   * flagged as management (job_codes.is_management = TRUE). Used to scope
+   * the "manager" person-type custom field on the People edit form so
+   * operators can only pick someone who's actually a manager.
+   *
+   * Returns [person_id, badge_number, first_name, last_name].
+   */
+  public function getManagementEmployees(): array
+  {
+    $stmt = $this->pdo->prepare(
+      "SELECT DISTINCT p.person_id, p.badge_number, p.first_name, p.last_name
+         FROM people p
+         JOIN person_job_codes pjc ON pjc.person_id   = p.person_id
+                                  AND pjc.end_date    IS NULL
+         JOIN job_codes        jc  ON jc.job_code_id  = pjc.job_code_id
+                                  AND jc.is_management = TRUE
+                                  AND jc.active        = TRUE
+        WHERE p.status = 'active'
+        ORDER BY p.last_name, p.first_name"
     );
     $stmt->execute();
     return $stmt->fetchAll();

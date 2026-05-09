@@ -101,6 +101,7 @@ class PersonController extends BaseController
             'departments'      => $deptRepo->listActive(),
             'currentPositions' => $this->resolveJobCodeLabels($pdo, $pjRepo->listActiveJobCodeIds($personId)),
             'activePeople'     => $repo->listActiveForDropdown(),
+            'managementPeople' => $repo->getManagementEmployees(),
             'old'              => [],
             'errors'           => [],
         ]);
@@ -188,6 +189,7 @@ class PersonController extends BaseController
                 'departments'      => $deptRepo->listActive(),
                 'currentPositions' => $this->resolveJobCodeLabels($pdo, $pjRepo->listActiveJobCodeIds($personId)),
                 'activePeople'     => $repo->listActiveForDropdown(),
+            'managementPeople' => $repo->getManagementEmployees(),
                 'old'              => $_POST,
                 'errors'           => $errors,
             ], 422);
