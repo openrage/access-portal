@@ -14,15 +14,23 @@ final class Session
 
         session_name($cfg["name"] ?? "PHPSESSID");
 
-        // Cookie params (HTTPS hardened)
-        session_set_cookie_params([
-            "lifetime" => 0,
-            "path" => "/",
-            "domain" => "",
-            "secure" => (bool)($cfg["cookie_secure"] ?? true),
-            "httponly" => (bool)($cfg["cookie_httponly"] ?? true),
-            "samesite" => $cfg["cookie_samesite"] ?? "Lax",
-        ]);
+// Cookie params - Production hardened
+// Dev override: Use separate session name on port 8080 to avoid conflict with production
+$isDev = ($_SERVER['APP_ENV'] ?? '') === 'development' || 
+         (isset($_SERVER['SERVER_PORT']) && $_SERVER['SERVER_PORT'] == 8080);
+
+$sessionName = $isDev ? 'KCCPORTALSESSID_DEV' : 'KCCPORTALSESSID';
+
+session_name($sessionName);
+
+session_set_cookie_params([
+    "lifetime" => 0,
+    "path" => "/",
+    "domain" => "",
+    "secure" => !$isDev,                    // false only on dev
+    "httponly" => (bool)($cfg["cookie_httponly"] ?? true),
+    "samesite" => $cfg["cookie_samesite"] ?? "Lax",
+]);
 
         session_start();
     }
