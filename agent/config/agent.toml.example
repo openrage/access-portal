@@ -1,0 +1,130 @@
+# KCC Connector Agent — example configuration
+#
+# This file holds NON-SECRET configuration only. All credentials are stored
+# in the OS vault (Windows Credential Manager / libsecret) and referenced
+# below by `credential_ref` strings. Plaintext secrets in this file are a
+# hardening violation.
+
+[identity]
+# Tenant and Agent identifiers are written by `agent:enroll` and consumed by
+# the runtime. They are stored alongside their canonical copies in the OS
+# vault under kcc-agent/identity/*.
+tenant_id = "00000000-0000-4000-a000-000000000000"
+agent_id  = "00000000-0000-4000-a000-000000000001"
+
+[gateway]
+url             = "https://ingress.kcc-access.example.com/v1/sdc/envelope"
+health_url      = "https://ingress.kcc-access.example.com/healthz"
+enrollment_url  = "https://ingress.kcc-access.example.com/v1/agents/enroll"
+ca_bundle_path  = "/etc/kcc-agent/ca-bundle.pem"
+
+[mtls]
+# Client cert / key are obtained at enrollment and stored in the OS vault.
+# These paths are export points; the Agent reads from vault on boot and
+# writes ephemeral files with 0600 perms in a tmpfs-backed runtime dir.
+client_cert_path = "/run/kcc-agent/client.crt"
+client_key_path  = "/run/kcc-agent/client.key"
+
+[kms]
+tenant_key_id                     = "tenant-master-key/v1"
+tenant_wrapping_public_key_path   = "/run/kcc-agent/tenant_wrapping_pub.pem"
+
+[storage]
+sqlite_path = "/var/lib/kcc-agent/agent.sqlite"
+log_path    = "/var/log/kcc-agent/agent.log"
+
+# ---------------------------------------------------------------------------
+# Sources
+# Each source represents one configured extraction target. credential_ref is
+# an OS-vault reference, never a plaintext secret. field_allowlist gates the
+# Sanitizer; entries that resolve to denylisted categories cause the Agent
+# to refuse to start.
+# ---------------------------------------------------------------------------
+
+[[sources]]
+source_id      = "11111111-1111-4111-a111-111111111111"
+source_type    = "active_directory"
+cron           = "*/15 * * * *"
+credential_ref = "windows-credential-manager:KCC.Agent.AD.svc"
+
+  [sources.connection_params]
+  host     = "ldaps://dc01.corp.example.com"
+  port     = 636
+  base_dn  = "OU=Users,DC=corp,DC=example,DC=com"
+  filter   = "(objectClass=user)"
+  use_tls  = true
+
+  field_allowlist = [
+    "samaccountname",
+    "userprincipalname",
+    "mail",
+    "employeeid",
+    "displayname",
+    "useraccountcontrol",
+    "lastlogontimestamp",
+    "memberof",
+    "department",
+    "title",
+  ]
+
+[[sources]]
+source_id      = "22222222-2222-4222-a222-222222222222"
+source_type    = "sql"
+cron           = "0 * * * *"
+credential_ref = "secret-service:kcc-agent/sql/legacy-hr-readonly"
+
+  [sources.connection_params]
+  dsn                 = "sqlsrv:Server=hr-db.corp.example.com,1433;Database=HR;ApplicationIntent=ReadOnly"
+  query               = "SELECT employee_id, work_email, status, department, title, last_login_at FROM dbo.vw_active_employees"
+  external_id_column  = "employee_id"
+
+  field_allowlist = [
+    "work_email",
+    "status",
+    "department",
+    "title",
+    "last_login_at",
+  ]
+
+[[sources]]
+source_id      = "33333333-3333-4333-a333-333333333333"
+source_type    = "csv"
+cron           = "30 2 * * *"
+credential_ref = "secret-service:kcc-agent/csv/none"
+
+  [sources.connection_params]
+  path                = "/var/lib/kcc-agent/imports/legacy-export.csv"
+  delimiter           = ","
+  enclosure           = "\""
+  external_id_column  = "employee_id"
+
+  field_allowlist = [
+    "email",
+    "status",
+    "department",
+    "title",
+  ]
+
+[[sources]]
+source_id      = "44444444-4444-4444-a444-444444444444"
+source_type    = "rest"
+cron           = "*/30 * * * *"
+credential_ref = "secret-service:kcc-agent/rest/saas-bearer"
+
+  [sources.connection_params]
+  base_url            = "https://api.vendor.example.com/"
+  endpoint            = "v2/users"
+  records_path        = "data"
+  cursor_path         = "meta.next_cursor"
+  cursor_param        = "cursor"
+  external_id_field   = "id"
+  auth_mode           = "bearer"
+
+  field_allowlist = [
+    "email",
+    "status",
+    "department",
+    "title",
+    "groups",
+    "last_active_at",
+  ]

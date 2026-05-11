@@ -6,6 +6,7 @@ $vendorDir = dirname(__DIR__);
 $baseDir = dirname($vendorDir);
 
 return array(
+    'Throughline\\V1\\' => array($baseDir . '/v1'),
     'PHPMailer\\PHPMailer\\' => array($vendorDir . '/phpmailer/phpmailer/src'),
     'App\\Core\\' => array($baseDir . '/core'),
     'App\\' => array($baseDir . '/src'),

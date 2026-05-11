@@ -6,12 +6,127 @@
 - HRIS is upstream source of truth
 - Configurable > Hardcoded — including notifications
 - Auditability and traceability first
+- Tenant isolation is non-negotiable in the new SaaS architecture
 
 ## Folder Structure
 - `core/` → Module Engine, Module Registry, base Module class (protected)
 - `modules/` → All extensions (hr, admin, report, feature, output)
 - `config/flows/` → Declarative HR flow definitions (planned)
 - `src/` → Web layer (Controllers, Repositories, Services) — keep thin
+- `agent/` → On-prem Universal Connector Agent (separate codebase, separate composer.json)
+- `schemas/connector-contract/` → Versioned SDC schemas (Phase 1)
+- `migrations/saas/` → New SaaS-architecture database migrations (PostgreSQL + RLS)
+
+## Connector Framework (New SaaS Architecture)
+
+> **Note on the pilot:** Pilot connectors in `src/Connectors/` remain in
+> service for the existing single-tenant deployment per
+> `ACHITECTURE_CHECKPOINT.md`. The architecture below describes the new
+> SaaS system. The pilot codebase is not modified by the new connector
+> framework; the two systems run side-by-side during transition.
+
+The new framework is a three-layer model with a hard trust boundary
+between layers 1 and 2:
+
+```
+[ Customer network ]                  [ SaaS perimeter ]
++-------------------+   mTLS + AEAD   +------------------+
+|  On-prem Agent    | --------------> | Ingress Gateway  |
+|  (agent/)         |  SDC envelope   | (src/Ingress/)   |
++-------------------+                 +--------+---------+
+                                                |
+                                                v
+                                       +-------------------+
+                                       |   SaaS Core       |
+                                       |  (src/Connectors/ |
+                                       |    Normalization/ |
+                                       |   src/Services/)  |
+                                       +-------------------+
+```
+
+### Layer 1 — On-Prem Universal Connector Agent (`agent/`)
+
+A separate PHP 8.3 codebase shipped to the customer network. The Agent:
+
+- Extracts from local sources (Active Directory, SQL, CSV, REST) using
+  source-type-generic adapters under `agent/src/Sources/`.
+- Sanitizes per the SDC contract: hard denylist (passwords, hashes,
+  security descriptors, Kerberos tickets, session tokens, biometric data,
+  raw SIDs) is applied before per-source allowlist.
+- Hashes identity hint fields with a per-Agent salt before transmission.
+- Encrypts envelopes with AES-256-GCM under an ephemeral DEK wrapped to
+  the tenant's KMS public key.
+- Ships envelopes via mTLS to the SaaS Ingress Gateway. Permanent
+  rejections go to a local DLQ; transient errors retry with exponential
+  backoff.
+- Knows nothing about the access matrix, governance logic, or other
+  tenants. It is a single-tenant artifact.
+
+### Layer 2 — Ingress Gateway (`src/Ingress/`)
+
+The SaaS-side endpoint that receives Agent envelopes. Stateless and fast:
+
+- mTLS authentication via `AgentAuthenticator` (cert fingerprint lookup
+  in `agent_registrations`).
+- Schema validation against `schemas/connector-contract/v1/` —
+  current major and N-1 only; older rejected with HTTP 410.
+- Payload-hash verification (RFC 8785 JCS canonicalization +
+  SHA-256).
+- Tenant-binding validation: envelope.tenant_id must match the
+  authenticated agent's tenant.
+- Decryption via tenant-bound KMS adapter (`KmsAdapter`).
+- Enqueue to `ingress_queue` with HTTP 202 + `gateway_ack_id`.
+- Enrollment endpoint: one-time tokens exchanged for client cert and
+  wrapped data key (`EnrollmentController`).
+- Every error is RFC 7807 `application/problem+json`. Every log line
+  carries the `=== INGRESS` prefix; payload contents are never logged.
+
+### Layer 3 — SaaS Core Normalization (`src/Connectors/Normalization/`)
+
+Background workers consume `ingress_queue` and turn SDC records into
+domain objects (`Identity`, `Account`, `EntitlementGrant`):
+
+- `IngressWorker` claims rows via `SELECT ... FOR UPDATE SKIP LOCKED`,
+  establishes a `TenantContext` from `tenant_id`, and calls
+  `RecordNormalizer::normalize()`.
+- `IdentityResolver` matches incoming records against existing
+  identities using tenant-configurable rules (employee_id_hash,
+  email_hash, optional fuzzy name+DOB).
+- Unmatched accounts are stored with `identity_id = NULL` and surface
+  as **orphan accounts** in reconciliation.
+- Entitlement diffs are computed against existing grants; new grants
+  are inserted, removed grants are tombstoned (`removed_at`).
+- All writes go through `TenantScopedRepository` subclasses
+  (constructor takes `TenantContext`, `PDO`, PSR-3 `LoggerInterface`).
+  Reads include `WHERE tenant_id = :tenant_id` even when RLS would
+  catch a missing predicate.
+
+### Reconciliation (`src/Services/Saas/ReconciliationService.php`)
+
+The new SaaS reconciliation service (under the `App\Services\Saas`
+namespace) consumes `entitlement_grants` rather than the pilot's raw
+`connector_imports`. The pilot's `src/Services/ReconciliationService.php`
+remains in service for the existing single-tenant deployment and is not
+modified by this work. For every identity in the tenant: derive expected
+entitlements from job codes via the access matrix, load actual
+entitlements via the account joins, classify each gap as
+`missing` / `extra` / `ghost` / `orphan` / `ok`, and persist findings
+to `reconciliation_results`.
+
+### Cross-Tenant View (`src/Org/`)
+
+Org-level rollups are implemented as **fan-out** over tenant-scoped
+queries — never as a single cross-tenant query. The hard rule and the
+reviewer checklist live in `cross-tenant-view.md`.
+
+### Reference Documents
+
+- [`docs/architecture/connector-contract-v1.md`](architecture/connector-contract-v1.md) — Standardized Data Contract (SDC) v1: envelope schema, record schema, field-stripping rules, identity hashing.
+- [`docs/architecture/contract-versioning.md`](architecture/contract-versioning.md) — SemVer policy, Gateway acceptance window, deprecation timeline, Agent migration path.
+- [`docs/architecture/tenant-isolation.md`](architecture/tenant-isolation.md) — Three-layer tenant isolation: TenantContext, TenantScopedRepository, PostgreSQL RLS. Reviewer checklist for any new repository.
+- [`docs/architecture/cross-tenant-view.md`](architecture/cross-tenant-view.md) — Org-level fan-out pattern. The hard rule that no SQL statement spans more than one tenant.
+- [`docs/architecture/threat-model.md`](architecture/threat-model.md) — STRIDE-format threat model and pre-onboarding security checklist.
+- [`docs/architecture/operational-runbook.md`](architecture/operational-runbook.md) — Key rotation, agent revocation, queue triage, escalation paths.
 
 ## Module Engine
 
@@ -174,7 +289,7 @@ Configurable debug logging via `config/debug.php`:
 'log_path'      => '/var/log/php8.3-fpm.log',
 ```
 
-All portal log lines carry stable prefixes (`[KCC-PORTAL]`, `=== EMAIL`, `=== RECONCILIATION`, `=== LOA`, `=== ALERT`, `=== CONNECTOR`) for easy `grep`-based diagnosis. See [TROUBLESHOOTING.md](TROUBLESHOOTING.md) for the full prefix dictionary.
+All portal log lines carry stable prefixes (`[KCC-PORTAL]`, `=== EMAIL`, `=== RECONCILIATION`, `=== LOA`, `=== ALERT`, `=== CONNECTOR`, and the new SaaS prefixes `=== INGRESS`, `=== AGENT`, `=== NORMALIZE`, `=== ORG`) for easy `grep`-based diagnosis. See [TROUBLESHOOTING.md](TROUBLESHOOTING.md) and [`docs/architecture/operational-runbook.md`](architecture/operational-runbook.md) for the full prefix dictionary.
 
 ## Future Vision
 
@@ -183,3 +298,4 @@ All portal log lines carry stable prefixes (`[KCC-PORTAL]`, `=== EMAIL`, `=== RE
 - Access Certification campaigns
 - Segregation of Duties rules engine
 - Focused on governance value, not HR breadth
+- Multi-tenant SaaS rollout per `ACHITECTURE_CHECKPOINT.md`
