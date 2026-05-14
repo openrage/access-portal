@@ -39,6 +39,7 @@ final class StructuralChecks
             'checkF_throwSitesNonEmptyReason',
             'checkG_noWritebackShape',
             'checkH_pipelineStraightLine',
+            'checkI_manifestVsDisk',
         ] as $method) {
             $failures = array_merge($failures, $this->{$method}());
         }
@@ -553,6 +554,57 @@ final class StructuralChecks
                 } else {
                     $lastPos = $pos;
                 }
+            }
+        }
+
+        return $failures;
+    }
+
+    // ===== CHECK I: manifest-vs-disk consistency =====
+
+    /**
+     * Check I — manifest-vs-disk consistency.
+     *
+     * Reads PRODUCTION_MANIFEST.php and asserts that every manifest entry
+     * exists on disk, and that every v1 production .php file on disk
+     * (excluding harness files and per-directory README.md) appears in
+     * the manifest. Drift in either direction is a hard failure.
+     *
+     * This closes the failure mode where the harness reported green while
+     * referenced classes were missing on disk (Steps 58/59, 70/71).
+     */
+    private function checkI_manifestVsDisk(): array
+    {
+        $failures = [];
+        $manifest = require __DIR__ . '/PRODUCTION_MANIFEST.php';
+        $repoRoot = $this->repoRoot();
+
+        // Direction 1: every manifest entry must exist on disk.
+        foreach ($manifest as $relativePath) {
+            if (!is_file($repoRoot . DIRECTORY_SEPARATOR . $relativePath)) {
+                $failures[] = sprintf(
+                    'Check I: manifest entry missing on disk: %s',
+                    $relativePath,
+                );
+            }
+        }
+
+        // Direction 2: every v1 production .php file on disk must be listed
+        // in the manifest. Harness files (under this dir) are out of scope.
+        $manifestSet = array_flip($manifest);
+        foreach ($this->phpFilesUnderV1() as $absPath) {
+            if ($this->isHarnessFile($absPath)) {
+                continue;
+            }
+            $relativePath = $this->rel($absPath);
+            // Normalize directory separators to forward slashes so paths
+            // compare equal regardless of platform.
+            $relativePath = str_replace(DIRECTORY_SEPARATOR, '/', $relativePath);
+            if (!isset($manifestSet[$relativePath])) {
+                $failures[] = sprintf(
+                    'Check I: file present on disk but not in manifest: %s',
+                    $relativePath,
+                );
             }
         }
 

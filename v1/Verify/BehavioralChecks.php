@@ -12,6 +12,7 @@ use RuntimeException;
 use Throwable;
 use Throughline\V1\Adapter\Audit\InMemoryBoundaryAuditWriter;
 use Throughline\V1\Adapter\Audit\PersistedBoundaryAuditWriter;
+use Throughline\V1\Adapter\Audit\PersistedSentinelBoundaryAuditWriter;
 use Throughline\V1\Adapter\Audit\SplitBoundaryAuditWriter;
 use Throughline\V1\Adapter\Enrollment\InMemoryEnrollmentBindingStore;
 use Throughline\V1\Adapter\Enrollment\PersistedEnrollmentBindingStore;
@@ -21,12 +22,24 @@ use Throughline\V1\Adapter\Handoff\InMemoryIntegrityKeyHolder;
 use Throughline\V1\Adapter\Landing\InMemoryEnvelopeLander;
 use Throughline\V1\Adapter\Landing\PersistedEnvelopeLander;
 use Throughline\V1\Adapter\Storage\InMemoryTenantPartitionedStorage;
+use Throughline\V1\Adapter\Storage\PostgresSentinelAuditStorage;
 use Throughline\V1\Adapter\Storage\PostgresTenantPartitionedStorage;
+use Throughline\V1\Contract\Audit\SentinelAuditStorage;
 use Throughline\V1\Contract\Storage\StorageFailed;
 use Throughline\V1\Contract\Storage\TenantPartitionedStorage;
+use Throughline\V1\Contract\Transport\AgentEntryPoint;
+use Throughline\V1\Contract\Transport\AgentRequest;
+use Throughline\V1\Contract\Transport\InvalidTransportInput;
 use Throughline\V1\Audit\BoundaryAuditRecord;
 use Throughline\V1\Audit\BoundaryAuditVocabulary;
 use Throughline\V1\Audit\BoundaryAuditWriter;
+use Throughline\V1\Composition\DevPipelineFactory;
+use Throughline\V1\Composition\DevPipelineHandles;
+use Throughline\V1\Composition\ProductionComposition;
+use Throughline\V1\Composition\ProductionPipelineConfig;
+use Throughline\V1\Contract\Sdc\EnvelopeFactory;
+use Throughline\V1\Contract\Sdc\EnvelopeRejected;
+use Throughline\V1\EntryPoint\PipelineEntryPoint;
 use Throughline\V1\Contract\Enrollment\EnrollmentBinding;
 use Throughline\V1\Contract\Enrollment\EnrollmentBindingNotFound;
 use Throughline\V1\Contract\Enrollment\EnrollmentBindingStore;
@@ -50,6 +63,10 @@ use Throughline\V1\Landing\LandingCoordinator;
 use Throughline\V1\Landing\LandingRejected;
 use Throughline\V1\Landing\LandingRequest;
 use Throughline\V1\Pipeline\V1Pipeline;
+use Throughline\V1\TransportExamples\CliEntryPointExample;
+use Throughline\V1\TransportExamples\HttpEntryPointExample;
+use Throughline\V1\TransportExamples\QueueConsumerExample;
+use Throughline\V1\TransportExamples\QueueMessage;
 
 /**
  * Behavioral harness exercising the fail-closed and accepted paths of
@@ -148,6 +165,16 @@ final class BehavioralChecks
             'caseSP4',
             'caseSP5',
             'caseSP6',
+            'caseSA1',
+            'caseSA2',
+            'caseSA3',
+            'caseSA4',
+            'caseSAPG1',
+            'caseSAPG2',
+            'caseSAPG3',
+            'caseSAPG4',
+            'caseSAPG5',
+            'caseSAPG6',
             'caseESP1',
             'caseESP2',
             'caseESP3',
@@ -180,6 +207,85 @@ final class BehavioralChecks
             'casePG10',
             'casePG11',
             'casePG12',
+            'caseTCT1',
+            'caseTCT2',
+            'caseTCT3',
+            'caseTCT4',
+            'caseIE1',
+            'caseIE2',
+            'caseHI1',
+            'caseHI2',
+            'caseHI3',
+            'caseCT1',
+            'caseCT2',
+            'caseCT3',
+            'caseCO1',
+            'caseCO2',
+            'caseCO3',
+            'caseCO4',
+            'caseCOPG1',
+            'caseCOPG2',
+            'caseCOPG3',
+            'caseCOPG4',
+            'caseFR1',
+            'caseFR2',
+            'caseFR3',
+            'caseFR4',
+            'caseFRPG1',
+            'caseFRPG2',
+            'caseFRPG3',
+            'caseFRPG4',
+            'casePD1',
+            'casePD2',
+            'casePD3',
+            'casePD4',
+            'casePD5',
+            'caseLE1',
+            'caseLE2',
+            'caseLE3',
+            'caseHE1',
+            'caseHE2',
+            'caseHE3',
+            'caseHE4',
+            'caseHE5',
+            'caseHE6',
+            'caseHE7',
+            'caseHE8',
+            'caseHE9',
+            'caseHEINT',
+            'caseCL1',
+            'caseCL2',
+            'caseCL3',
+            'caseCL4',
+            'caseCL5',
+            'caseCL6',
+            'caseCL7',
+            'caseCL8',
+            'caseCL9',
+            'caseCL10',
+            'caseCLINT',
+            'caseQU1',
+            'caseQU2',
+            'caseQU3',
+            'caseQU4',
+            'caseQU5',
+            'caseQU6',
+            'caseQUINT',
+            'caseEP1',
+            'caseEP2',
+            'caseEP3',
+            'caseEP4',
+            'caseEP5',
+            'caseEP6',
+            'caseEP7',
+            'casePC1',
+            'casePC2',
+            'casePC3',
+            'casePC4',
+            'casePC5',
+            'casePC6',
+            'casePC7',
+            'casePC8',
         ] as $method) {
             $failures = array_merge($failures, $this->{$method}());
         }
@@ -3706,6 +3812,585 @@ final class BehavioralChecks
         return $failures;
     }
 
+    // ===== Sentinel audit substrate checks (Step 98) =====
+    //
+    // SA1-SA4 pin the new sentinel-audit contract surface introduced
+    // at Step 98:
+    //   /v1/Contract/Audit/SentinelAuditStorage.php   — contract
+    //   /v1/Adapter/Audit/PersistedSentinelBoundaryAuditWriter.php
+    //                                                  — layered writer
+    //   /v1/Adapter/Storage/PostgresSentinelAuditStorage.php
+    //                                                  — Postgres substrate
+    //
+    // SA1/SA2/SA3 are reflection-grade structural cases (interface
+    // shape, implements check, constructor driver guard). SA4 exercises
+    // the symmetric routing rule via the in-file
+    // SA_RecordingSentinelAuditStorage double: the writer REJECTS
+    // tenant-scoped records (mirroring PersistedBoundaryAuditWriter's
+    // inverse rejection of sentinel records) and forwards sentinel
+    // records to its substrate untouched.
+    //
+    // Live-Postgres SA cases (mirroring the PG-series) are deferred
+    // to a future Strategist-authorized step; the contract surface is
+    // pinned structurally here.
+
+    private function caseSA1(): array
+    {
+        // SA1: SentinelAuditStorage is an interface with exactly two
+        // methods (append, readAll) with the documented signatures.
+        $failures = [];
+        $rc = new ReflectionClass(SentinelAuditStorage::class);
+        if (!$rc->isInterface()) {
+            $failures[] = sprintf("SA1: %s is not an interface.", SentinelAuditStorage::class);
+            return $failures;
+        }
+        $methodNames = [];
+        foreach ($rc->getMethods() as $m) {
+            $methodNames[] = $m->getName();
+        }
+        sort($methodNames);
+        if ($methodNames !== ['append', 'readAll']) {
+            $failures[] = sprintf(
+                "SA1: %s method set is %s; expected ['append', 'readAll'].",
+                SentinelAuditStorage::class, json_encode($methodNames),
+            );
+            return $failures;
+        }
+
+        $append = $rc->getMethod('append');
+        $params = $append->getParameters();
+        if (count($params) !== 1) {
+            $failures[] = sprintf("SA1: append() has %d parameters; expected 1.", count($params));
+        } else {
+            $paramType = $params[0]->getType();
+            if (!($paramType instanceof \ReflectionNamedType) || $paramType->getName() !== BoundaryAuditRecord::class) {
+                $actual = $paramType instanceof \ReflectionNamedType ? $paramType->getName() : (string) $paramType;
+                $failures[] = sprintf("SA1: append() param type '%s', expected '%s'.", $actual, BoundaryAuditRecord::class);
+            }
+        }
+        $appendReturn = $append->getReturnType();
+        if (!($appendReturn instanceof \ReflectionNamedType) || $appendReturn->getName() !== 'void') {
+            $failures[] = "SA1: append() return type is not 'void'.";
+        }
+
+        $readAll = $rc->getMethod('readAll');
+        if (count($readAll->getParameters()) !== 0) {
+            $failures[] = "SA1: readAll() has parameters; expected 0.";
+        }
+        $readAllReturn = $readAll->getReturnType();
+        if (!($readAllReturn instanceof \ReflectionNamedType) || $readAllReturn->getName() !== 'array') {
+            $failures[] = "SA1: readAll() return type is not 'array'.";
+        }
+        return $failures;
+    }
+
+    private function caseSA2(): array
+    {
+        // SA2: PersistedSentinelBoundaryAuditWriter implements
+        // BoundaryAuditWriter and takes exactly one constructor
+        // parameter typed SentinelAuditStorage.
+        $failures = [];
+        $rc = new ReflectionClass(PersistedSentinelBoundaryAuditWriter::class);
+
+        if (!$rc->isFinal()) {
+            $failures[] = sprintf("SA2: %s is not final.", PersistedSentinelBoundaryAuditWriter::class);
+        }
+        if (!$rc->implementsInterface(BoundaryAuditWriter::class)) {
+            $failures[] = sprintf(
+                "SA2: %s does not implement %s.",
+                PersistedSentinelBoundaryAuditWriter::class,
+                BoundaryAuditWriter::class,
+            );
+        }
+
+        $ctor = $rc->getConstructor();
+        if ($ctor === null) {
+            $failures[] = "SA2: missing constructor.";
+            return $failures;
+        }
+        $params = $ctor->getParameters();
+        if (count($params) !== 1) {
+            $failures[] = sprintf("SA2: constructor has %d parameters; expected 1.", count($params));
+            return $failures;
+        }
+        $paramType = $params[0]->getType();
+        if (!($paramType instanceof \ReflectionNamedType) || $paramType->getName() !== SentinelAuditStorage::class) {
+            $actual = $paramType instanceof \ReflectionNamedType ? $paramType->getName() : (string) $paramType;
+            $failures[] = sprintf(
+                "SA2: constructor param type '%s', expected '%s'.",
+                $actual, SentinelAuditStorage::class,
+            );
+        }
+        return $failures;
+    }
+
+    private function caseSA3(): array
+    {
+        // SA3: PostgresSentinelAuditStorage implements
+        // SentinelAuditStorage and rejects a non-pgsql PDO at
+        // construction with StorageFailed('storage_substrate_failure').
+        // Uses the WrongDriverPdo double (Step 76 PC1).
+        $failures = [];
+        $rc = new ReflectionClass(PostgresSentinelAuditStorage::class);
+        if (!$rc->implementsInterface(SentinelAuditStorage::class)) {
+            $failures[] = sprintf(
+                "SA3: %s does not implement %s.",
+                PostgresSentinelAuditStorage::class,
+                SentinelAuditStorage::class,
+            );
+        }
+
+        $wrong = new WrongDriverPdo();
+        return array_merge($failures, $this->expectThrow(
+            fn() => new PostgresSentinelAuditStorage($wrong),
+            StorageFailed::class,
+            'storage_substrate_failure',
+            'SA3',
+        ));
+    }
+
+    private function caseSA4(): array
+    {
+        // SA4: symmetric routing. The writer REJECTS tenant-scoped
+        // records via StorageFailed('cross_tenant_attempt') and
+        // FORWARDS sentinel records to the substrate untouched.
+        $failures = [];
+        $substrate = new SA_RecordingSentinelAuditStorage();
+        $writer    = new PersistedSentinelBoundaryAuditWriter($substrate);
+
+        // Tenant-scoped record → must be rejected, substrate must NOT
+        // see the append.
+        $tenantScoped = new BoundaryAuditRecord(
+            tenant:                          new TenantScope('acme'),
+            boundary:                        BoundaryAuditVocabulary::BOUNDARY_INGRESS_ENVELOPE,
+            principalClass:                  BoundaryAuditVocabulary::PRINCIPAL_CLASS_AGENT,
+            authenticatedPrincipalIdentity:  'agent-1',
+            outcome:                         BoundaryAuditVocabulary::OUTCOME_ACCEPTED,
+            reasonCode:                      BoundaryAuditVocabulary::REASON_CLEAN_ACCEPTANCE,
+            occurredAt:                      new DateTimeImmutable(),
+        );
+        $failures = array_merge($failures, $this->expectThrow(
+            fn() => $writer->write($tenantScoped),
+            StorageFailed::class,
+            'cross_tenant_attempt',
+            'SA4(tenant-scoped)',
+        ));
+        if ($substrate->appended !== []) {
+            $failures[] = sprintf(
+                'SA4: substrate received %d append(s) on tenant-scoped record; expected 0.',
+                count($substrate->appended),
+            );
+        }
+
+        // Sentinel record → must be forwarded to substrate exactly once.
+        $sentinel = new BoundaryAuditRecord(
+            tenant:                          BoundaryAuditVocabulary::NO_TENANT_CONTEXT,
+            boundary:                        BoundaryAuditVocabulary::BOUNDARY_INGRESS_ENVELOPE,
+            principalClass:                  BoundaryAuditVocabulary::PRINCIPAL_CLASS_AGENT,
+            authenticatedPrincipalIdentity:  'agent-1',
+            outcome:                         BoundaryAuditVocabulary::OUTCOME_REJECTED,
+            reasonCode:                      'unauthenticated_agent',
+            occurredAt:                      new DateTimeImmutable(),
+        );
+        try {
+            $writer->write($sentinel);
+        } catch (Throwable $e) {
+            return [sprintf('SA4(sentinel): unexpected throw: %s (%s).', get_class($e), $e->getMessage())];
+        }
+        if (count($substrate->appended) !== 1) {
+            $failures[] = sprintf(
+                'SA4: substrate received %d append(s) on sentinel record; expected 1.',
+                count($substrate->appended),
+            );
+        } elseif ($substrate->appended[0] !== $sentinel) {
+            $failures[] = 'SA4: substrate appended record is not the sentinel record forwarded.';
+        }
+
+        // readAll round-trips the recorded record (fake stores by reference).
+        $all = $substrate->readAll();
+        if (count($all) !== 1 || $all[0] !== $sentinel) {
+            $failures[] = 'SA4: substrate readAll() does not match the appended sentinel record.';
+        }
+        return $failures;
+    }
+
+    // ===== Sentinel audit substrate live-Postgres checks (Step 101) =====
+    //
+    // SA-PG1 through SA-PG6 are the live-Postgres counterpart to the
+    // structural SA1-SA4 cases. They exercise PostgresSentinelAuditStorage
+    // against a real Postgres connection (gated by V1_VERIFY_PG_DSN, like
+    // the PG-series). The flat table v1_sentinel_audit is shared across
+    // cases by design (the substrate's fixed TABLE constant); per-case
+    // isolation is achieved through try/finally DROP TABLE cleanup, not
+    // per-run table naming.
+    //
+    // Coverage:
+    //   SA-PG1 — append-and-read round-trip with one sentinel record.
+    //   SA-PG2 — insertion order preserved across multiple appends.
+    //   SA-PG3 — tenant-scoped record rejected at substrate layer with
+    //            StorageFailed('cross_tenant_attempt'); table stays empty.
+    //   SA-PG4 — ensureTable idempotence after external DROP TABLE: a
+    //            subsequent readAll re-creates the empty table and
+    //            returns []. (See case comment for design tradeoff.)
+    //   SA-PG5 — multi-adapter consistency: state lives in Postgres,
+    //            two separate adapter instances over the same PDO see
+    //            the same data.
+    //   SA-PG6 — end-to-end through ProductionComposition::build: the
+    //            happy-path run produces zero sentinel records; an
+    //            unknown-agent run produces exactly one sentinel record
+    //            (enrollment_not_found, IngressVerifier sentinel-slot
+    //            emission per Step 83 IE-series).
+
+    private function caseSAPG1(): array
+    {
+        $pdo = $this->pgConnect();
+        if ($pdo === null) {
+            return [];
+        }
+        $failures = [];
+        $runId    = $this->pgRunId();
+        try {
+            $storage = new PostgresSentinelAuditStorage($pdo);
+            $record  = new BoundaryAuditRecord(
+                tenant:                          BoundaryAuditVocabulary::NO_TENANT_CONTEXT,
+                boundary:                        BoundaryAuditVocabulary::BOUNDARY_INGRESS_ENVELOPE,
+                principalClass:                  BoundaryAuditVocabulary::PRINCIPAL_CLASS_AGENT,
+                authenticatedPrincipalIdentity:  "agent-sa-pg1-{$runId}",
+                outcome:                         BoundaryAuditVocabulary::OUTCOME_REJECTED,
+                reasonCode:                      'unauthenticated_agent',
+                occurredAt:                      new DateTimeImmutable(),
+            );
+            try {
+                $storage->append($record);
+            } catch (Throwable $e) {
+                return [sprintf('SA-PG1(append): unexpected throw: %s (%s).', get_class($e), $e->getMessage())];
+            }
+            $records = $storage->readAll();
+            if (count($records) !== 1) {
+                $failures[] = sprintf('SA-PG1: expected 1 record after append, got %d.', count($records));
+            } elseif ($records[0]->authenticatedPrincipalIdentity !== "agent-sa-pg1-{$runId}") {
+                $failures[] = sprintf(
+                    "SA-PG1: read-back identity '%s', expected 'agent-sa-pg1-%s'.",
+                    $records[0]->authenticatedPrincipalIdentity, $runId,
+                );
+            }
+        } finally {
+            $this->pgDropSentinelTable($pdo);
+        }
+        return $failures;
+    }
+
+    private function caseSAPG2(): array
+    {
+        $pdo = $this->pgConnect();
+        if ($pdo === null) {
+            return [];
+        }
+        $failures = [];
+        $runId    = $this->pgRunId();
+        try {
+            $storage = new PostgresSentinelAuditStorage($pdo);
+            $expectedIds = [
+                "agent-sa-pg2-a-{$runId}",
+                "agent-sa-pg2-b-{$runId}",
+                "agent-sa-pg2-c-{$runId}",
+            ];
+            foreach ($expectedIds as $identity) {
+                $storage->append(new BoundaryAuditRecord(
+                    tenant:                          BoundaryAuditVocabulary::NO_TENANT_CONTEXT,
+                    boundary:                        BoundaryAuditVocabulary::BOUNDARY_INGRESS_ENVELOPE,
+                    principalClass:                  BoundaryAuditVocabulary::PRINCIPAL_CLASS_AGENT,
+                    authenticatedPrincipalIdentity:  $identity,
+                    outcome:                         BoundaryAuditVocabulary::OUTCOME_REJECTED,
+                    reasonCode:                      'unauthenticated_agent',
+                    occurredAt:                      new DateTimeImmutable(),
+                ));
+            }
+            $records = $storage->readAll();
+            if (count($records) !== 3) {
+                $failures[] = sprintf('SA-PG2: expected 3 records, got %d.', count($records));
+            } else {
+                foreach ($expectedIds as $i => $expected) {
+                    if ($records[$i]->authenticatedPrincipalIdentity !== $expected) {
+                        $failures[] = sprintf(
+                            "SA-PG2: record #%d identity '%s', expected '%s'.",
+                            $i + 1, $records[$i]->authenticatedPrincipalIdentity, $expected,
+                        );
+                    }
+                }
+            }
+        } finally {
+            $this->pgDropSentinelTable($pdo);
+        }
+        return $failures;
+    }
+
+    private function caseSAPG3(): array
+    {
+        $pdo = $this->pgConnect();
+        if ($pdo === null) {
+            return [];
+        }
+        $failures = [];
+        $runId    = $this->pgRunId();
+        try {
+            $storage = new PostgresSentinelAuditStorage($pdo);
+            $tenantScoped = new BoundaryAuditRecord(
+                tenant:                          new TenantScope("acme_{$runId}"),
+                boundary:                        BoundaryAuditVocabulary::BOUNDARY_INGRESS_ENVELOPE,
+                principalClass:                  BoundaryAuditVocabulary::PRINCIPAL_CLASS_AGENT,
+                authenticatedPrincipalIdentity:  "agent-sa-pg3-{$runId}",
+                outcome:                         BoundaryAuditVocabulary::OUTCOME_ACCEPTED,
+                reasonCode:                      BoundaryAuditVocabulary::REASON_CLEAN_ACCEPTANCE,
+                occurredAt:                      new DateTimeImmutable(),
+            );
+            $failures = array_merge($failures, $this->expectThrow(
+                fn() => $storage->append($tenantScoped),
+                StorageFailed::class,
+                'cross_tenant_attempt',
+                'SA-PG3',
+            ));
+            // After substrate-layer rejection, readAll should see no
+            // record (the tenant-scoped append was rejected before any
+            // INSERT happened; ensureTable still creates the empty table).
+            $records = $storage->readAll();
+            if ($records !== []) {
+                $failures[] = sprintf(
+                    'SA-PG3: expected empty table after rejected append, got %d record(s).',
+                    count($records),
+                );
+            }
+        } finally {
+            $this->pgDropSentinelTable($pdo);
+        }
+        return $failures;
+    }
+
+    private function caseSAPG4(): array
+    {
+        // SA-PG4 design tradeoff: the spec's primary plan (revoke
+        // INSERT permission) requires runtime SQL privilege changes
+        // that depend on the test database's role configuration —
+        // impractical in a portable harness. The fallback plan tests
+        // ensureTable() idempotence: append one record, drop the table
+        // externally, then call readAll() and verify it returns an
+        // empty array (because ensureTable recreates the table before
+        // the SELECT runs). This proves the substrate is resilient
+        // to mid-test cleanup and does not propagate a stale-table
+        // PDOException to the caller.
+        $pdo = $this->pgConnect();
+        if ($pdo === null) {
+            return [];
+        }
+        $failures = [];
+        $runId    = $this->pgRunId();
+        try {
+            $storage = new PostgresSentinelAuditStorage($pdo);
+            $storage->append(new BoundaryAuditRecord(
+                tenant:                          BoundaryAuditVocabulary::NO_TENANT_CONTEXT,
+                boundary:                        BoundaryAuditVocabulary::BOUNDARY_INGRESS_ENVELOPE,
+                principalClass:                  BoundaryAuditVocabulary::PRINCIPAL_CLASS_AGENT,
+                authenticatedPrincipalIdentity:  "agent-sa-pg4-{$runId}",
+                outcome:                         BoundaryAuditVocabulary::OUTCOME_REJECTED,
+                reasonCode:                      'unauthenticated_agent',
+                occurredAt:                      new DateTimeImmutable(),
+            ));
+            // Drop the table externally via raw SQL.
+            $pdo->exec('DROP TABLE "v1_sentinel_audit"');
+            // readAll() should call ensureTable() first, recreate the
+            // empty table, and return [].
+            try {
+                $records = $storage->readAll();
+            } catch (Throwable $e) {
+                return [sprintf(
+                    'SA-PG4(readAll-after-drop): unexpected throw: %s (%s). ensureTable() idempotence may have regressed.',
+                    get_class($e), $e->getMessage(),
+                )];
+            }
+            if ($records !== []) {
+                $failures[] = sprintf(
+                    'SA-PG4: expected empty array from readAll after external drop, got %d record(s).',
+                    count($records),
+                );
+            }
+        } finally {
+            $this->pgDropSentinelTable($pdo);
+        }
+        return $failures;
+    }
+
+    private function caseSAPG5(): array
+    {
+        $pdo = $this->pgConnect();
+        if ($pdo === null) {
+            return [];
+        }
+        $failures = [];
+        $runId    = $this->pgRunId();
+        try {
+            $storage1 = new PostgresSentinelAuditStorage($pdo);
+            $storage1->append(new BoundaryAuditRecord(
+                tenant:                          BoundaryAuditVocabulary::NO_TENANT_CONTEXT,
+                boundary:                        BoundaryAuditVocabulary::BOUNDARY_INGRESS_ENVELOPE,
+                principalClass:                  BoundaryAuditVocabulary::PRINCIPAL_CLASS_AGENT,
+                authenticatedPrincipalIdentity:  "agent-sa-pg5-via-storage1-{$runId}",
+                outcome:                         BoundaryAuditVocabulary::OUTCOME_REJECTED,
+                reasonCode:                      'unauthenticated_agent',
+                occurredAt:                      new DateTimeImmutable(),
+            ));
+
+            // Fresh adapter wrapper over the same PDO.
+            $storage2 = new PostgresSentinelAuditStorage($pdo);
+            $storage2->append(new BoundaryAuditRecord(
+                tenant:                          BoundaryAuditVocabulary::NO_TENANT_CONTEXT,
+                boundary:                        BoundaryAuditVocabulary::BOUNDARY_INGRESS_ENVELOPE,
+                principalClass:                  BoundaryAuditVocabulary::PRINCIPAL_CLASS_AGENT,
+                authenticatedPrincipalIdentity:  "agent-sa-pg5-via-storage2-{$runId}",
+                outcome:                         BoundaryAuditVocabulary::OUTCOME_REJECTED,
+                reasonCode:                      'unauthenticated_agent',
+                occurredAt:                      new DateTimeImmutable(),
+            ));
+
+            // storage2 sees BOTH records — state lives in Postgres.
+            $records = $storage2->readAll();
+            if (count($records) !== 2) {
+                $failures[] = sprintf('SA-PG5: expected 2 records via storage2, got %d.', count($records));
+            } else {
+                $expected = [
+                    "agent-sa-pg5-via-storage1-{$runId}",
+                    "agent-sa-pg5-via-storage2-{$runId}",
+                ];
+                foreach ($expected as $i => $id) {
+                    if ($records[$i]->authenticatedPrincipalIdentity !== $id) {
+                        $failures[] = sprintf(
+                            "SA-PG5: record #%d identity '%s', expected '%s'.",
+                            $i + 1, $records[$i]->authenticatedPrincipalIdentity, $id,
+                        );
+                    }
+                }
+            }
+        } finally {
+            $this->pgDropSentinelTable($pdo);
+        }
+        return $failures;
+    }
+
+    private function caseSAPG6(): array
+    {
+        // SA-PG6 — end-to-end through ProductionComposition: a happy-path
+        // pipeline run produces zero sentinel records (all audit emissions
+        // are tenant-scoped); an unknown-agent run trips IngressVerifier's
+        // sentinel-slot emission path (enrollment_not_found, Step 83 IE-
+        // series) and produces exactly one sentinel record at the substrate.
+        $pdo = $this->pgConnect();
+        if ($pdo === null) {
+            return [];
+        }
+        $failures    = [];
+        $runId       = $this->pgRunId();
+        $tenantValue = "acme_{$runId}";
+        $tenantScope = new TenantScope($tenantValue);
+        $binding     = $this->bindingFor('agent-1', $tenantValue);
+
+        $user = getenv('V1_VERIFY_PG_USER') ?: null;
+        $pass = getenv('V1_VERIFY_PG_PASSWORD') ?: null;
+        $dsn  = getenv('V1_VERIFY_PG_DSN');
+
+        // Build four PDOs from the same DSN to mirror the
+        // ProductionPipelineConfig four-PDO contract (Step 99).
+        try {
+            $auditPdo      = new \PDO($dsn, $user, $pass);
+            $enrollmentPdo = new \PDO($dsn, $user, $pass);
+            $landingPdo    = new \PDO($dsn, $user, $pass);
+            $sentinelPdo   = new \PDO($dsn, $user, $pass);
+        } catch (\Throwable $e) {
+            fwrite(STDOUT, 'sa_pg6_skipped: connection failed' . PHP_EOL);
+            return [];
+        }
+
+        try {
+            $config     = new ProductionPipelineConfig(
+                $auditPdo, $enrollmentPdo, $landingPdo, $sentinelPdo,
+                [$binding],
+                [$tenantValue => str_repeat('k', 32)],
+            );
+            $pipeline   = (new ProductionComposition())->build($config);
+            $entryPoint = new PipelineEntryPoint($pipeline);
+
+            // Happy-path run: tenant-scoped audit only, zero sentinel.
+            try {
+                $entryPoint->accept(new AgentRequest(
+                    'agent-1',
+                    $this->epRawPayload($tenantValue, "env-sa-pg6-happy-{$runId}"),
+                ));
+            } catch (Throwable $e) {
+                $failures[] = sprintf('SA-PG6(happy-path): unexpected throw: %s (%s).', get_class($e), $e->getMessage());
+            }
+
+            // Observe sentinel table via a fresh adapter over the sentinel
+            // PDO. ensureTable() runs idempotently; an empty table is the
+            // expected state after a happy-path run.
+            $sentinelStorage = new PostgresSentinelAuditStorage($sentinelPdo);
+            $records         = $sentinelStorage->readAll();
+            if (count($records) !== 0) {
+                $failures[] = sprintf(
+                    'SA-PG6(happy-path): expected 0 sentinel records, got %d.',
+                    count($records),
+                );
+            }
+
+            // Unknown-agent run: IngressVerifier rejects with
+            // enrollment_not_found, emitting one audit record at the
+            // sentinel slot (Step 83 IE-series).
+            try {
+                $entryPoint->accept(new AgentRequest(
+                    'unknown-agent',
+                    $this->epRawPayload($tenantValue, "env-sa-pg6-noagent-{$runId}"),
+                ));
+                $failures[] = 'SA-PG6(unknown-agent): expected IngressRejected, got no throw.';
+            } catch (IngressRejected $e) {
+                if ($e->reasonCode() !== IngressRejected::REASON_ENROLLMENT_NOT_FOUND) {
+                    $failures[] = sprintf(
+                        "SA-PG6(unknown-agent): IngressRejected reason '%s', expected '%s'.",
+                        $e->reasonCode(), IngressRejected::REASON_ENROLLMENT_NOT_FOUND,
+                    );
+                }
+            }
+
+            // Now exactly one sentinel record should be present.
+            $records = $sentinelStorage->readAll();
+            if (count($records) !== 1) {
+                $failures[] = sprintf(
+                    'SA-PG6(unknown-agent): expected 1 sentinel record, got %d.',
+                    count($records),
+                );
+            } else {
+                $r = $records[0];
+                if ($r->boundary !== BoundaryAuditVocabulary::BOUNDARY_INGRESS_ENVELOPE) {
+                    $failures[] = sprintf("SA-PG6: sentinel record boundary '%s', expected ingress.", $r->boundary);
+                }
+                if ($r->outcome !== BoundaryAuditVocabulary::OUTCOME_REJECTED) {
+                    $failures[] = sprintf("SA-PG6: sentinel record outcome '%s', expected rejected.", $r->outcome);
+                }
+                if ($r->reasonCode !== IngressRejected::REASON_ENROLLMENT_NOT_FOUND) {
+                    $failures[] = sprintf(
+                        "SA-PG6: sentinel record reason '%s', expected '%s'.",
+                        $r->reasonCode, IngressRejected::REASON_ENROLLMENT_NOT_FOUND,
+                    );
+                }
+                if ($r->tenant !== BoundaryAuditVocabulary::NO_TENANT_CONTEXT) {
+                    $failures[] = sprintf(
+                        "SA-PG6: sentinel record tenant slot is not the no-tenant sentinel literal.",
+                    );
+                }
+            }
+        } finally {
+            $this->pgDropSentinelTable($sentinelPdo);
+            $this->pgDropSchemas($auditPdo, [$tenantValue]);
+        }
+        return $failures;
+    }
+
     // ===== PersistedEnrollmentBindingStore (layered) checks =====
 
     private function caseESP1(): array
@@ -4437,6 +5122,21 @@ final class BehavioralChecks
         }
     }
 
+    /**
+     * Drop the sentinel-audit flat table. Used by SA-PG cases (Step 101)
+     * for per-case cleanup. The table is fixed at v1_sentinel_audit by
+     * PostgresSentinelAuditStorage::TABLE; per-test isolation comes from
+     * the try/finally drop, not from per-run table naming.
+     */
+    private function pgDropSentinelTable(\PDO $pdo): void
+    {
+        try {
+            $pdo->exec('DROP TABLE IF EXISTS "v1_sentinel_audit"');
+        } catch (\Throwable) {
+            // Best-effort cleanup; suppress any error.
+        }
+    }
+
     private function pgRunId(): string
     {
         return bin2hex(random_bytes(4));
@@ -4910,6 +5610,3802 @@ final class BehavioralChecks
         }
         return $failures;
     }
+
+    // ===== Transport contract checks (Step 56) =====
+
+    private function caseTCT1(): array
+    {
+        // TC-T1: AgentEntryPoint is an interface with exactly one
+        // method `accept(AgentRequest): LandedReceipt`.
+        $failures = [];
+        $rc = new ReflectionClass(AgentEntryPoint::class);
+        if (!$rc->isInterface()) {
+            $failures[] = sprintf("TC-T1: %s is not an interface.", AgentEntryPoint::class);
+        }
+        $methodNames = [];
+        foreach ($rc->getMethods() as $m) {
+            $methodNames[] = $m->getName();
+        }
+        if ($methodNames !== ['accept']) {
+            $failures[] = sprintf(
+                "TC-T1: %s method set is %s; expected ['accept'].",
+                AgentEntryPoint::class, json_encode($methodNames),
+            );
+            return $failures;
+        }
+        $accept = $rc->getMethod('accept');
+        $params = $accept->getParameters();
+        if (count($params) !== 1) {
+            $failures[] = sprintf("TC-T1: accept() has %d parameters; expected 1.", count($params));
+            return $failures;
+        }
+        $paramType = $params[0]->getType();
+        if (!($paramType instanceof \ReflectionNamedType) || $paramType->getName() !== AgentRequest::class) {
+            $actual = $paramType instanceof \ReflectionNamedType ? $paramType->getName() : (string) $paramType;
+            $failures[] = sprintf("TC-T1: accept() param type '%s', expected '%s'.", $actual, AgentRequest::class);
+        }
+        $returnType = $accept->getReturnType();
+        if (!($returnType instanceof \ReflectionNamedType) || $returnType->getName() !== LandedReceipt::class) {
+            $actual = $returnType instanceof \ReflectionNamedType ? $returnType->getName() : (string) $returnType;
+            $failures[] = sprintf("TC-T1: accept() return type '%s', expected '%s'.", $actual, LandedReceipt::class);
+        }
+        return $failures;
+    }
+
+    private function caseTCT2(): array
+    {
+        // TC-T2: AgentRequest is a final class with exactly two
+        // readonly public properties of the expected types; no
+        // setters, no __toString, no jsonSerialize.
+        $failures = [];
+        $rc = new ReflectionClass(AgentRequest::class);
+        if (!$rc->isFinal()) {
+            $failures[] = sprintf("TC-T2: %s is not final.", AgentRequest::class);
+        }
+        $publicProps = $rc->getProperties(\ReflectionProperty::IS_PUBLIC);
+        $names       = [];
+        foreach ($publicProps as $p) {
+            $names[] = $p->getName();
+            if (!$p->isReadOnly()) {
+                $failures[] = sprintf("TC-T2: property %s::\$%s is not readonly.", AgentRequest::class, $p->getName());
+            }
+        }
+        sort($names);
+        $expected = ['authenticatedAgentIdentity', 'rawEnvelopePayload'];
+        if ($names !== $expected) {
+            $failures[] = sprintf(
+                "TC-T2: %s public properties %s, expected %s.",
+                AgentRequest::class, json_encode($names), json_encode($expected),
+            );
+        }
+        $typeFor = static function (ReflectionClass $rc, string $name): string {
+            if (!$rc->hasProperty($name)) {
+                return '<missing>';
+            }
+            $t = $rc->getProperty($name)->getType();
+            return $t instanceof \ReflectionNamedType ? $t->getName() : (string) $t;
+        };
+        if ($typeFor($rc, 'authenticatedAgentIdentity') !== 'string') {
+            $failures[] = sprintf("TC-T2: \$authenticatedAgentIdentity type '%s', expected 'string'.", $typeFor($rc, 'authenticatedAgentIdentity'));
+        }
+        if ($typeFor($rc, 'rawEnvelopePayload') !== 'array') {
+            $failures[] = sprintf("TC-T2: \$rawEnvelopePayload type '%s', expected 'array'.", $typeFor($rc, 'rawEnvelopePayload'));
+        }
+        foreach (['__toString', 'jsonSerialize'] as $forbidden) {
+            if ($rc->hasMethod($forbidden)) {
+                $failures[] = sprintf("TC-T2: %s declares forbidden method %s().", AgentRequest::class, $forbidden);
+            }
+        }
+        return $failures;
+    }
+
+    private function caseTCT3(): array
+    {
+        // TC-T3: AgentRequest constructor fail-closed on each
+        // documented bad input, and accepts a valid input
+        // round-tripping the property values.
+        $failures = [];
+        $failures = array_merge($failures, $this->expectThrow(
+            fn() => new AgentRequest('', ['x' => 'y']),
+            InvalidTransportInput::class,
+            'empty_agent_identity',
+            'TC-T3(empty-agent)',
+        ));
+        $failures = array_merge($failures, $this->expectThrow(
+            fn() => new AgentRequest('agent-1', []),
+            InvalidTransportInput::class,
+            'empty_envelope_payload',
+            'TC-T3(empty-payload)',
+        ));
+        $failures = array_merge($failures, $this->expectThrow(
+            fn() => new AgentRequest('  agent-1  ', ['x' => 'y']),
+            InvalidTransportInput::class,
+            'whitespace_agent_identity',
+            'TC-T3(whitespace-agent)',
+        ));
+        try {
+            $req = new AgentRequest('agent-1', ['x' => 'y']);
+            if ($req->authenticatedAgentIdentity !== 'agent-1') {
+                $failures[] = sprintf(
+                    "TC-T3(valid): authenticatedAgentIdentity '%s', expected 'agent-1'.",
+                    $req->authenticatedAgentIdentity,
+                );
+            }
+            if ($req->rawEnvelopePayload !== ['x' => 'y']) {
+                $failures[] = sprintf(
+                    "TC-T3(valid): rawEnvelopePayload %s, expected ['x'=>'y'].",
+                    json_encode($req->rawEnvelopePayload),
+                );
+            }
+        } catch (Throwable $e) {
+            $failures[] = sprintf("TC-T3(valid): unexpected throw: %s (%s).", get_class($e), $e->getMessage());
+        }
+        return $failures;
+    }
+
+    private function caseTCT4(): array
+    {
+        // TC-T4: InvalidTransportInput extends \RuntimeException, and
+        // AgentRequest's constructor uses ONLY the three canonical
+        // reason codes documented in InvalidTransportInput's PHPDoc.
+        // The set is closed by inspection — extra throws with new
+        // reason codes would surface here.
+        $failures = [];
+        $rc = new ReflectionClass(InvalidTransportInput::class);
+        if (!$rc->isSubclassOf(\RuntimeException::class)) {
+            $failures[] = sprintf("TC-T4: %s does not extend \\RuntimeException.", InvalidTransportInput::class);
+        }
+        $reqRc   = new ReflectionClass(AgentRequest::class);
+        $file    = $reqRc->getFileName();
+        if ($file === false) {
+            return [...$failures, "TC-T4: cannot locate source file for AgentRequest."];
+        }
+        $src = file_get_contents($file);
+        $found = [];
+        if (preg_match_all('/new InvalidTransportInput\(\s*\'([^\']+)\'\s*\)/', $src, $m)) {
+            $found = array_values(array_unique($m[1]));
+        }
+        sort($found);
+        $expected = ['empty_agent_identity', 'empty_envelope_payload', 'whitespace_agent_identity'];
+        if ($found !== $expected) {
+            $failures[] = sprintf(
+                "TC-T4: AgentRequest emits reason codes %s; expected exactly %s (the documented set).",
+                json_encode($found), json_encode($expected),
+            );
+        }
+        return $failures;
+    }
+
+    // ===== Boundary-edge checks (Step 83) =====
+    //
+    // IE1-IE2 — Ingress edge: enrollment binding not found.
+    // STRATEGY DIAGNOSIS (per inspection of IngressVerifier::verify
+    // step 2 on disk): STRATEGY B. IngressVerifier CATCHES
+    // EnrollmentBindingNotFound, EMITS one BoundaryAuditRecord with
+    // the NO_TENANT_CONTEXT sentinel as the tenant slot (the binding
+    // wasn't resolved, so no authoritative TenantScope exists to
+    // audit against), and THROWS IngressRejected with reason code
+    // 'enrollment_not_found'. The audit lands at the sentinel slot,
+    // so InMemoryBoundaryAuditWriter::recordsForTenant(TenantScope)
+    // — which filters by exact TenantScope equality — returns 0
+    // records for any concrete TenantScope passed.
+    //
+    // HI1-HI2 — Handoff edge: integrity verification failure.
+    // Composed INLINE because the binder and verifier need DIFFERENT
+    // key holders (key mismatch / missing key), which
+    // DevPipelineFactory's signatures do not expose. HandoffReceiver's
+    // step 0 catches \Throwable from the verifier, emits a
+    // BoundaryAuditRecord at $parcel->tenant (the binding's tenant
+    // from upstream IngressVerifier acceptance), and throws
+    // HandoffRejected with reason code 'integrity_binding_invalid'
+    // (a literal string, not a HandoffRejected::REASON_* constant).
+    // The audit shape on the parcel's tenant scope is: one
+    // ingress-acceptance + one handoff-rejection.
+    //
+    // HI3 (tampered envelope id) is DEFERRED: HandoffParcel is a
+    // readonly value object, so envelope-id mutation requires
+    // reflection. That case shape is structurally different from
+    // HI1/HI2 and lands in a future step.
+
+    private function caseIE1(): array
+    {
+        // IE1: empty bindings list; the agent's resolveForAgent throws
+        // EnrollmentBindingNotFound. IngressVerifier wraps to
+        // IngressRejected('enrollment_not_found') with a sentinel-slot
+        // audit record.
+        $failures = [];
+        $acme     = new TenantScope('acme');
+        $handles  = (new DevPipelineFactory())->buildWithRecorders(
+            [], // empty bindings — agent-1 has no binding to resolve
+            ['acme' => str_repeat('k', 32)],
+        );
+        $envelope = $this->validEnvelope('acme', 'env-ie1');
+
+        try {
+            $handles->pipeline->process('agent-1', $envelope);
+            $failures[] = 'IE1: expected IngressRejected, got no exception.';
+        } catch (IngressRejected $e) {
+            if ($e->reasonCode() !== IngressRejected::REASON_ENROLLMENT_NOT_FOUND) {
+                $failures[] = sprintf(
+                    "IE1: IngressRejected reason '%s', expected '%s'.",
+                    $e->reasonCode(), IngressRejected::REASON_ENROLLMENT_NOT_FOUND,
+                );
+            }
+        }
+
+        // Audit lands at the sentinel slot; tenant-scoped readback
+        // for 'acme' filters it out by design.
+        $records = $handles->auditWriter->recordsForTenant($acme);
+        if ($records !== []) {
+            $failures[] = sprintf(
+                'IE1: expected 0 records for acme (audit at sentinel slot), got %d.',
+                count($records),
+            );
+        }
+        $landings = $handles->lander->landingsForTenant($acme);
+        if ($landings !== []) {
+            $failures[] = sprintf(
+                'IE1: expected 0 landings (ingress rejected pre-binding), got %d.',
+                count($landings),
+            );
+        }
+        return $failures;
+    }
+
+    private function caseIE2(): array
+    {
+        // IE2: same shape with a different claimed tenant ('beta').
+        // The claim is irrelevant because resolveForAgent fails BEFORE
+        // tenant comparison; the outcome is identical to IE1.
+        $failures = [];
+        $acme     = new TenantScope('acme');
+        $beta     = new TenantScope('beta');
+        $handles  = (new DevPipelineFactory())->buildWithRecorders(
+            [],
+            ['acme' => str_repeat('k', 32)],
+        );
+        $envelope = $this->validEnvelope('beta', 'env-ie2');
+
+        try {
+            $handles->pipeline->process('agent-1', $envelope);
+            $failures[] = 'IE2: expected IngressRejected, got no exception.';
+        } catch (IngressRejected $e) {
+            if ($e->reasonCode() !== IngressRejected::REASON_ENROLLMENT_NOT_FOUND) {
+                $failures[] = sprintf(
+                    "IE2: IngressRejected reason '%s', expected '%s'.",
+                    $e->reasonCode(), IngressRejected::REASON_ENROLLMENT_NOT_FOUND,
+                );
+            }
+        }
+
+        $recordsAcme = $handles->auditWriter->recordsForTenant($acme);
+        $recordsBeta = $handles->auditWriter->recordsForTenant($beta);
+        if ($recordsAcme !== [] || $recordsBeta !== []) {
+            $failures[] = sprintf(
+                'IE2: expected 0 records for any concrete TenantScope, got %d/acme and %d/beta.',
+                count($recordsAcme), count($recordsBeta),
+            );
+        }
+        return $failures;
+    }
+
+    private function caseHI1(): array
+    {
+        // HI1: binder key 'a'*32 vs verifier key 'b'*32 for the same
+        // tenant. HmacHandoffIntegrityVerifier::verify throws
+        // RuntimeException('integrity_binding_mismatch'); HandoffReceiver
+        // step 0 wraps via its \Throwable catch into
+        // HandoffRejected('integrity_binding_invalid'). Audit shape on
+        // acme: one ingress-acceptance + one handoff-rejection. No
+        // landing.
+        $failures = [];
+        $acme     = new TenantScope('acme');
+        $binding  = $this->bindingFor('agent-1', 'acme');
+
+        $store        = new InMemoryEnrollmentBindingStore([$binding]);
+        $audit        = new InMemoryBoundaryAuditWriter();
+        $binderKeys   = new InMemoryIntegrityKeyHolder(['acme' => str_repeat('a', 32)]);
+        $verifierKeys = new InMemoryIntegrityKeyHolder(['acme' => str_repeat('b', 32)]);
+        $binder       = new HmacHandoffIntegrityBinder($binderKeys);
+        $verifier     = new HmacHandoffIntegrityVerifier($verifierKeys);
+        $lander       = new InMemoryEnvelopeLander();
+        $ingress      = new IngressVerifier($store, $audit);
+        $producer     = new HandoffProducer($binder);
+        $receiver     = new HandoffReceiver($store, $audit, $verifier);
+        $coord        = new LandingCoordinator($lander, $audit);
+        $pipeline     = new V1Pipeline($ingress, $producer, $receiver, $coord);
+
+        $envelope = $this->validEnvelope('acme', 'env-hi1');
+
+        try {
+            $pipeline->process('agent-1', $envelope);
+            $failures[] = 'HI1: expected HandoffRejected, got no exception.';
+        } catch (HandoffRejected $e) {
+            if ($e->reasonCode() !== 'integrity_binding_invalid') {
+                $failures[] = sprintf(
+                    "HI1: HandoffRejected reason '%s', expected 'integrity_binding_invalid'.",
+                    $e->reasonCode(),
+                );
+            }
+        }
+
+        $records = $audit->recordsForTenant($acme);
+        if (count($records) !== 2) {
+            $failures[] = sprintf('HI1: expected 2 records on acme, got %d.', count($records));
+        } else {
+            $r0 = $records[0];
+            if ($r0->boundary !== BoundaryAuditVocabulary::BOUNDARY_INGRESS_ENVELOPE) {
+                $failures[] = sprintf("HI1: record #1 boundary '%s', expected ingress.", $r0->boundary);
+            }
+            if ($r0->outcome !== BoundaryAuditVocabulary::OUTCOME_ACCEPTED) {
+                $failures[] = sprintf("HI1: record #1 outcome '%s', expected accepted.", $r0->outcome);
+            }
+            $r1 = $records[1];
+            if ($r1->boundary !== BoundaryAuditVocabulary::BOUNDARY_INTERNAL_HANDOFF) {
+                $failures[] = sprintf("HI1: record #2 boundary '%s', expected internal-handoff.", $r1->boundary);
+            }
+            if ($r1->outcome !== BoundaryAuditVocabulary::OUTCOME_REJECTED) {
+                $failures[] = sprintf("HI1: record #2 outcome '%s', expected rejected.", $r1->outcome);
+            }
+            if ($r1->reasonCode !== 'integrity_binding_invalid') {
+                $failures[] = sprintf("HI1: record #2 reason '%s', expected 'integrity_binding_invalid'.", $r1->reasonCode);
+            }
+        }
+
+        $landings = $lander->landingsForTenant($acme);
+        if ($landings !== []) {
+            $failures[] = sprintf('HI1: expected 0 landings (handoff rejected), got %d.', count($landings));
+        }
+        return $failures;
+    }
+
+    private function caseHI2(): array
+    {
+        // HI2: verifier's key holder has NO key for 'acme' (empty map).
+        // InMemoryIntegrityKeyHolder::keyFor throws
+        // RuntimeException('no_key_for_tenant') before any hash compare;
+        // HandoffReceiver's \Throwable catch wraps as
+        // HandoffRejected('integrity_binding_invalid'). Same audit
+        // shape as HI1: one ingress-acceptance + one handoff-rejection.
+        $failures = [];
+        $acme     = new TenantScope('acme');
+        $binding  = $this->bindingFor('agent-1', 'acme');
+
+        $store        = new InMemoryEnrollmentBindingStore([$binding]);
+        $audit        = new InMemoryBoundaryAuditWriter();
+        $binderKeys   = new InMemoryIntegrityKeyHolder(['acme' => str_repeat('a', 32)]);
+        $verifierKeys = new InMemoryIntegrityKeyHolder([]); // empty: keyFor('acme') will throw
+        $binder       = new HmacHandoffIntegrityBinder($binderKeys);
+        $verifier     = new HmacHandoffIntegrityVerifier($verifierKeys);
+        $lander       = new InMemoryEnvelopeLander();
+        $ingress      = new IngressVerifier($store, $audit);
+        $producer     = new HandoffProducer($binder);
+        $receiver     = new HandoffReceiver($store, $audit, $verifier);
+        $coord        = new LandingCoordinator($lander, $audit);
+        $pipeline     = new V1Pipeline($ingress, $producer, $receiver, $coord);
+
+        $envelope = $this->validEnvelope('acme', 'env-hi2');
+
+        try {
+            $pipeline->process('agent-1', $envelope);
+            $failures[] = 'HI2: expected HandoffRejected, got no exception.';
+        } catch (HandoffRejected $e) {
+            if ($e->reasonCode() !== 'integrity_binding_invalid') {
+                $failures[] = sprintf(
+                    "HI2: HandoffRejected reason '%s', expected 'integrity_binding_invalid'.",
+                    $e->reasonCode(),
+                );
+            }
+        }
+
+        $records = $audit->recordsForTenant($acme);
+        if (count($records) !== 2) {
+            $failures[] = sprintf('HI2: expected 2 records on acme, got %d.', count($records));
+        } else {
+            $r0 = $records[0];
+            if ($r0->boundary !== BoundaryAuditVocabulary::BOUNDARY_INGRESS_ENVELOPE
+                || $r0->outcome !== BoundaryAuditVocabulary::OUTCOME_ACCEPTED) {
+                $failures[] = 'HI2: record #1 not an ingress-acceptance.';
+            }
+            $r1 = $records[1];
+            if ($r1->boundary !== BoundaryAuditVocabulary::BOUNDARY_INTERNAL_HANDOFF
+                || $r1->outcome !== BoundaryAuditVocabulary::OUTCOME_REJECTED
+                || $r1->reasonCode !== 'integrity_binding_invalid') {
+                $failures[] = 'HI2: record #2 not an integrity-failure handoff-rejection.';
+            }
+        }
+
+        $landings = $lander->landingsForTenant($acme);
+        if ($landings !== []) {
+            $failures[] = sprintf('HI2: expected 0 landings (handoff rejected), got %d.', count($landings));
+        }
+        return $failures;
+    }
+
+    private function caseHI3(): array
+    {
+        // HI3 (Vector V1 — constructor injection of mismatched
+        // signature): the parcel is hand-built so its integrity binding
+        // was computed for envelope-id 'env-hi3-original' but the
+        // parcel actually carries an envelope whose id is
+        // 'env-hi3-tampered'. The binder and verifier share ONE key
+        // holder — the failure path under test is content tampering,
+        // NOT key mismatch (HI1) or missing key (HI2). The verifier
+        // recomputes HMAC over the CARRIED (tampered) envelope id and
+        // hash_equals returns false against the bound signature.
+        // HandoffReceiver wraps via its \Throwable catch into
+        // HandoffRejected('integrity_binding_invalid').
+        //
+        // Vector justification: HandoffParcel's public constructor
+        // accepts the binding string as a parameter with no
+        // cross-validation against the carried envelope, so direct
+        // construction is enough — no reflection required.
+        //
+        // Injection point: the receiver is invoked DIRECTLY rather
+        // than through V1Pipeline. The pipeline would route through
+        // HandoffProducer, which re-binds any parcel built from a
+        // verified ingress and would overwrite the tampered binding
+        // before the verifier sees it. The direct-receiver shape
+        // produces ONE audit record (handoff-rejection only); HI1/HI2
+        // produce TWO because they drive the full pipeline through
+        // an accepted ingress first.
+        $failures = [];
+        $tenant   = new TenantScope('acme');
+        $binding  = $this->bindingFor('agent-1', 'acme');
+
+        $store    = new InMemoryEnrollmentBindingStore([$binding]);
+        $audit    = new InMemoryBoundaryAuditWriter();
+        $keys     = new InMemoryIntegrityKeyHolder(['acme' => str_repeat('k', 32)]);
+        $binder   = new HmacHandoffIntegrityBinder($keys);
+        $verifier = new HmacHandoffIntegrityVerifier($keys);
+        $receiver = new HandoffReceiver($store, $audit, $verifier);
+
+        // Bind a signature for 'env-hi3-original'.
+        $boundSignature = $binder->bind('acme', 'agent-1', 'env-hi3-original');
+
+        // Carry envelope 'env-hi3-tampered' under the same signature.
+        $tamperedEnvelope = $this->validEnvelope('acme', 'env-hi3-tampered');
+        $tamperedParcel   = new HandoffParcel(
+            $tenant,
+            'agent-1',
+            Envelope::PRINCIPAL_CLASS_AGENT,
+            $tamperedEnvelope,
+            $boundSignature,
+        );
+
+        try {
+            $receiver->receive($tamperedParcel);
+            $failures[] = 'HI3: expected HandoffRejected, got no exception.';
+        } catch (HandoffRejected $e) {
+            if ($e->reasonCode() !== 'integrity_binding_invalid') {
+                $failures[] = sprintf(
+                    "HI3: HandoffRejected reason '%s', expected 'integrity_binding_invalid'.",
+                    $e->reasonCode(),
+                );
+            }
+        }
+
+        $records = $audit->recordsForTenant($tenant);
+        if (count($records) !== 1) {
+            $failures[] = sprintf('HI3: expected 1 audit record on acme, got %d.', count($records));
+        } else {
+            $r = $records[0];
+            if ($r->boundary !== BoundaryAuditVocabulary::BOUNDARY_INTERNAL_HANDOFF) {
+                $failures[] = sprintf("HI3: record boundary '%s', expected internal-handoff.", $r->boundary);
+            }
+            if ($r->outcome !== BoundaryAuditVocabulary::OUTCOME_REJECTED) {
+                $failures[] = sprintf("HI3: record outcome '%s', expected rejected.", $r->outcome);
+            }
+            if ($r->reasonCode !== 'integrity_binding_invalid') {
+                $failures[] = sprintf("HI3: record reason '%s', expected 'integrity_binding_invalid'.", $r->reasonCode);
+            }
+            if (!($r->tenant instanceof TenantScope) || !$r->tenant->equals($tenant)) {
+                $failures[] = 'HI3: record tenant slot does not equal acme.';
+            }
+        }
+
+        return $failures;
+    }
+
+    // ===== Cross-tenant isolation checks (Step 84) =====
+    //
+    // CT1-CT3 drive ONE V1Pipeline composition with TWO bindings
+    // (agent-acme → acme, agent-beta → beta) and prove the per-tenant
+    // audit and landing readbacks remain strictly partitioned under
+    // interleaved multi-tenant load. The pipeline is built once per
+    // case via DevPipelineFactory::buildWithRecorders; envelopes are
+    // built via EnvelopeFactory::create from the canonical raw fixture
+    // helper epRawPayload() (Step 82).
+    //
+    // Audit-placement contract (Step 5/27): records land under the
+    // BINDING'S tenant scope, NOT the envelope's claimed tenant. CT2
+    // pins this property explicitly. BoundaryAuditRecord carries no
+    // envelopeId field by design (audit no-leak property), so audit-
+    // level cross-pollination checks are restricted to tenant-slot
+    // equality; envelope-id leakage is checked on the landing readback.
+
+    private function caseCT1(): array
+    {
+        // CT1: interleaved happy path. Three envelopes — acme, beta,
+        // acme — flow through one pipeline. Each yields 3 audit records
+        // (ingress + handoff + landing acceptance) and 1 landing entry
+        // under the binding's tenant scope.
+        $failures = [];
+        $acme     = new TenantScope('acme');
+        $beta     = new TenantScope('beta');
+        $bindingA = $this->bindingFor('agent-acme', 'acme');
+        $bindingB = $this->bindingFor('agent-beta', 'beta');
+        $handles  = (new DevPipelineFactory())->buildWithRecorders(
+            [$bindingA, $bindingB],
+            ['acme' => str_repeat('A', 32), 'beta' => str_repeat('B', 32)],
+        );
+
+        $a1 = $this->epRawPayload('acme', 'env-acme-1');
+        $b1 = $this->epRawPayload('beta', 'env-beta-1');
+        $a2 = $this->epRawPayload('acme', 'env-acme-2');
+
+        try {
+            $r1 = $handles->pipeline->process('agent-acme', EnvelopeFactory::create($a1));
+            $r2 = $handles->pipeline->process('agent-beta',  EnvelopeFactory::create($b1));
+            $r3 = $handles->pipeline->process('agent-acme', EnvelopeFactory::create($a2));
+        } catch (Throwable $e) {
+            return [sprintf('CT1: unexpected throw during interleaved process: %s (%s).', get_class($e), $e->getMessage())];
+        }
+
+        if (!$r1->tenant->equals($acme)) {
+            $failures[] = sprintf("CT1: r1 tenant '%s', expected 'acme'.", $r1->tenant->value);
+        }
+        if (!$r2->tenant->equals($beta)) {
+            $failures[] = sprintf("CT1: r2 tenant '%s', expected 'beta'.", $r2->tenant->value);
+        }
+        if (!$r3->tenant->equals($acme)) {
+            $failures[] = sprintf("CT1: r3 tenant '%s', expected 'acme'.", $r3->tenant->value);
+        }
+
+        $recordsAcme = $handles->auditWriter->recordsForTenant($acme);
+        if (count($recordsAcme) !== 6) {
+            $failures[] = sprintf('CT1: expected 6 records for acme, got %d.', count($recordsAcme));
+        } else {
+            $expectedBoundaries = [
+                BoundaryAuditVocabulary::BOUNDARY_INGRESS_ENVELOPE,
+                BoundaryAuditVocabulary::BOUNDARY_INTERNAL_HANDOFF,
+                BoundaryAuditVocabulary::BOUNDARY_LANDING,
+                BoundaryAuditVocabulary::BOUNDARY_INGRESS_ENVELOPE,
+                BoundaryAuditVocabulary::BOUNDARY_INTERNAL_HANDOFF,
+                BoundaryAuditVocabulary::BOUNDARY_LANDING,
+            ];
+            foreach ($expectedBoundaries as $i => $expected) {
+                $r = $recordsAcme[$i];
+                if ($r->boundary !== $expected) {
+                    $failures[] = sprintf("CT1: acme record #%d boundary '%s', expected '%s'.", $i + 1, $r->boundary, $expected);
+                }
+                if ($r->outcome !== BoundaryAuditVocabulary::OUTCOME_ACCEPTED) {
+                    $failures[] = sprintf("CT1: acme record #%d outcome '%s', expected accepted.", $i + 1, $r->outcome);
+                }
+                if (!($r->tenant instanceof TenantScope) || !$r->tenant->equals($acme)) {
+                    $failures[] = sprintf('CT1: acme record #%d tenant slot does not equal acme.', $i + 1);
+                }
+            }
+        }
+
+        $recordsBeta = $handles->auditWriter->recordsForTenant($beta);
+        if (count($recordsBeta) !== 3) {
+            $failures[] = sprintf('CT1: expected 3 records for beta, got %d.', count($recordsBeta));
+        } else {
+            $expectedBoundaries = [
+                BoundaryAuditVocabulary::BOUNDARY_INGRESS_ENVELOPE,
+                BoundaryAuditVocabulary::BOUNDARY_INTERNAL_HANDOFF,
+                BoundaryAuditVocabulary::BOUNDARY_LANDING,
+            ];
+            foreach ($expectedBoundaries as $i => $expected) {
+                $r = $recordsBeta[$i];
+                if ($r->boundary !== $expected) {
+                    $failures[] = sprintf("CT1: beta record #%d boundary '%s', expected '%s'.", $i + 1, $r->boundary, $expected);
+                }
+                if ($r->outcome !== BoundaryAuditVocabulary::OUTCOME_ACCEPTED) {
+                    $failures[] = sprintf("CT1: beta record #%d outcome '%s', expected accepted.", $i + 1, $r->outcome);
+                }
+                if (!($r->tenant instanceof TenantScope) || !$r->tenant->equals($beta)) {
+                    $failures[] = sprintf('CT1: beta record #%d tenant slot does not equal beta.', $i + 1);
+                }
+            }
+        }
+
+        $recordsGamma = $handles->auditWriter->recordsForTenant(new TenantScope('gamma'));
+        if ($recordsGamma !== []) {
+            $failures[] = sprintf('CT1: expected 0 records for gamma, got %d.', count($recordsGamma));
+        }
+
+        $landingsAcme = $handles->lander->landingsForTenant($acme);
+        if (count($landingsAcme) !== 2) {
+            $failures[] = sprintf('CT1: expected 2 landings for acme, got %d.', count($landingsAcme));
+        } else {
+            if ($landingsAcme[0]->receipt->envelopeId !== 'env-acme-1') {
+                $failures[] = sprintf("CT1: acme landing #1 envelopeId '%s', expected 'env-acme-1'.", $landingsAcme[0]->receipt->envelopeId);
+            }
+            if ($landingsAcme[1]->receipt->envelopeId !== 'env-acme-2') {
+                $failures[] = sprintf("CT1: acme landing #2 envelopeId '%s', expected 'env-acme-2'.", $landingsAcme[1]->receipt->envelopeId);
+            }
+        }
+
+        $landingsBeta = $handles->lander->landingsForTenant($beta);
+        if (count($landingsBeta) !== 1) {
+            $failures[] = sprintf('CT1: expected 1 landing for beta, got %d.', count($landingsBeta));
+        } elseif ($landingsBeta[0]->receipt->envelopeId !== 'env-beta-1') {
+            $failures[] = sprintf("CT1: beta landing envelopeId '%s', expected 'env-beta-1'.", $landingsBeta[0]->receipt->envelopeId);
+        }
+
+        $landingsGamma = $handles->lander->landingsForTenant(new TenantScope('gamma'));
+        if ($landingsGamma !== []) {
+            $failures[] = sprintf('CT1: expected 0 landings for gamma, got %d.', count($landingsGamma));
+        }
+
+        return $failures;
+    }
+
+    private function caseCT2(): array
+    {
+        // CT2: misclaimed envelope in the middle of two valid runs.
+        // agent-acme (bound to acme) presents an envelope with
+        // tenant_claim='beta'. IngressVerifier rejects with
+        // tenant_binding_mismatch and emits the audit record under
+        // ACME (the binding's tenant scope), NOT beta. Surrounding
+        // valid runs are unaffected; beta receives no records or
+        // landings despite an envelope claiming beta.
+        $failures = [];
+        $acme     = new TenantScope('acme');
+        $beta     = new TenantScope('beta');
+        $bindingA = $this->bindingFor('agent-acme', 'acme');
+        $bindingB = $this->bindingFor('agent-beta', 'beta');
+        $handles  = (new DevPipelineFactory())->buildWithRecorders(
+            [$bindingA, $bindingB],
+            ['acme' => str_repeat('A', 32), 'beta' => str_repeat('B', 32)],
+        );
+
+        $a1 = $this->epRawPayload('acme', 'env-acme-1');
+        $b1 = $this->epRawPayload('beta', 'env-beta-1');
+        $a2 = $this->epRawPayload('acme', 'env-acme-2');
+
+        $handles->pipeline->process('agent-acme', EnvelopeFactory::create($a1));
+
+        try {
+            $handles->pipeline->process('agent-acme', EnvelopeFactory::create($b1));
+            $failures[] = 'CT2: expected IngressRejected on misclaim, got no exception.';
+        } catch (IngressRejected $e) {
+            if ($e->reasonCode() !== IngressRejected::REASON_TENANT_BINDING_MISMATCH) {
+                $failures[] = sprintf(
+                    "CT2: IngressRejected reason '%s', expected '%s'.",
+                    $e->reasonCode(), IngressRejected::REASON_TENANT_BINDING_MISMATCH,
+                );
+            }
+        }
+
+        $handles->pipeline->process('agent-acme', EnvelopeFactory::create($a2));
+
+        // 7 records on acme: 3 (a1 acceptance) + 1 (misclaim rejection) + 3 (a2 acceptance)
+        $recordsAcme = $handles->auditWriter->recordsForTenant($acme);
+        if (count($recordsAcme) !== 7) {
+            $failures[] = sprintf('CT2: expected 7 records on acme, got %d.', count($recordsAcme));
+        } else {
+            $r = $recordsAcme[3]; // misclaim is record #4 (index 3)
+            if ($r->boundary !== BoundaryAuditVocabulary::BOUNDARY_INGRESS_ENVELOPE) {
+                $failures[] = sprintf("CT2: misclaim record boundary '%s', expected ingress.", $r->boundary);
+            }
+            if ($r->outcome !== BoundaryAuditVocabulary::OUTCOME_REJECTED) {
+                $failures[] = sprintf("CT2: misclaim record outcome '%s', expected rejected.", $r->outcome);
+            }
+            if ($r->reasonCode !== IngressRejected::REASON_TENANT_BINDING_MISMATCH) {
+                $failures[] = sprintf("CT2: misclaim record reason '%s', expected 'tenant_binding_mismatch'.", $r->reasonCode);
+            }
+            if (!($r->tenant instanceof TenantScope) || !$r->tenant->equals($acme)) {
+                $failures[] = 'CT2: misclaim record tenant slot does not equal acme (binding scope).';
+            }
+        }
+
+        $recordsBeta = $handles->auditWriter->recordsForTenant($beta);
+        if ($recordsBeta !== []) {
+            $failures[] = sprintf(
+                'CT2: expected 0 records on beta (no beta-bound envelope processed); got %d.',
+                count($recordsBeta),
+            );
+        }
+
+        $landingsAcme = $handles->lander->landingsForTenant($acme);
+        if (count($landingsAcme) !== 2) {
+            $failures[] = sprintf('CT2: expected 2 landings on acme, got %d.', count($landingsAcme));
+        } else {
+            $ids = [
+                $landingsAcme[0]->receipt->envelopeId,
+                $landingsAcme[1]->receipt->envelopeId,
+            ];
+            if ($ids !== ['env-acme-1', 'env-acme-2']) {
+                $failures[] = sprintf("CT2: acme landings ids %s, expected ['env-acme-1','env-acme-2'].", json_encode($ids));
+            }
+            if (in_array('env-beta-1', $ids, true)) {
+                $failures[] = 'CT2: misclaimed envelope id leaked into acme landings.';
+            }
+        }
+
+        $landingsBeta = $handles->lander->landingsForTenant($beta);
+        if ($landingsBeta !== []) {
+            $failures[] = sprintf('CT2: expected 0 landings on beta, got %d.', count($landingsBeta));
+        }
+
+        return $failures;
+    }
+
+    private function caseCT3(): array
+    {
+        // CT3: per-tenant integrity-key isolation under one pipeline.
+        // Two tenants flow cleanly through one composition; both
+        // succeed. Audit records land under the correct tenant slot;
+        // landing readbacks carry the correct envelope ids per tenant.
+        // Proves the binder/verifier consults the correct per-tenant
+        // key at runtime, not just at composition.
+        $failures = [];
+        $acme     = new TenantScope('acme');
+        $beta     = new TenantScope('beta');
+        $bindingA = $this->bindingFor('agent-acme', 'acme');
+        $bindingB = $this->bindingFor('agent-beta', 'beta');
+        $handles  = (new DevPipelineFactory())->buildWithRecorders(
+            [$bindingA, $bindingB],
+            ['acme' => str_repeat('A', 32), 'beta' => str_repeat('B', 32)],
+        );
+
+        $a1 = $this->epRawPayload('acme', 'env-acme-ct3');
+        $b1 = $this->epRawPayload('beta', 'env-beta-ct3');
+
+        try {
+            $rAcme = $handles->pipeline->process('agent-acme', EnvelopeFactory::create($a1));
+            $rBeta = $handles->pipeline->process('agent-beta',  EnvelopeFactory::create($b1));
+        } catch (Throwable $e) {
+            return [sprintf('CT3: unexpected throw under correct per-tenant keys: %s (%s).', get_class($e), $e->getMessage())];
+        }
+
+        if (!$rAcme->tenant->equals($acme)) {
+            $failures[] = sprintf("CT3: acme receipt tenant '%s', expected 'acme'.", $rAcme->tenant->value);
+        }
+        if (!$rBeta->tenant->equals($beta)) {
+            $failures[] = sprintf("CT3: beta receipt tenant '%s', expected 'beta'.", $rBeta->tenant->value);
+        }
+
+        $recordsAcme = $handles->auditWriter->recordsForTenant($acme);
+        if (count($recordsAcme) !== 3) {
+            $failures[] = sprintf('CT3: expected 3 records on acme, got %d.', count($recordsAcme));
+        }
+        $recordsBeta = $handles->auditWriter->recordsForTenant($beta);
+        if (count($recordsBeta) !== 3) {
+            $failures[] = sprintf('CT3: expected 3 records on beta, got %d.', count($recordsBeta));
+        }
+
+        // Audit tenant-slot cross-pollination check: every acme record
+        // must carry an acme TenantScope, and every beta record must
+        // carry a beta TenantScope. BoundaryAuditRecord exposes no
+        // envelope_id field by design, so envelope-id leakage is
+        // checked on the landing readback below.
+        foreach ($recordsAcme as $i => $r) {
+            if (!($r->tenant instanceof TenantScope) || !$r->tenant->equals($acme)) {
+                $failures[] = sprintf('CT3: acme record #%d tenant slot does not equal acme.', $i + 1);
+            }
+        }
+        foreach ($recordsBeta as $i => $r) {
+            if (!($r->tenant instanceof TenantScope) || !$r->tenant->equals($beta)) {
+                $failures[] = sprintf('CT3: beta record #%d tenant slot does not equal beta.', $i + 1);
+            }
+        }
+
+        $landingsAcme = $handles->lander->landingsForTenant($acme);
+        $landingsBeta = $handles->lander->landingsForTenant($beta);
+        if (count($landingsAcme) !== 1 || $landingsAcme[0]->receipt->envelopeId !== 'env-acme-ct3') {
+            $failures[] = sprintf(
+                "CT3: acme landings shape unexpected (count=%d, first id='%s').",
+                count($landingsAcme),
+                count($landingsAcme) > 0 ? $landingsAcme[0]->receipt->envelopeId : '<none>',
+            );
+        }
+        if (count($landingsBeta) !== 1 || $landingsBeta[0]->receipt->envelopeId !== 'env-beta-ct3') {
+            $failures[] = sprintf(
+                "CT3: beta landings shape unexpected (count=%d, first id='%s').",
+                count($landingsBeta),
+                count($landingsBeta) > 0 ? $landingsBeta[0]->receipt->envelopeId : '<none>',
+            );
+        }
+        // Cross-tenant envelope-id leakage check at the landing layer.
+        if (count($landingsAcme) > 0 && $landingsAcme[0]->receipt->envelopeId === 'env-beta-ct3') {
+            $failures[] = 'CT3: beta envelope id leaked into acme landings.';
+        }
+        if (count($landingsBeta) > 0 && $landingsBeta[0]->receipt->envelopeId === 'env-acme-ct3') {
+            $failures[] = 'CT3: acme envelope id leaked into beta landings.';
+        }
+
+        return $failures;
+    }
+
+    // ===== Concurrent-Producer Ordering checks (Step 103) =====
+    //
+    // CO-series proves the layered-adapter API contract preserves
+    // insertion order under interleaved calls through MULTIPLE adapter
+    // instances sharing ONE substrate. The cases simulate concurrent
+    // producers from the layered adapter's perspective via interleaved
+    // SEQUENTIAL calls (true OS-level concurrency is out of scope for
+    // the harness). What CO proves is the precondition for real
+    // concurrency to work correctly: the writers hold no per-instance
+    // state that could reorder records across instances. CO1-CO3 cover
+    // the in-memory substrates unconditionally; CO-PG1 through CO-PG3
+    // cover live Postgres under V1_VERIFY_PG_DSN.
+    //
+    // NOTE: PersistedBoundaryAuditWriter and PersistedEnvelopeLander's
+    // own PHPDoc warns that the per-record key derivation
+    // (count($storage->keys($tenant)) + 1) is "correct only for
+    // non-concurrent dev/test substrates." That caveat is about TRUE
+    // OS-level concurrency (two PHP processes interleaving at the SQL
+    // layer). The CO-series asserts only the weaker property: that
+    // sequential interleaved calls via multiple adapter instances
+    // preserve insertion order. This is the precondition that MUST
+    // hold before the substrate-level concurrency caveat can be
+    // addressed in a future Strategist-authorized step.
+
+    private function caseCO1(): array
+    {
+        // CO1 — tenant-scoped audit: interleaved appends via two
+        // PersistedBoundaryAuditWriter instances sharing one
+        // InMemoryTenantPartitionedStorage preserve insertion order.
+        $failures  = [];
+        $substrate = new InMemoryTenantPartitionedStorage();
+        $writer1   = new PersistedBoundaryAuditWriter($substrate);
+        $writer2   = new PersistedBoundaryAuditWriter($substrate);
+        $acme      = new TenantScope('acme');
+
+        $identities = [
+            'agent-co1-a', 'agent-co1-b', 'agent-co1-c',
+            'agent-co1-d', 'agent-co1-e', 'agent-co1-f',
+        ];
+        $mk = function (string $id) use ($acme): BoundaryAuditRecord {
+            return new BoundaryAuditRecord(
+                tenant:                          $acme,
+                boundary:                        BoundaryAuditVocabulary::BOUNDARY_INGRESS_ENVELOPE,
+                principalClass:                  BoundaryAuditVocabulary::PRINCIPAL_CLASS_AGENT,
+                authenticatedPrincipalIdentity:  $id,
+                outcome:                         BoundaryAuditVocabulary::OUTCOME_ACCEPTED,
+                reasonCode:                      BoundaryAuditVocabulary::REASON_CLEAN_ACCEPTANCE,
+                occurredAt:                      new DateTimeImmutable(),
+            );
+        };
+
+        // Interleave: writer1, writer2, writer1, writer2, writer1, writer2.
+        $writer1->write($mk($identities[0]));
+        $writer2->write($mk($identities[1]));
+        $writer1->write($mk($identities[2]));
+        $writer2->write($mk($identities[3]));
+        $writer1->write($mk($identities[4]));
+        $writer2->write($mk($identities[5]));
+
+        $readback1 = $writer1->recordsForTenant($acme);
+        if (count($readback1) !== 6) {
+            $failures[] = sprintf('CO1(writer1): expected 6 records, got %d.', count($readback1));
+        } else {
+            foreach ($identities as $i => $expected) {
+                if ($readback1[$i]->authenticatedPrincipalIdentity !== $expected) {
+                    $failures[] = sprintf(
+                        "CO1(writer1): record #%d identity '%s', expected '%s'.",
+                        $i + 1, $readback1[$i]->authenticatedPrincipalIdentity, $expected,
+                    );
+                }
+            }
+        }
+
+        // Both writers MUST see the same shared substrate state.
+        $readback2 = $writer2->recordsForTenant($acme);
+        if (count($readback2) !== 6) {
+            $failures[] = sprintf('CO1(writer2): expected 6 records, got %d.', count($readback2));
+        } else {
+            foreach ($identities as $i => $expected) {
+                if ($readback2[$i]->authenticatedPrincipalIdentity !== $expected) {
+                    $failures[] = sprintf(
+                        "CO1(writer2): record #%d identity '%s', expected '%s'.",
+                        $i + 1, $readback2[$i]->authenticatedPrincipalIdentity, $expected,
+                    );
+                }
+            }
+        }
+        return $failures;
+    }
+
+    private function caseCO2(): array
+    {
+        // CO2 — sentinel audit: interleaved appends via two
+        // PersistedSentinelBoundaryAuditWriter instances sharing one
+        // SA_RecordingSentinelAuditStorage preserve insertion order.
+        $failures  = [];
+        $substrate = new SA_RecordingSentinelAuditStorage();
+        $sentinel1 = new PersistedSentinelBoundaryAuditWriter($substrate);
+        $sentinel2 = new PersistedSentinelBoundaryAuditWriter($substrate);
+
+        $identities = ['agent-co2-a', 'agent-co2-b', 'agent-co2-c', 'agent-co2-d'];
+        $mk = function (string $id): BoundaryAuditRecord {
+            return new BoundaryAuditRecord(
+                tenant:                          BoundaryAuditVocabulary::NO_TENANT_CONTEXT,
+                boundary:                        BoundaryAuditVocabulary::BOUNDARY_INGRESS_ENVELOPE,
+                principalClass:                  BoundaryAuditVocabulary::PRINCIPAL_CLASS_AGENT,
+                authenticatedPrincipalIdentity:  $id,
+                outcome:                         BoundaryAuditVocabulary::OUTCOME_REJECTED,
+                reasonCode:                      'unauthenticated_agent',
+                occurredAt:                      new DateTimeImmutable(),
+            );
+        };
+
+        // Interleave: sentinel1, sentinel2, sentinel1, sentinel2.
+        $sentinel1->write($mk($identities[0]));
+        $sentinel2->write($mk($identities[1]));
+        $sentinel1->write($mk($identities[2]));
+        $sentinel2->write($mk($identities[3]));
+
+        $readback = $substrate->readAll();
+        if (count($readback) !== 4) {
+            $failures[] = sprintf('CO2: expected 4 records, got %d.', count($readback));
+        } else {
+            foreach ($identities as $i => $expected) {
+                if ($readback[$i]->authenticatedPrincipalIdentity !== $expected) {
+                    $failures[] = sprintf(
+                        "CO2: record #%d identity '%s', expected '%s'.",
+                        $i + 1, $readback[$i]->authenticatedPrincipalIdentity, $expected,
+                    );
+                }
+            }
+        }
+        return $failures;
+    }
+
+    private function caseCO3(): array
+    {
+        // CO3 — cross-substrate interleaving: a tenant-scoped writer
+        // and a sentinel writer share NOTHING. Interleaved appends
+        // across both writers land in their own substrate, in
+        // insertion order, with no cross-contamination.
+        $failures          = [];
+        $tenantSubstrate   = new InMemoryTenantPartitionedStorage();
+        $sentinelSubstrate = new SA_RecordingSentinelAuditStorage();
+        $tenantWriter      = new PersistedBoundaryAuditWriter($tenantSubstrate);
+        $sentinelWriter    = new PersistedSentinelBoundaryAuditWriter($sentinelSubstrate);
+        $acme              = new TenantScope('acme');
+
+        $tenantIds   = ['agent-co3-tenant-a', 'agent-co3-tenant-b'];
+        $sentinelIds = ['agent-co3-sentinel-a', 'agent-co3-sentinel-b'];
+
+        $mkTenant = function (string $id) use ($acme): BoundaryAuditRecord {
+            return new BoundaryAuditRecord(
+                tenant:                          $acme,
+                boundary:                        BoundaryAuditVocabulary::BOUNDARY_INGRESS_ENVELOPE,
+                principalClass:                  BoundaryAuditVocabulary::PRINCIPAL_CLASS_AGENT,
+                authenticatedPrincipalIdentity:  $id,
+                outcome:                         BoundaryAuditVocabulary::OUTCOME_ACCEPTED,
+                reasonCode:                      BoundaryAuditVocabulary::REASON_CLEAN_ACCEPTANCE,
+                occurredAt:                      new DateTimeImmutable(),
+            );
+        };
+        $mkSentinel = function (string $id): BoundaryAuditRecord {
+            return new BoundaryAuditRecord(
+                tenant:                          BoundaryAuditVocabulary::NO_TENANT_CONTEXT,
+                boundary:                        BoundaryAuditVocabulary::BOUNDARY_INGRESS_ENVELOPE,
+                principalClass:                  BoundaryAuditVocabulary::PRINCIPAL_CLASS_AGENT,
+                authenticatedPrincipalIdentity:  $id,
+                outcome:                         BoundaryAuditVocabulary::OUTCOME_REJECTED,
+                reasonCode:                      'unauthenticated_agent',
+                occurredAt:                      new DateTimeImmutable(),
+            );
+        };
+
+        // Interleave across the two writers.
+        $tenantWriter->write($mkTenant($tenantIds[0]));
+        $sentinelWriter->write($mkSentinel($sentinelIds[0]));
+        $tenantWriter->write($mkTenant($tenantIds[1]));
+        $sentinelWriter->write($mkSentinel($sentinelIds[1]));
+
+        $tenantReadback = $tenantWriter->recordsForTenant($acme);
+        if (count($tenantReadback) !== 2) {
+            $failures[] = sprintf('CO3(tenant): expected 2 records, got %d.', count($tenantReadback));
+        } else {
+            foreach ($tenantIds as $i => $expected) {
+                if ($tenantReadback[$i]->authenticatedPrincipalIdentity !== $expected) {
+                    $failures[] = sprintf(
+                        "CO3(tenant): record #%d identity '%s', expected '%s'.",
+                        $i + 1, $tenantReadback[$i]->authenticatedPrincipalIdentity, $expected,
+                    );
+                }
+            }
+        }
+
+        $sentinelReadback = $sentinelSubstrate->readAll();
+        if (count($sentinelReadback) !== 2) {
+            $failures[] = sprintf('CO3(sentinel): expected 2 records, got %d.', count($sentinelReadback));
+        } else {
+            foreach ($sentinelIds as $i => $expected) {
+                if ($sentinelReadback[$i]->authenticatedPrincipalIdentity !== $expected) {
+                    $failures[] = sprintf(
+                        "CO3(sentinel): record #%d identity '%s', expected '%s'.",
+                        $i + 1, $sentinelReadback[$i]->authenticatedPrincipalIdentity, $expected,
+                    );
+                }
+            }
+        }
+
+        // Cross-contamination guard at the tenant-slot level.
+        foreach ($tenantReadback as $i => $r) {
+            if (!($r->tenant instanceof TenantScope) || !$r->tenant->equals($acme)) {
+                $failures[] = sprintf('CO3(tenant): record #%d tenant slot does not equal acme.', $i + 1);
+            }
+        }
+        foreach ($sentinelReadback as $i => $r) {
+            if ($r->tenant !== BoundaryAuditVocabulary::NO_TENANT_CONTEXT) {
+                $failures[] = sprintf('CO3(sentinel): record #%d tenant slot is not the no-tenant sentinel.', $i + 1);
+            }
+        }
+        return $failures;
+    }
+
+    private function caseCOPG1(): array
+    {
+        // CO-PG1 — live-Postgres counterpart to CO1. Two
+        // PersistedBoundaryAuditWriter instances wrapping ONE shared
+        // PostgresTenantPartitionedStorage on one PDO. Per-run-id
+        // tenant suffix isolates schemas; finally drops the schema.
+        $pdo = $this->pgConnect();
+        if ($pdo === null) {
+            return [];
+        }
+        $failures = [];
+        $runId    = $this->pgRunId();
+        $acme     = "acme_$runId";
+        $tenant   = new TenantScope($acme);
+        try {
+            $substrate = new PostgresTenantPartitionedStorage($pdo);
+            $writer1   = new PersistedBoundaryAuditWriter($substrate);
+            $writer2   = new PersistedBoundaryAuditWriter($substrate);
+
+            $identities = [
+                "agent-co-pg1-a-{$runId}",
+                "agent-co-pg1-b-{$runId}",
+                "agent-co-pg1-c-{$runId}",
+                "agent-co-pg1-d-{$runId}",
+                "agent-co-pg1-e-{$runId}",
+                "agent-co-pg1-f-{$runId}",
+            ];
+            $mk = function (string $id) use ($tenant): BoundaryAuditRecord {
+                return new BoundaryAuditRecord(
+                    tenant:                          $tenant,
+                    boundary:                        BoundaryAuditVocabulary::BOUNDARY_INGRESS_ENVELOPE,
+                    principalClass:                  BoundaryAuditVocabulary::PRINCIPAL_CLASS_AGENT,
+                    authenticatedPrincipalIdentity:  $id,
+                    outcome:                         BoundaryAuditVocabulary::OUTCOME_ACCEPTED,
+                    reasonCode:                      BoundaryAuditVocabulary::REASON_CLEAN_ACCEPTANCE,
+                    occurredAt:                      new DateTimeImmutable(),
+                );
+            };
+
+            $writer1->write($mk($identities[0]));
+            $writer2->write($mk($identities[1]));
+            $writer1->write($mk($identities[2]));
+            $writer2->write($mk($identities[3]));
+            $writer1->write($mk($identities[4]));
+            $writer2->write($mk($identities[5]));
+
+            $readback = $writer1->recordsForTenant($tenant);
+            if (count($readback) !== 6) {
+                $failures[] = sprintf('CO-PG1: expected 6 records, got %d.', count($readback));
+            } else {
+                foreach ($identities as $i => $expected) {
+                    if ($readback[$i]->authenticatedPrincipalIdentity !== $expected) {
+                        $failures[] = sprintf(
+                            "CO-PG1: record #%d identity '%s', expected '%s'.",
+                            $i + 1, $readback[$i]->authenticatedPrincipalIdentity, $expected,
+                        );
+                    }
+                }
+            }
+        } finally {
+            $this->pgDropSchemas($pdo, [$acme]);
+        }
+        return $failures;
+    }
+
+    private function caseCOPG2(): array
+    {
+        // CO-PG2 — live-Postgres counterpart to CO2. Two
+        // PersistedSentinelBoundaryAuditWriter instances wrapping ONE
+        // shared PostgresSentinelAuditStorage on one PDO. Finally
+        // drops the flat sentinel table.
+        $pdo = $this->pgConnect();
+        if ($pdo === null) {
+            return [];
+        }
+        $failures = [];
+        $runId    = $this->pgRunId();
+        try {
+            $substrate = new PostgresSentinelAuditStorage($pdo);
+            $sentinel1 = new PersistedSentinelBoundaryAuditWriter($substrate);
+            $sentinel2 = new PersistedSentinelBoundaryAuditWriter($substrate);
+
+            $identities = [
+                "agent-co-pg2-a-{$runId}",
+                "agent-co-pg2-b-{$runId}",
+                "agent-co-pg2-c-{$runId}",
+                "agent-co-pg2-d-{$runId}",
+            ];
+            $mk = function (string $id): BoundaryAuditRecord {
+                return new BoundaryAuditRecord(
+                    tenant:                          BoundaryAuditVocabulary::NO_TENANT_CONTEXT,
+                    boundary:                        BoundaryAuditVocabulary::BOUNDARY_INGRESS_ENVELOPE,
+                    principalClass:                  BoundaryAuditVocabulary::PRINCIPAL_CLASS_AGENT,
+                    authenticatedPrincipalIdentity:  $id,
+                    outcome:                         BoundaryAuditVocabulary::OUTCOME_REJECTED,
+                    reasonCode:                      'unauthenticated_agent',
+                    occurredAt:                      new DateTimeImmutable(),
+                );
+            };
+
+            $sentinel1->write($mk($identities[0]));
+            $sentinel2->write($mk($identities[1]));
+            $sentinel1->write($mk($identities[2]));
+            $sentinel2->write($mk($identities[3]));
+
+            $readback = $substrate->readAll();
+            if (count($readback) !== 4) {
+                $failures[] = sprintf('CO-PG2: expected 4 records, got %d.', count($readback));
+            } else {
+                foreach ($identities as $i => $expected) {
+                    if ($readback[$i]->authenticatedPrincipalIdentity !== $expected) {
+                        $failures[] = sprintf(
+                            "CO-PG2: record #%d identity '%s', expected '%s'.",
+                            $i + 1, $readback[$i]->authenticatedPrincipalIdentity, $expected,
+                        );
+                    }
+                }
+            }
+        } finally {
+            $this->pgDropSentinelTable($pdo);
+        }
+        return $failures;
+    }
+
+    private function caseCOPG3(): array
+    {
+        // CO-PG3 — tenant-scoped and sentinel substrates on the SAME
+        // PDO. The substrates are structurally disjoint (schema-per-
+        // tenant for tenant-scoped, flat v1_sentinel_audit table for
+        // sentinel), so sharing the PDO is acceptable. Interleaved
+        // appends to one tenant writer and one sentinel writer must
+        // land in their own substrate in insertion order, with no
+        // cross-contamination.
+        $pdo = $this->pgConnect();
+        if ($pdo === null) {
+            return [];
+        }
+        $failures = [];
+        $runId    = $this->pgRunId();
+        $acme     = "acme_$runId";
+        $tenant   = new TenantScope($acme);
+        try {
+            $tenantSubstrate   = new PostgresTenantPartitionedStorage($pdo);
+            $sentinelSubstrate = new PostgresSentinelAuditStorage($pdo);
+            $tenantWriter      = new PersistedBoundaryAuditWriter($tenantSubstrate);
+            $sentinelWriter    = new PersistedSentinelBoundaryAuditWriter($sentinelSubstrate);
+
+            $tenantIds = [
+                "agent-co-pg3-tenant-a-{$runId}",
+                "agent-co-pg3-tenant-b-{$runId}",
+            ];
+            $sentinelIds = [
+                "agent-co-pg3-sentinel-a-{$runId}",
+                "agent-co-pg3-sentinel-b-{$runId}",
+            ];
+
+            $mkTenant = function (string $id) use ($tenant): BoundaryAuditRecord {
+                return new BoundaryAuditRecord(
+                    tenant:                          $tenant,
+                    boundary:                        BoundaryAuditVocabulary::BOUNDARY_INGRESS_ENVELOPE,
+                    principalClass:                  BoundaryAuditVocabulary::PRINCIPAL_CLASS_AGENT,
+                    authenticatedPrincipalIdentity:  $id,
+                    outcome:                         BoundaryAuditVocabulary::OUTCOME_ACCEPTED,
+                    reasonCode:                      BoundaryAuditVocabulary::REASON_CLEAN_ACCEPTANCE,
+                    occurredAt:                      new DateTimeImmutable(),
+                );
+            };
+            $mkSentinel = function (string $id): BoundaryAuditRecord {
+                return new BoundaryAuditRecord(
+                    tenant:                          BoundaryAuditVocabulary::NO_TENANT_CONTEXT,
+                    boundary:                        BoundaryAuditVocabulary::BOUNDARY_INGRESS_ENVELOPE,
+                    principalClass:                  BoundaryAuditVocabulary::PRINCIPAL_CLASS_AGENT,
+                    authenticatedPrincipalIdentity:  $id,
+                    outcome:                         BoundaryAuditVocabulary::OUTCOME_REJECTED,
+                    reasonCode:                      'unauthenticated_agent',
+                    occurredAt:                      new DateTimeImmutable(),
+                );
+            };
+
+            $tenantWriter->write($mkTenant($tenantIds[0]));
+            $sentinelWriter->write($mkSentinel($sentinelIds[0]));
+            $tenantWriter->write($mkTenant($tenantIds[1]));
+            $sentinelWriter->write($mkSentinel($sentinelIds[1]));
+
+            $tenantReadback = $tenantWriter->recordsForTenant($tenant);
+            if (count($tenantReadback) !== 2) {
+                $failures[] = sprintf('CO-PG3(tenant): expected 2 records, got %d.', count($tenantReadback));
+            } else {
+                foreach ($tenantIds as $i => $expected) {
+                    if ($tenantReadback[$i]->authenticatedPrincipalIdentity !== $expected) {
+                        $failures[] = sprintf(
+                            "CO-PG3(tenant): record #%d identity '%s', expected '%s'.",
+                            $i + 1, $tenantReadback[$i]->authenticatedPrincipalIdentity, $expected,
+                        );
+                    }
+                }
+            }
+
+            $sentinelReadback = $sentinelSubstrate->readAll();
+            if (count($sentinelReadback) !== 2) {
+                $failures[] = sprintf('CO-PG3(sentinel): expected 2 records, got %d.', count($sentinelReadback));
+            } else {
+                foreach ($sentinelIds as $i => $expected) {
+                    if ($sentinelReadback[$i]->authenticatedPrincipalIdentity !== $expected) {
+                        $failures[] = sprintf(
+                            "CO-PG3(sentinel): record #%d identity '%s', expected '%s'.",
+                            $i + 1, $sentinelReadback[$i]->authenticatedPrincipalIdentity, $expected,
+                        );
+                    }
+                }
+            }
+
+            // Cross-contamination guard across substrate types on the
+            // shared PDO.
+            foreach ($tenantReadback as $i => $r) {
+                if (in_array($r->authenticatedPrincipalIdentity, $sentinelIds, true)) {
+                    $failures[] = sprintf('CO-PG3(tenant): record #%d carries a sentinel identity.', $i + 1);
+                }
+            }
+            foreach ($sentinelReadback as $i => $r) {
+                if (in_array($r->authenticatedPrincipalIdentity, $tenantIds, true)) {
+                    $failures[] = sprintf('CO-PG3(sentinel): record #%d carries a tenant identity.', $i + 1);
+                }
+            }
+        } finally {
+            $this->pgDropSchemas($pdo, [$acme]);
+            $this->pgDropSentinelTable($pdo);
+        }
+        return $failures;
+    }
+
+    private function caseCO4(): array
+    {
+        // CO4 — landing adapter: interleaved appends via two
+        // PersistedEnvelopeLander instances sharing one
+        // InMemoryTenantPartitionedStorage preserve insertion order.
+        // landingsForTenant returns entries with both ->receipt and
+        // ->envelope; both must carry the expected envelopeId in
+        // interleaved order.
+        $failures  = [];
+        $substrate = new InMemoryTenantPartitionedStorage();
+        $lander1   = new PersistedEnvelopeLander($substrate);
+        $lander2   = new PersistedEnvelopeLander($substrate);
+        $acme      = new TenantScope('acme');
+
+        $envelopeIds = ['co4-a', 'co4-b', 'co4-c', 'co4-d', 'co4-e', 'co4-f'];
+        $requests    = [];
+        foreach ($envelopeIds as $envelopeId) {
+            $requests[] = new LandingRequest(
+                tenant:                          $acme,
+                authenticatedPrincipalIdentity:  'agent-co4',
+                principalClass:                  Envelope::PRINCIPAL_CLASS_AGENT,
+                envelope:                        $this->validEnvelope('acme', $envelopeId),
+            );
+        }
+
+        // Interleave: lander1, lander2, lander1, lander2, lander1, lander2.
+        $lander1->land($requests[0]);
+        $lander2->land($requests[1]);
+        $lander1->land($requests[2]);
+        $lander2->land($requests[3]);
+        $lander1->land($requests[4]);
+        $lander2->land($requests[5]);
+
+        $readback1 = $lander1->landingsForTenant($acme);
+        if (count($readback1) !== 6) {
+            $failures[] = sprintf('CO4(lander1): expected 6 entries, got %d.', count($readback1));
+        } else {
+            foreach ($envelopeIds as $i => $expected) {
+                if ($readback1[$i]->receipt->envelopeId !== $expected) {
+                    $failures[] = sprintf(
+                        "CO4(lander1): entry #%d receipt envelopeId '%s', expected '%s'.",
+                        $i + 1, $readback1[$i]->receipt->envelopeId, $expected,
+                    );
+                }
+                if ($readback1[$i]->envelope->envelopeId !== $expected) {
+                    $failures[] = sprintf(
+                        "CO4(lander1): entry #%d envelope envelopeId '%s', expected '%s'.",
+                        $i + 1, $readback1[$i]->envelope->envelopeId, $expected,
+                    );
+                }
+            }
+        }
+
+        // Both landers MUST see the same shared substrate state.
+        $readback2 = $lander2->landingsForTenant($acme);
+        if (count($readback2) !== 6) {
+            $failures[] = sprintf('CO4(lander2): expected 6 entries, got %d.', count($readback2));
+        } else {
+            foreach ($envelopeIds as $i => $expected) {
+                if ($readback2[$i]->receipt->envelopeId !== $expected) {
+                    $failures[] = sprintf(
+                        "CO4(lander2): entry #%d receipt envelopeId '%s', expected '%s'.",
+                        $i + 1, $readback2[$i]->receipt->envelopeId, $expected,
+                    );
+                }
+            }
+        }
+        return $failures;
+    }
+
+    private function caseCOPG4(): array
+    {
+        // CO-PG4 — live-Postgres counterpart to CO4. Two
+        // PersistedEnvelopeLander instances wrapping ONE shared
+        // PostgresTenantPartitionedStorage on one PDO. Per-run-id
+        // tenant value (with hyphens — the substrate whitelist
+        // [a-z0-9_-]{1,64} accepts them, and pgDropSchemas quotes the
+        // schema identifier in DROP SCHEMA). Finally drops the schema.
+        $pdo = $this->pgConnect();
+        if ($pdo === null) {
+            return [];
+        }
+        $failures    = [];
+        $runId       = $this->pgRunId();
+        $tenantValue = "co-pg4-{$runId}";
+        $tenant      = new TenantScope($tenantValue);
+        try {
+            $substrate = new PostgresTenantPartitionedStorage($pdo);
+            $lander1   = new PersistedEnvelopeLander($substrate);
+            $lander2   = new PersistedEnvelopeLander($substrate);
+
+            $envelopeIds = [
+                "co-pg4-a-{$runId}",
+                "co-pg4-b-{$runId}",
+                "co-pg4-c-{$runId}",
+                "co-pg4-d-{$runId}",
+                "co-pg4-e-{$runId}",
+                "co-pg4-f-{$runId}",
+            ];
+            $requests = [];
+            foreach ($envelopeIds as $envelopeId) {
+                $requests[] = new LandingRequest(
+                    tenant:                          $tenant,
+                    authenticatedPrincipalIdentity:  'agent-co-pg4',
+                    principalClass:                  Envelope::PRINCIPAL_CLASS_AGENT,
+                    envelope:                        $this->validEnvelope($tenantValue, $envelopeId),
+                );
+            }
+
+            $lander1->land($requests[0]);
+            $lander2->land($requests[1]);
+            $lander1->land($requests[2]);
+            $lander2->land($requests[3]);
+            $lander1->land($requests[4]);
+            $lander2->land($requests[5]);
+
+            $readback = $lander1->landingsForTenant($tenant);
+            if (count($readback) !== 6) {
+                $failures[] = sprintf('CO-PG4: expected 6 entries, got %d.', count($readback));
+            } else {
+                foreach ($envelopeIds as $i => $expected) {
+                    if ($readback[$i]->receipt->envelopeId !== $expected) {
+                        $failures[] = sprintf(
+                            "CO-PG4: entry #%d receipt envelopeId '%s', expected '%s'.",
+                            $i + 1, $readback[$i]->receipt->envelopeId, $expected,
+                        );
+                    }
+                    if ($readback[$i]->envelope->envelopeId !== $expected) {
+                        $failures[] = sprintf(
+                            "CO-PG4: entry #%d envelope envelopeId '%s', expected '%s'.",
+                            $i + 1, $readback[$i]->envelope->envelopeId, $expected,
+                        );
+                    }
+                }
+            }
+        } finally {
+            $this->pgDropSchemas($pdo, [$tenantValue]);
+        }
+        return $failures;
+    }
+
+    // ===== Failure-Recovery checks (Step 107) =====
+    //
+    // FR-series proves that a substrate-level failure mid-sequence does
+    // NOT corrupt prior successful records, does NOT prevent subsequent
+    // successful records from landing, and (FR4) does NOT propagate
+    // across layered-adapter instances sharing the same substrate. The
+    // FR_FailingTenantPartitionedStorage / FR_FailingSentinelAuditStorage
+    // doubles wrap a real in-memory backing store and selectively throw
+    // StorageFailed('storage_substrate_failure') on configured put() /
+    // append() call indices; reads pass through cleanly so post-failure
+    // state is inspectable via a fresh layered-adapter wrapping the
+    // backing store directly.
+    //
+    // Call-shape note: PersistedBoundaryAuditWriter::write and
+    // PersistedEnvelopeLander::land each make exactly ONE substrate
+    // put() (preceded by a keys() pass-through that the double does NOT
+    // count); PersistedSentinelBoundaryAuditWriter::write makes exactly
+    // ONE append(). So failOnCall index N corresponds to the (N+1)-th
+    // write/land logical call on the wrapping adapter.
+    //
+    // Live-Postgres failure-injection (broken connections, revoked
+    // permissions, dropped tables mid-run) is mechanically different
+    // and is deferred to a separate Strategist-authorized step.
+
+    private function caseFR1(): array
+    {
+        // FR1 — tenant-scoped audit: substrate failure on the 3rd write
+        // leaves the first two records intact; the 4th and 5th writes
+        // land cleanly after the failure.
+        $failures = [];
+        $backing  = new InMemoryTenantPartitionedStorage();
+        $failing  = new FR_FailingTenantPartitionedStorage($backing, [2 => true]);
+        $writer   = new PersistedBoundaryAuditWriter($failing);
+        $acme     = new TenantScope('acme');
+
+        $mk = function (string $id) use ($acme): BoundaryAuditRecord {
+            return new BoundaryAuditRecord(
+                tenant:                          $acme,
+                boundary:                        BoundaryAuditVocabulary::BOUNDARY_INGRESS_ENVELOPE,
+                principalClass:                  BoundaryAuditVocabulary::PRINCIPAL_CLASS_AGENT,
+                authenticatedPrincipalIdentity:  $id,
+                outcome:                         BoundaryAuditVocabulary::OUTCOME_ACCEPTED,
+                reasonCode:                      BoundaryAuditVocabulary::REASON_CLEAN_ACCEPTANCE,
+                occurredAt:                      new DateTimeImmutable(),
+            );
+        };
+
+        $writer->write($mk('fr1-a'));
+        $writer->write($mk('fr1-b'));
+
+        $sawFailure = false;
+        try {
+            $writer->write($mk('fr1-c'));
+        } catch (StorageFailed $e) {
+            $sawFailure = true;
+            if ($e->getMessage() !== 'storage_substrate_failure') {
+                $failures[] = sprintf(
+                    "FR1: StorageFailed reason '%s', expected 'storage_substrate_failure'.",
+                    $e->getMessage(),
+                );
+            }
+        }
+        if (!$sawFailure) {
+            $failures[] = 'FR1: expected StorageFailed on 3rd write, got no exception.';
+        }
+
+        $writer->write($mk('fr1-d'));
+        $writer->write($mk('fr1-e'));
+
+        // Verify post-state via a fresh adapter on the real backing store.
+        $verifier = new PersistedBoundaryAuditWriter($backing);
+        $records  = $verifier->recordsForTenant($acme);
+        $expected = ['fr1-a', 'fr1-b', 'fr1-d', 'fr1-e'];
+        if (count($records) !== 4) {
+            $failures[] = sprintf('FR1: expected 4 records post-failure, got %d.', count($records));
+        } else {
+            foreach ($expected as $i => $exp) {
+                if ($records[$i]->authenticatedPrincipalIdentity !== $exp) {
+                    $failures[] = sprintf(
+                        "FR1: record #%d identity '%s', expected '%s'.",
+                        $i + 1, $records[$i]->authenticatedPrincipalIdentity, $exp,
+                    );
+                }
+            }
+        }
+        return $failures;
+    }
+
+    private function caseFR2(): array
+    {
+        // FR2 — sentinel audit: substrate failure on the 2nd write
+        // leaves the first record intact; the 3rd and 4th writes land
+        // cleanly after the failure.
+        $failures = [];
+        $backing  = new SA_RecordingSentinelAuditStorage();
+        $failing  = new FR_FailingSentinelAuditStorage($backing, [1 => true]);
+        $writer   = new PersistedSentinelBoundaryAuditWriter($failing);
+
+        $mk = function (string $id): BoundaryAuditRecord {
+            return new BoundaryAuditRecord(
+                tenant:                          BoundaryAuditVocabulary::NO_TENANT_CONTEXT,
+                boundary:                        BoundaryAuditVocabulary::BOUNDARY_INGRESS_ENVELOPE,
+                principalClass:                  BoundaryAuditVocabulary::PRINCIPAL_CLASS_AGENT,
+                authenticatedPrincipalIdentity:  $id,
+                outcome:                         BoundaryAuditVocabulary::OUTCOME_REJECTED,
+                reasonCode:                      'unauthenticated_agent',
+                occurredAt:                      new DateTimeImmutable(),
+            );
+        };
+
+        $writer->write($mk('fr2-a'));
+
+        $sawFailure = false;
+        try {
+            $writer->write($mk('fr2-b'));
+        } catch (StorageFailed $e) {
+            $sawFailure = true;
+            if ($e->getMessage() !== 'storage_substrate_failure') {
+                $failures[] = sprintf(
+                    "FR2: StorageFailed reason '%s', expected 'storage_substrate_failure'.",
+                    $e->getMessage(),
+                );
+            }
+        }
+        if (!$sawFailure) {
+            $failures[] = 'FR2: expected StorageFailed on 2nd write, got no exception.';
+        }
+
+        $writer->write($mk('fr2-c'));
+        $writer->write($mk('fr2-d'));
+
+        $records  = $backing->readAll();
+        $expected = ['fr2-a', 'fr2-c', 'fr2-d'];
+        if (count($records) !== 3) {
+            $failures[] = sprintf('FR2: expected 3 records post-failure, got %d.', count($records));
+        } else {
+            foreach ($expected as $i => $exp) {
+                if ($records[$i]->authenticatedPrincipalIdentity !== $exp) {
+                    $failures[] = sprintf(
+                        "FR2: record #%d identity '%s', expected '%s'.",
+                        $i + 1, $records[$i]->authenticatedPrincipalIdentity, $exp,
+                    );
+                }
+            }
+        }
+        return $failures;
+    }
+
+    private function caseFR3(): array
+    {
+        // FR3 — envelope landing: substrate failure on the 3rd land()
+        // leaves the first two entries intact; the 4th and 5th lands
+        // commit cleanly after the failure.
+        $failures = [];
+        $backing  = new InMemoryTenantPartitionedStorage();
+        $failing  = new FR_FailingTenantPartitionedStorage($backing, [2 => true]);
+        $lander   = new PersistedEnvelopeLander($failing);
+        $acme     = new TenantScope('acme');
+
+        $envelopeIds = ['fr3-a', 'fr3-b', 'fr3-c', 'fr3-d', 'fr3-e'];
+        $requests    = [];
+        foreach ($envelopeIds as $envelopeId) {
+            $requests[] = new LandingRequest(
+                tenant:                          $acme,
+                authenticatedPrincipalIdentity:  'agent-fr3',
+                principalClass:                  Envelope::PRINCIPAL_CLASS_AGENT,
+                envelope:                        $this->validEnvelope('acme', $envelopeId),
+            );
+        }
+
+        $lander->land($requests[0]);
+        $lander->land($requests[1]);
+
+        $sawFailure = false;
+        try {
+            $lander->land($requests[2]);
+        } catch (StorageFailed $e) {
+            $sawFailure = true;
+            if ($e->getMessage() !== 'storage_substrate_failure') {
+                $failures[] = sprintf(
+                    "FR3: StorageFailed reason '%s', expected 'storage_substrate_failure'.",
+                    $e->getMessage(),
+                );
+            }
+        }
+        if (!$sawFailure) {
+            $failures[] = 'FR3: expected StorageFailed on 3rd land, got no exception.';
+        }
+
+        $lander->land($requests[3]);
+        $lander->land($requests[4]);
+
+        $verifier = new PersistedEnvelopeLander($backing);
+        $entries  = $verifier->landingsForTenant($acme);
+        $expected = ['fr3-a', 'fr3-b', 'fr3-d', 'fr3-e'];
+        if (count($entries) !== 4) {
+            $failures[] = sprintf('FR3: expected 4 entries post-failure, got %d.', count($entries));
+        } else {
+            foreach ($expected as $i => $exp) {
+                if ($entries[$i]->receipt->envelopeId !== $exp) {
+                    $failures[] = sprintf(
+                        "FR3: entry #%d envelopeId '%s', expected '%s'.",
+                        $i + 1, $entries[$i]->receipt->envelopeId, $exp,
+                    );
+                }
+            }
+        }
+        return $failures;
+    }
+
+    private function caseFR4(): array
+    {
+        // FR4 — interleaved producers under one failure: a failed put()
+        // on one writer instance does not corrupt the shared substrate
+        // nor affect another writer instance's subsequent writes. The
+        // failure is wired to the 2nd put() (which is writer2's first
+        // write in the interleaving); writer1's third write and
+        // writer2's fourth write both succeed afterward.
+        $failures = [];
+        $backing  = new InMemoryTenantPartitionedStorage();
+        $failing  = new FR_FailingTenantPartitionedStorage($backing, [1 => true]);
+        $writer1  = new PersistedBoundaryAuditWriter($failing);
+        $writer2  = new PersistedBoundaryAuditWriter($failing);
+        $acme     = new TenantScope('acme');
+
+        $mk = function (string $id) use ($acme): BoundaryAuditRecord {
+            return new BoundaryAuditRecord(
+                tenant:                          $acme,
+                boundary:                        BoundaryAuditVocabulary::BOUNDARY_INGRESS_ENVELOPE,
+                principalClass:                  BoundaryAuditVocabulary::PRINCIPAL_CLASS_AGENT,
+                authenticatedPrincipalIdentity:  $id,
+                outcome:                         BoundaryAuditVocabulary::OUTCOME_ACCEPTED,
+                reasonCode:                      BoundaryAuditVocabulary::REASON_CLEAN_ACCEPTANCE,
+                occurredAt:                      new DateTimeImmutable(),
+            );
+        };
+
+        $writer1->write($mk('fr4-a'));
+
+        $sawFailure = false;
+        try {
+            $writer2->write($mk('fr4-b'));
+        } catch (StorageFailed $e) {
+            $sawFailure = true;
+            if ($e->getMessage() !== 'storage_substrate_failure') {
+                $failures[] = sprintf(
+                    "FR4: StorageFailed reason '%s', expected 'storage_substrate_failure'.",
+                    $e->getMessage(),
+                );
+            }
+        }
+        if (!$sawFailure) {
+            $failures[] = "FR4: expected StorageFailed on writer2's first write, got no exception.";
+        }
+
+        $writer1->write($mk('fr4-c'));
+        $writer2->write($mk('fr4-d'));
+
+        // Verify via a fresh writer on the real backing store; both
+        // adapter instances must have shared the substrate cleanly.
+        $verifier = new PersistedBoundaryAuditWriter($backing);
+        $records  = $verifier->recordsForTenant($acme);
+        $expected = ['fr4-a', 'fr4-c', 'fr4-d'];
+        if (count($records) !== 3) {
+            $failures[] = sprintf('FR4: expected 3 records post-failure, got %d.', count($records));
+        } else {
+            foreach ($expected as $i => $exp) {
+                if ($records[$i]->authenticatedPrincipalIdentity !== $exp) {
+                    $failures[] = sprintf(
+                        "FR4: record #%d identity '%s', expected '%s'.",
+                        $i + 1, $records[$i]->authenticatedPrincipalIdentity, $exp,
+                    );
+                }
+            }
+        }
+        return $failures;
+    }
+
+    // ===== Live-Postgres Failure-Recovery checks (Step 111) =====
+    //
+    // FR-PG-series proves the layered-adapter failure-isolation
+    // invariant (Step 107's FR-series) holds against real Postgres,
+    // where the failure-injection mechanism is operational rather than
+    // in-process delegation: a tenant table or the sentinel flat table
+    // is dropped mid-sequence, or the connection itself is forcibly
+    // terminated via pg_terminate_backend(pg_backend_pid()). In both
+    // shapes the substrate's narrow `catch (PDOException)` converts
+    // the underlying failure to `StorageFailed('storage_substrate_failure')`
+    // for the calling layered adapter; prior commits remain durable
+    // (visible via a FRESH PDO opened separately from the test PDO),
+    // and the substrate's idempotent ensureSchema/ensureTable
+    // (CREATE … IF NOT EXISTS) re-creates the dropped table on the
+    // next write, so post-drop reads see only the records committed
+    // after the drop.
+    //
+    // Gate discipline: each case reads V1_VERIFY_PG_DSN directly via
+    // an FR-PG-private fresh-PDO helper (not the shared pgConnect()
+    // cache, because FR-PG2 deliberately damages the test PDO and a
+    // damaged cached connection would break subsequent cases). The
+    // cleanup block ALWAYS uses a fresh PDO so cleanup runs even when
+    // the test PDO is dead. Env-skip is silent; the once-emitted skip
+    // line from pgConnect() (printed earlier in the run via PG/SA-PG/
+    // CO-PG cases) covers all env-gated cases for the run.
+
+    private function frPgFreshPdo(): ?\PDO
+    {
+        $dsn = getenv('V1_VERIFY_PG_DSN');
+        if (!is_string($dsn) || $dsn === '') {
+            return null;
+        }
+        $forbiddenDbs = ['postgres', 'template0', 'template1'];
+        if (preg_match('/dbname=([^;\s]+)/', $dsn, $m) === 1) {
+            if (in_array(strtolower($m[1]), $forbiddenDbs, true)) {
+                return null;
+            }
+        } else {
+            return null;
+        }
+        $user = getenv('V1_VERIFY_PG_USER') ?: null;
+        $pass = getenv('V1_VERIFY_PG_PASSWORD') ?: null;
+        try {
+            return new \PDO($dsn, $user, $pass);
+        } catch (\Throwable) {
+            return null;
+        }
+    }
+
+    private function caseFRPG1(): array
+    {
+        // FR-PG1 — live-Postgres tenant-scoped audit: dropping the
+        // per-tenant `kv` table mid-sequence destroys the prior records
+        // (drop is unconditional CASCADE-free SQL); the substrate's
+        // idempotent CREATE TABLE IF NOT EXISTS re-creates the table on
+        // the next write, so the third record commits cleanly into a
+        // fresh empty table. Final readback sees ONLY the post-drop
+        // record. Tenant-table drops are destructive — this case pins
+        // the observable behavior, not a recovery property.
+        $pdo = $this->frPgFreshPdo();
+        if ($pdo === null) {
+            return [];
+        }
+        $failures    = [];
+        $runId       = $this->pgRunId();
+        $tenantValue = "fr-pg1-{$runId}";
+        $tenant      = new TenantScope($tenantValue);
+        try {
+            $substrate = new PostgresTenantPartitionedStorage($pdo);
+            $writer    = new PersistedBoundaryAuditWriter($substrate);
+
+            $mk = function (string $id) use ($tenant): BoundaryAuditRecord {
+                return new BoundaryAuditRecord(
+                    tenant:                          $tenant,
+                    boundary:                        BoundaryAuditVocabulary::BOUNDARY_INGRESS_ENVELOPE,
+                    principalClass:                  BoundaryAuditVocabulary::PRINCIPAL_CLASS_AGENT,
+                    authenticatedPrincipalIdentity:  $id,
+                    outcome:                         BoundaryAuditVocabulary::OUTCOME_ACCEPTED,
+                    reasonCode:                      BoundaryAuditVocabulary::REASON_CLEAN_ACCEPTANCE,
+                    occurredAt:                      new DateTimeImmutable(),
+                );
+            };
+
+            $writer->write($mk("fr-pg1-a-{$runId}"));
+            $writer->write($mk("fr-pg1-b-{$runId}"));
+
+            // Destructively drop the per-tenant table via raw SQL.
+            $pdo->exec('DROP TABLE "v1_t_' . $tenantValue . '"."kv"');
+
+            // Third write: ensureSchema re-creates the table via
+            // CREATE TABLE IF NOT EXISTS, so the write commits.
+            $thirdSucceeded = false;
+            try {
+                $writer->write($mk("fr-pg1-c-{$runId}"));
+                $thirdSucceeded = true;
+            } catch (StorageFailed $e) {
+                if ($e->getMessage() !== 'storage_substrate_failure') {
+                    $failures[] = sprintf(
+                        "FR-PG1: post-drop StorageFailed reason '%s', expected 'storage_substrate_failure'.",
+                        $e->getMessage(),
+                    );
+                }
+            }
+
+            // Readback via a fresh writer wrapping the same substrate.
+            $verifier = new PersistedBoundaryAuditWriter($substrate);
+            $records  = $verifier->recordsForTenant($tenant);
+            if ($thirdSucceeded) {
+                // Prior commits destroyed by the drop; only the
+                // post-drop record is visible.
+                if (count($records) !== 1) {
+                    $failures[] = sprintf(
+                        'FR-PG1: expected 1 record after drop+re-write, got %d.',
+                        count($records),
+                    );
+                } elseif ($records[0]->authenticatedPrincipalIdentity !== "fr-pg1-c-{$runId}") {
+                    $failures[] = sprintf(
+                        "FR-PG1: post-drop record identity '%s', expected 'fr-pg1-c-%s'.",
+                        $records[0]->authenticatedPrincipalIdentity, $runId,
+                    );
+                }
+            } else {
+                // Substrate refused the third write entirely.
+                if ($records !== []) {
+                    $failures[] = sprintf(
+                        'FR-PG1: expected empty readback after substrate-rejected third write, got %d records.',
+                        count($records),
+                    );
+                }
+            }
+        } finally {
+            $cleanup = $this->frPgFreshPdo();
+            if ($cleanup !== null) {
+                try {
+                    $cleanup->exec('DROP SCHEMA IF EXISTS "v1_t_' . $tenantValue . '" CASCADE');
+                } catch (\Throwable) {
+                    // best-effort cleanup
+                }
+            }
+        }
+        return $failures;
+    }
+
+    private function caseFRPG2(): array
+    {
+        // FR-PG2 — closed-PDO mid-sequence: forcibly terminate the
+        // session via pg_terminate_backend(pg_backend_pid()); the next
+        // PDO operation through the writer surfaces as
+        // StorageFailed('storage_substrate_failure') (the substrate's
+        // narrow catch (PDOException) converts the dead-connection
+        // error). Prior commits are DURABLE — verifiable via a FRESH
+        // PDO opened separately from the test PDO.
+        $pdo = $this->frPgFreshPdo();
+        if ($pdo === null) {
+            return [];
+        }
+        $failures    = [];
+        $runId       = $this->pgRunId();
+        $tenantValue = "fr-pg2-{$runId}";
+        $tenant      = new TenantScope($tenantValue);
+        try {
+            $substrate = new PostgresTenantPartitionedStorage($pdo);
+            $writer    = new PersistedBoundaryAuditWriter($substrate);
+
+            $mk = function (string $id) use ($tenant): BoundaryAuditRecord {
+                return new BoundaryAuditRecord(
+                    tenant:                          $tenant,
+                    boundary:                        BoundaryAuditVocabulary::BOUNDARY_INGRESS_ENVELOPE,
+                    principalClass:                  BoundaryAuditVocabulary::PRINCIPAL_CLASS_AGENT,
+                    authenticatedPrincipalIdentity:  $id,
+                    outcome:                         BoundaryAuditVocabulary::OUTCOME_ACCEPTED,
+                    reasonCode:                      BoundaryAuditVocabulary::REASON_CLEAN_ACCEPTANCE,
+                    occurredAt:                      new DateTimeImmutable(),
+                );
+            };
+
+            $writer->write($mk("fr-pg2-a-{$runId}"));
+            $writer->write($mk("fr-pg2-b-{$runId}"));
+
+            // Terminate the session. The SELECT itself may either
+            // succeed before the connection dies or throw on the
+            // disconnect; either way the connection is gone after.
+            try {
+                $pdo->exec('SELECT pg_terminate_backend(pg_backend_pid())');
+            } catch (\PDOException) {
+                // expected — server-initiated disconnect.
+            }
+
+            $sawFailure = false;
+            try {
+                $writer->write($mk("fr-pg2-c-{$runId}"));
+            } catch (StorageFailed $e) {
+                $sawFailure = true;
+                if ($e->getMessage() !== 'storage_substrate_failure') {
+                    $failures[] = sprintf(
+                        "FR-PG2: post-terminate StorageFailed reason '%s', expected 'storage_substrate_failure'.",
+                        $e->getMessage(),
+                    );
+                }
+            }
+            if (!$sawFailure) {
+                $failures[] = 'FR-PG2: expected StorageFailed after pg_terminate_backend; got no matching exception.';
+            }
+
+            // Open a fresh PDO and verify the first two writes are
+            // durable in Postgres.
+            $freshPdo = $this->frPgFreshPdo();
+            if ($freshPdo === null) {
+                $failures[] = 'FR-PG2: fresh PDO for durability check unexpectedly null.';
+            } else {
+                $freshSubstrate = new PostgresTenantPartitionedStorage($freshPdo);
+                $freshVerifier  = new PersistedBoundaryAuditWriter($freshSubstrate);
+                $records        = $freshVerifier->recordsForTenant($tenant);
+                if (count($records) !== 2) {
+                    $failures[] = sprintf(
+                        'FR-PG2: expected 2 durable records via fresh PDO, got %d.',
+                        count($records),
+                    );
+                } else {
+                    $expected = ["fr-pg2-a-{$runId}", "fr-pg2-b-{$runId}"];
+                    foreach ($expected as $i => $exp) {
+                        if ($records[$i]->authenticatedPrincipalIdentity !== $exp) {
+                            $failures[] = sprintf(
+                                "FR-PG2: durable record #%d identity '%s', expected '%s'.",
+                                $i + 1, $records[$i]->authenticatedPrincipalIdentity, $exp,
+                            );
+                        }
+                    }
+                }
+            }
+        } finally {
+            $cleanup = $this->frPgFreshPdo();
+            if ($cleanup !== null) {
+                try {
+                    $cleanup->exec('DROP SCHEMA IF EXISTS "v1_t_' . $tenantValue . '" CASCADE');
+                } catch (\Throwable) {
+                    // best-effort
+                }
+            }
+        }
+        return $failures;
+    }
+
+    private function caseFRPG3(): array
+    {
+        // FR-PG3 — sentinel-substrate dropped-table counterpart to
+        // FR-PG1. Drops the flat `v1_sentinel_audit` table mid-sequence;
+        // PostgresSentinelAuditStorage::ensureTable re-creates via
+        // CREATE TABLE IF NOT EXISTS on the next append, so the third
+        // record commits and the readback sees only the post-drop
+        // record (the prior two were destroyed by the drop).
+        $pdo = $this->frPgFreshPdo();
+        if ($pdo === null) {
+            return [];
+        }
+        $failures = [];
+        $runId    = $this->pgRunId();
+        try {
+            $substrate = new PostgresSentinelAuditStorage($pdo);
+            $writer    = new PersistedSentinelBoundaryAuditWriter($substrate);
+
+            $mk = function (string $id): BoundaryAuditRecord {
+                return new BoundaryAuditRecord(
+                    tenant:                          BoundaryAuditVocabulary::NO_TENANT_CONTEXT,
+                    boundary:                        BoundaryAuditVocabulary::BOUNDARY_INGRESS_ENVELOPE,
+                    principalClass:                  BoundaryAuditVocabulary::PRINCIPAL_CLASS_AGENT,
+                    authenticatedPrincipalIdentity:  $id,
+                    outcome:                         BoundaryAuditVocabulary::OUTCOME_REJECTED,
+                    reasonCode:                      'unauthenticated_agent',
+                    occurredAt:                      new DateTimeImmutable(),
+                );
+            };
+
+            $writer->write($mk("fr-pg3-a-{$runId}"));
+            $writer->write($mk("fr-pg3-b-{$runId}"));
+
+            $pdo->exec('DROP TABLE "v1_sentinel_audit"');
+
+            $thirdSucceeded = false;
+            try {
+                $writer->write($mk("fr-pg3-c-{$runId}"));
+                $thirdSucceeded = true;
+            } catch (StorageFailed $e) {
+                if ($e->getMessage() !== 'storage_substrate_failure') {
+                    $failures[] = sprintf(
+                        "FR-PG3: post-drop StorageFailed reason '%s', expected 'storage_substrate_failure'.",
+                        $e->getMessage(),
+                    );
+                }
+            }
+
+            $records = $substrate->readAll();
+            if ($thirdSucceeded) {
+                if (count($records) !== 1) {
+                    $failures[] = sprintf(
+                        'FR-PG3: expected 1 sentinel record after drop+re-write, got %d.',
+                        count($records),
+                    );
+                } elseif ($records[0]->authenticatedPrincipalIdentity !== "fr-pg3-c-{$runId}") {
+                    $failures[] = sprintf(
+                        "FR-PG3: post-drop record identity '%s', expected 'fr-pg3-c-%s'.",
+                        $records[0]->authenticatedPrincipalIdentity, $runId,
+                    );
+                }
+            } else {
+                if ($records !== []) {
+                    $failures[] = sprintf(
+                        'FR-PG3: expected empty readback after substrate-rejected third write, got %d records.',
+                        count($records),
+                    );
+                }
+            }
+        } finally {
+            $cleanup = $this->frPgFreshPdo();
+            if ($cleanup !== null) {
+                try {
+                    $cleanup->exec('DROP TABLE IF EXISTS "v1_sentinel_audit"');
+                } catch (\Throwable) {
+                    // best-effort
+                }
+            }
+        }
+        return $failures;
+    }
+
+    private function caseFRPG4(): array
+    {
+        // FR-PG4 — cross-instance failure isolation on real Postgres:
+        // two PersistedBoundaryAuditWriter instances share ONE
+        // PostgresTenantPartitionedStorage substrate (and therefore one
+        // PDO). One writer commits a record; the table is dropped; the
+        // other writer commits another record (which causes table
+        // re-creation); the first writer commits a third. Both writers'
+        // readbacks must agree on substrate state — proving cross-
+        // instance state consistency under shared-substrate access on
+        // live Postgres.
+        $pdo = $this->frPgFreshPdo();
+        if ($pdo === null) {
+            return [];
+        }
+        $failures    = [];
+        $runId       = $this->pgRunId();
+        $tenantValue = "fr-pg4-{$runId}";
+        $tenant      = new TenantScope($tenantValue);
+        try {
+            $substrate = new PostgresTenantPartitionedStorage($pdo);
+            $writer1   = new PersistedBoundaryAuditWriter($substrate);
+            $writer2   = new PersistedBoundaryAuditWriter($substrate);
+
+            $mk = function (string $id) use ($tenant): BoundaryAuditRecord {
+                return new BoundaryAuditRecord(
+                    tenant:                          $tenant,
+                    boundary:                        BoundaryAuditVocabulary::BOUNDARY_INGRESS_ENVELOPE,
+                    principalClass:                  BoundaryAuditVocabulary::PRINCIPAL_CLASS_AGENT,
+                    authenticatedPrincipalIdentity:  $id,
+                    outcome:                         BoundaryAuditVocabulary::OUTCOME_ACCEPTED,
+                    reasonCode:                      BoundaryAuditVocabulary::REASON_CLEAN_ACCEPTANCE,
+                    occurredAt:                      new DateTimeImmutable(),
+                );
+            };
+
+            $writer1->write($mk("fr-pg4-a-{$runId}"));
+
+            $pdo->exec('DROP TABLE "v1_t_' . $tenantValue . '"."kv"');
+
+            // Both writers must behave identically against the now-
+            // dropped table: ensureSchema re-creates it, the write
+            // commits into the fresh empty table.
+            $writer2->write($mk("fr-pg4-b-{$runId}"));
+            $writer1->write($mk("fr-pg4-c-{$runId}"));
+
+            // Both writers must see the same shared state: only the
+            // two post-drop records (the prior fr-pg4-a was destroyed
+            // when the table was dropped).
+            $expected = ["fr-pg4-b-{$runId}", "fr-pg4-c-{$runId}"];
+            foreach ([1 => $writer1, 2 => $writer2] as $idx => $w) {
+                $records = $w->recordsForTenant($tenant);
+                if (count($records) !== 2) {
+                    $failures[] = sprintf(
+                        'FR-PG4(writer%d): expected 2 records post-drop, got %d.',
+                        $idx, count($records),
+                    );
+                    continue;
+                }
+                foreach ($expected as $i => $exp) {
+                    if ($records[$i]->authenticatedPrincipalIdentity !== $exp) {
+                        $failures[] = sprintf(
+                            "FR-PG4(writer%d): record #%d identity '%s', expected '%s'.",
+                            $idx, $i + 1, $records[$i]->authenticatedPrincipalIdentity, $exp,
+                        );
+                    }
+                }
+            }
+        } finally {
+            $cleanup = $this->frPgFreshPdo();
+            if ($cleanup !== null) {
+                try {
+                    $cleanup->exec('DROP SCHEMA IF EXISTS "v1_t_' . $tenantValue . '" CASCADE');
+                } catch (\Throwable) {
+                    // best-effort
+                }
+            }
+        }
+        return $failures;
+    }
+
+    // ===== Per-PDO failure-domain checks (Step 109) =====
+    //
+    // PD-series proves the four-PDO production composition isolates
+    // substrate-level failures by boundary at CONSTRUCTION TIME: any
+    // single failing PDO (or pair) passes the driver-name check on
+    // ProductionPipelineConfig construction (PD_FailingPdo reports
+    // 'pgsql') and ProductionComposition::build() succeeds because
+    // each substrate's constructor performs only getAttribute +
+    // setAttribute on its PDO — no I/O. The OTHER three substrates
+    // construct cleanly alongside the failing one.
+    //
+    // SCOPE DEVIATION FROM THE STEP 109 SPEC: end-to-end pipeline
+    // exercise (driving an envelope through V1Pipeline::process under
+    // failing PDOs) was the spec's primary mode for PD1/PD2/PD3/PD5.
+    // On-disk inspection surfaced two compounding constraints that
+    // make that mode mechanically infeasible with PDO doubles alone:
+    //
+    //   (a) PersistedEnrollmentBindingStore::__construct seeds bindings
+    //       into the enrollment substrate via $storage->put per binding
+    //       — i.e., build() performs substrate I/O DURING CONSTRUCTION
+    //       whenever bindings are non-empty (per PC7's documented
+    //       constraint, Step 76). With OkayPdo as enrollment PDO and
+    //       non-empty bindings, the seeding loop reaches OkayPdo->exec
+    //       and …
+    //   (b) OkayPdo (and any subclass that skips parent::__construct)
+    //       throws a plain `\Error` ("PDO object is not initialized")
+    //       on prepare/exec/query — NOT a `\PDOException`. The
+    //       substrates' try/catch is narrow to PDOException and does
+    //       not intercept `\Error`, so the error escapes uncaught.
+    //
+    // Together (a) and (b) mean: (i) PD cases must use empty bindings
+    // and empty integrity-keys to make ProductionComposition::build
+    // succeed against PDO doubles at all, and (ii) once an envelope is
+    // driven, the rejection-path audit emission reaches the sentinel
+    // substrate's exec call on OkayPdo and throws `\Error` rather than
+    // any v1 exception — masking the failure-domain property under
+    // test. PD4 is the one case where the runtime path is observable:
+    // when sentinel PDO is PD_FailingPdo (which throws PDOException),
+    // the sentinel substrate's catch (PDOException) converts cleanly
+    // to StorageFailed, which is the expected escape.
+    //
+    // PD1, PD2, PD3, PD5 therefore assert only the construction-time
+    // failure-domain isolation property. End-to-end runtime PD
+    // coverage with non-empty bindings + working PDOs is exercised by
+    // SA-PG6 (Step 101) and EP7 (Step 82) against real Postgres under
+    // V1_VERIFY_PG_DSN; deterministic runtime PD with working PDO
+    // doubles would require implementing fake PDOStatement returns
+    // for prepare/query, which is deferred.
+
+    private function casePD1(): array
+    {
+        // PD1 — audit PDO failure does not block composition. Sentinel,
+        // enrollment, landing PDOs all OkayPdo; audit PDO is failing.
+        // Composition succeeds because each substrate's construction
+        // touches only getAttribute + setAttribute on its PDO. The
+        // PersistedEnrollmentBindingStore seeding loop is a no-op
+        // under empty bindings.
+        $failures = [];
+        $audit    = new PD_FailingPdo();
+        $ok       = new OkayPdo();
+        try {
+            $config   = new ProductionPipelineConfig($audit, $ok, $ok, $ok, [], []);
+            $pipeline = (new ProductionComposition())->build($config);
+        } catch (Throwable $e) {
+            return [sprintf('PD1: unexpected throw during composition: %s (%s).', get_class($e), $e->getMessage())];
+        }
+        if (!($pipeline instanceof V1Pipeline)) {
+            $failures[] = sprintf('PD1: build() returned %s; expected V1Pipeline.', get_class($pipeline));
+        }
+        return $failures;
+    }
+
+    private function casePD2(): array
+    {
+        // PD2 — enrollment PDO failure does not block composition.
+        // Same shape as PD1. With non-empty bindings the seeding loop
+        // would reach the failing PDO and surface StorageFailed
+        // (per PC7's documented constraint), but the case discipline
+        // here uses empty bindings to isolate the four-PDO partition
+        // property from the seeding-loop side effect.
+        $failures   = [];
+        $enrollment = new PD_FailingPdo();
+        $ok         = new OkayPdo();
+        try {
+            $config   = new ProductionPipelineConfig($ok, $enrollment, $ok, $ok, [], []);
+            $pipeline = (new ProductionComposition())->build($config);
+        } catch (Throwable $e) {
+            return [sprintf('PD2: unexpected throw during composition: %s (%s).', get_class($e), $e->getMessage())];
+        }
+        if (!($pipeline instanceof V1Pipeline)) {
+            $failures[] = sprintf('PD2: build() returned %s; expected V1Pipeline.', get_class($pipeline));
+        }
+        return $failures;
+    }
+
+    private function casePD3(): array
+    {
+        // PD3 — landing PDO failure does not block composition.
+        $failures = [];
+        $landing  = new PD_FailingPdo();
+        $ok       = new OkayPdo();
+        try {
+            $config   = new ProductionPipelineConfig($ok, $ok, $landing, $ok, [], []);
+            $pipeline = (new ProductionComposition())->build($config);
+        } catch (Throwable $e) {
+            return [sprintf('PD3: unexpected throw during composition: %s (%s).', get_class($e), $e->getMessage())];
+        }
+        if (!($pipeline instanceof V1Pipeline)) {
+            $failures[] = sprintf('PD3: build() returned %s; expected V1Pipeline.', get_class($pipeline));
+        }
+        return $failures;
+    }
+
+    private function casePD4(): array
+    {
+        // PD4 — sentinel PDO failure does not block composition AND the
+        // failure surfaces at the boundary that uses the sentinel
+        // substrate. Driving an envelope with empty bindings produces an
+        // ingress rejection (EnrollmentBindingNotFound caught by
+        // IngressVerifier); the rejection audit is routed by the
+        // SplitBoundaryAuditWriter to PersistedSentinelBoundaryAuditWriter
+        // (because the tenant slot is the no-tenant sentinel) → the
+        // sentinel substrate's ensureTable() call hits PD_FailingPdo->exec,
+        // which throws PDOException → the substrate's catch converts to
+        // StorageFailed('storage_substrate_failure'), which escapes the
+        // pipeline. The audit/enrollment/landing PDOs (all OkayPdo) are
+        // NOT exercised on this path.
+        $failures = [];
+        $sentinel = new PD_FailingPdo();
+        $ok       = new OkayPdo();
+        try {
+            $config   = new ProductionPipelineConfig($ok, $ok, $ok, $sentinel, [], []);
+            $pipeline = (new ProductionComposition())->build($config);
+        } catch (Throwable $e) {
+            return [sprintf('PD4(build): unexpected throw: %s (%s).', get_class($e), $e->getMessage())];
+        }
+        if (!($pipeline instanceof V1Pipeline)) {
+            return [sprintf('PD4: build() returned %s; expected V1Pipeline.', get_class($pipeline))];
+        }
+
+        $envelope = $this->validEnvelope('acme', 'env-pd4');
+        $sawFailure = false;
+        try {
+            $pipeline->process('agent-pd4', $envelope);
+        } catch (StorageFailed $e) {
+            $sawFailure = true;
+            if ($e->getMessage() !== 'storage_substrate_failure') {
+                $failures[] = sprintf(
+                    "PD4(runtime): StorageFailed reason '%s', expected 'storage_substrate_failure'.",
+                    $e->getMessage(),
+                );
+            }
+        }
+        if (!$sawFailure) {
+            $failures[] = 'PD4(runtime): expected StorageFailed from sentinel substrate, got no matching exception.';
+        }
+        return $failures;
+    }
+
+    private function casePD5(): array
+    {
+        // PD5 — multiple PDO failures (audit + enrollment) do not block
+        // composition either. The construction-time isolation property
+        // is symmetric across any subset of failing PDOs; build() never
+        // touches them beyond getAttribute + setAttribute under empty
+        // bindings.
+        $failures   = [];
+        $audit      = new PD_FailingPdo();
+        $enrollment = new PD_FailingPdo();
+        $ok         = new OkayPdo();
+        try {
+            $config   = new ProductionPipelineConfig($audit, $enrollment, $ok, $ok, [], []);
+            $pipeline = (new ProductionComposition())->build($config);
+        } catch (Throwable $e) {
+            return [sprintf('PD5: unexpected throw during composition: %s (%s).', get_class($e), $e->getMessage())];
+        }
+        if (!($pipeline instanceof V1Pipeline)) {
+            $failures[] = sprintf('PD5: build() returned %s; expected V1Pipeline.', get_class($pipeline));
+        }
+        return $failures;
+    }
+
+    // ===== Landing-edge checks (Step 85) =====
+    //
+    // STRATEGY DIAGNOSIS (per inspection of LandingCoordinator::coordinate
+    // on disk): LETS-ESCAPE for any exception other than LandingRejected.
+    // The catch at line 129 is narrow to LandingRejected only; StorageFailed
+    // and any unexpected exception type bypass it and propagate through
+    // V1Pipeline::process WITHOUT a landing audit record being emitted.
+    // PersistedEnvelopeLander's own source comments at the substrate-write
+    // site confirm "Any StorageFailed from the storage propagates untouched
+    // — LandingRejected covers only application-level rejections."
+    //
+    // LE1-LE3 compose the pipeline INLINE, injecting an in-file fake
+    // EnvelopeLander (LE_FailingLander, defined at the bottom of this
+    // file) that throws a configurable exception. DevPipelineFactory
+    // does not accept a custom lander, so inline composition mirrors
+    // the HI-series pattern from Step 83.
+
+    private function caseLE1(): array
+    {
+        // LE1: StorageFailed thrown from the lander. LandingCoordinator's
+        // narrow LandingRejected catch does not match, so StorageFailed
+        // propagates through V1Pipeline::process untouched. Audit shape:
+        // ingress-acceptance + handoff-acceptance only; NO landing record
+        // (the coordinator never reaches its audit-emission path).
+        $failures    = [];
+        $tenant      = new TenantScope('acme');
+        $binding     = $this->bindingFor('agent-1', 'acme');
+        $store       = new InMemoryEnrollmentBindingStore([$binding]);
+        $audit       = new InMemoryBoundaryAuditWriter();
+        $keys        = new InMemoryIntegrityKeyHolder(['acme' => str_repeat('k', 32)]);
+        $binder      = new HmacHandoffIntegrityBinder($keys);
+        $verifier    = new HmacHandoffIntegrityVerifier($keys);
+        $lander      = new LE_FailingLander(new StorageFailed('storage_substrate_failure'));
+        $ingress     = new IngressVerifier($store, $audit);
+        $producer    = new HandoffProducer($binder);
+        $receiver    = new HandoffReceiver($store, $audit, $verifier);
+        $coord       = new LandingCoordinator($lander, $audit);
+        $pipeline    = new V1Pipeline($ingress, $producer, $receiver, $coord);
+
+        $envelope = $this->validEnvelope('acme', 'env-le1');
+
+        try {
+            $pipeline->process('agent-1', $envelope);
+            $failures[] = 'LE1: expected StorageFailed, got no exception.';
+        } catch (StorageFailed $e) {
+            if ($e->getMessage() !== 'storage_substrate_failure') {
+                $failures[] = sprintf(
+                    "LE1: StorageFailed reason '%s', expected 'storage_substrate_failure'.",
+                    $e->getMessage(),
+                );
+            }
+        }
+
+        $records = $audit->recordsForTenant($tenant);
+        if (count($records) !== 2) {
+            $failures[] = sprintf(
+                'LE1: expected 2 audit records (ingress + handoff acceptance, no landing), got %d.',
+                count($records),
+            );
+        } else {
+            if ($records[0]->boundary !== BoundaryAuditVocabulary::BOUNDARY_INGRESS_ENVELOPE
+                || $records[0]->outcome !== BoundaryAuditVocabulary::OUTCOME_ACCEPTED) {
+                $failures[] = 'LE1: record #1 not an ingress-acceptance.';
+            }
+            if ($records[1]->boundary !== BoundaryAuditVocabulary::BOUNDARY_INTERNAL_HANDOFF
+                || $records[1]->outcome !== BoundaryAuditVocabulary::OUTCOME_ACCEPTED) {
+                $failures[] = 'LE1: record #2 not a handoff-acceptance.';
+            }
+        }
+        return $failures;
+    }
+
+    private function caseLE2(): array
+    {
+        // LE2: LandingRejected thrown from the lander. LandingCoordinator
+        // catches it, emits a landing-rejection audit record at the
+        // handoff's tenant scope, and re-throws unchanged. Reason code
+        // 'malformed_landing_request' is the literal string the on-disk
+        // PersistedEnvelopeLander uses at its construction-time
+        // validation site; we reuse it as a representative application-
+        // layer rejection. Audit shape: 3 records (ingress-acceptance +
+        // handoff-acceptance + landing-rejection).
+        $failures    = [];
+        $tenant      = new TenantScope('acme');
+        $binding     = $this->bindingFor('agent-1', 'acme');
+        $store       = new InMemoryEnrollmentBindingStore([$binding]);
+        $audit       = new InMemoryBoundaryAuditWriter();
+        $keys        = new InMemoryIntegrityKeyHolder(['acme' => str_repeat('k', 32)]);
+        $binder      = new HmacHandoffIntegrityBinder($keys);
+        $verifier    = new HmacHandoffIntegrityVerifier($keys);
+        $lander      = new LE_FailingLander(new LandingRejected('malformed_landing_request'));
+        $ingress     = new IngressVerifier($store, $audit);
+        $producer    = new HandoffProducer($binder);
+        $receiver    = new HandoffReceiver($store, $audit, $verifier);
+        $coord       = new LandingCoordinator($lander, $audit);
+        $pipeline    = new V1Pipeline($ingress, $producer, $receiver, $coord);
+
+        $envelope = $this->validEnvelope('acme', 'env-le2');
+
+        try {
+            $pipeline->process('agent-1', $envelope);
+            $failures[] = 'LE2: expected LandingRejected, got no exception.';
+        } catch (LandingRejected $e) {
+            if ($e->reasonCode() !== 'malformed_landing_request') {
+                $failures[] = sprintf(
+                    "LE2: LandingRejected reason '%s', expected 'malformed_landing_request'.",
+                    $e->reasonCode(),
+                );
+            }
+        }
+
+        $records = $audit->recordsForTenant($tenant);
+        if (count($records) !== 3) {
+            $failures[] = sprintf(
+                'LE2: expected 3 audit records (ingress + handoff + landing-rejection), got %d.',
+                count($records),
+            );
+        } else {
+            if ($records[0]->boundary !== BoundaryAuditVocabulary::BOUNDARY_INGRESS_ENVELOPE
+                || $records[0]->outcome !== BoundaryAuditVocabulary::OUTCOME_ACCEPTED) {
+                $failures[] = 'LE2: record #1 not an ingress-acceptance.';
+            }
+            if ($records[1]->boundary !== BoundaryAuditVocabulary::BOUNDARY_INTERNAL_HANDOFF
+                || $records[1]->outcome !== BoundaryAuditVocabulary::OUTCOME_ACCEPTED) {
+                $failures[] = 'LE2: record #2 not a handoff-acceptance.';
+            }
+            $r2 = $records[2];
+            if ($r2->boundary !== BoundaryAuditVocabulary::BOUNDARY_LANDING) {
+                $failures[] = sprintf("LE2: record #3 boundary '%s', expected landing.", $r2->boundary);
+            }
+            if ($r2->outcome !== BoundaryAuditVocabulary::OUTCOME_REJECTED) {
+                $failures[] = sprintf("LE2: record #3 outcome '%s', expected rejected.", $r2->outcome);
+            }
+            if ($r2->reasonCode !== 'malformed_landing_request') {
+                $failures[] = sprintf("LE2: record #3 reason '%s', expected 'malformed_landing_request'.", $r2->reasonCode);
+            }
+            if (!($r2->tenant instanceof TenantScope) || !$r2->tenant->equals($tenant)) {
+                $failures[] = 'LE2: record #3 tenant slot does not equal acme.';
+            }
+        }
+        return $failures;
+    }
+
+    private function caseLE3(): array
+    {
+        // LE3: a generic \RuntimeException thrown from the lander.
+        // LandingCoordinator's catch is narrow to LandingRejected;
+        // PHP catch matching does NOT walk up to parent classes, so
+        // \RuntimeException (the parent of LandingRejected) bypasses
+        // the catch and propagates without an audit record being
+        // emitted. Audit shape mirrors LE1: 2 records, no landing
+        // record. This case documents which exceptions the boundary
+        // tracks and which it does not — narrow catches are the
+        // project convention.
+        $failures    = [];
+        $tenant      = new TenantScope('acme');
+        $binding     = $this->bindingFor('agent-1', 'acme');
+        $store       = new InMemoryEnrollmentBindingStore([$binding]);
+        $audit       = new InMemoryBoundaryAuditWriter();
+        $keys        = new InMemoryIntegrityKeyHolder(['acme' => str_repeat('k', 32)]);
+        $binder      = new HmacHandoffIntegrityBinder($keys);
+        $verifier    = new HmacHandoffIntegrityVerifier($keys);
+        $lander      = new LE_FailingLander(new \RuntimeException('unexpected'));
+        $ingress     = new IngressVerifier($store, $audit);
+        $producer    = new HandoffProducer($binder);
+        $receiver    = new HandoffReceiver($store, $audit, $verifier);
+        $coord       = new LandingCoordinator($lander, $audit);
+        $pipeline    = new V1Pipeline($ingress, $producer, $receiver, $coord);
+
+        $envelope = $this->validEnvelope('acme', 'env-le3');
+
+        try {
+            $pipeline->process('agent-1', $envelope);
+            $failures[] = 'LE3: expected \\RuntimeException, got no exception.';
+        } catch (LandingRejected $e) {
+            $failures[] = sprintf(
+                "LE3: caught LandingRejected('%s'); expected RuntimeException to propagate untouched (broad catch in LandingCoordinator would be charter drift).",
+                $e->reasonCode(),
+            );
+        } catch (\RuntimeException $e) {
+            // Pin: NOT a LandingRejected subclass; the parent class
+            // RuntimeException must reach this catch directly.
+            if ($e instanceof LandingRejected) {
+                $failures[] = 'LE3: caught a LandingRejected subclass instance; expected bare RuntimeException.';
+            }
+            if ($e->getMessage() !== 'unexpected') {
+                $failures[] = sprintf("LE3: RuntimeException message '%s', expected 'unexpected'.", $e->getMessage());
+            }
+        }
+
+        $records = $audit->recordsForTenant($tenant);
+        if (count($records) !== 2) {
+            $failures[] = sprintf(
+                'LE3: expected 2 audit records (no landing record on unexpected exception), got %d.',
+                count($records),
+            );
+        }
+        return $failures;
+    }
+
+    // ===== HttpEntryPointExample checks (Step 92) =====
+    //
+    // HE1-HE9 pin /v1/TransportExamples/HttpEntryPointExample's
+    // exception-to-status mapping documented at Step 91:
+    //   missing identity header  → 401 missing_agent_identity
+    //   non-array json_decode    → 400 malformed_request_body
+    //   InvalidTransportInput    → 400 (e->getMessage)
+    //   EnvelopeRejected         → 422 (e->reasonCode)
+    //   IngressRejected          → 403 (e->reasonCode)
+    //   HandoffRejected          → 422 (e->reasonCode)
+    //   LandingRejected          → 422 (e->reasonCode)
+    //   accepted LandedReceipt   → 202 {tenant, envelope_id, landed_at}
+    // HE-INT proves the example composes cleanly with the REAL
+    // PipelineEntryPoint via DevPipelineFactory::buildWithRecorders;
+    // the three-record audit shape and one landing entry mirror EP2/CT1.
+
+    private function caseHE1(): array
+    {
+        // HE1: missing HTTP_X_AGENT_IDENTITY header short-circuits to
+        // 401 BEFORE the entry point is invoked. The stub's throwable
+        // proves accept() was never called.
+        $entryPoint = new HE_StubbedEntryPoint(new \RuntimeException('should-not-be-called'));
+        $example    = new HttpEntryPointExample($entryPoint);
+        $response   = $example->handle([], '{}');
+
+        $failures = [];
+        if (($response['status'] ?? null) !== 401) {
+            $failures[] = sprintf("HE1: status %s, expected 401.", var_export($response['status'] ?? null, true));
+        }
+        if (($response['body']['error'] ?? null) !== 'missing_agent_identity') {
+            $failures[] = sprintf("HE1: body.error %s, expected 'missing_agent_identity'.", var_export($response['body']['error'] ?? null, true));
+        }
+        return $failures;
+    }
+
+    private function caseHE2(): array
+    {
+        // HE2: non-JSON wire body → 400 malformed_request_body. The
+        // stub's throwable proves accept() was never called.
+        $entryPoint = new HE_StubbedEntryPoint(new \RuntimeException('should-not-be-called'));
+        $example    = new HttpEntryPointExample($entryPoint);
+        $response   = $example->handle(['HTTP_X_AGENT_IDENTITY' => 'agent-1'], 'not-json{');
+
+        $failures = [];
+        if (($response['status'] ?? null) !== 400) {
+            $failures[] = sprintf("HE2: status %s, expected 400.", var_export($response['status'] ?? null, true));
+        }
+        if (($response['body']['error'] ?? null) !== 'malformed_request_body') {
+            $failures[] = sprintf("HE2: body.error %s, expected 'malformed_request_body'.", var_export($response['body']['error'] ?? null, true));
+        }
+        return $failures;
+    }
+
+    private function caseHE3(): array
+    {
+        // HE3: JSON that decodes to a non-array (a bare string) trips
+        // the is_array guard → 400 malformed_request_body.
+        $entryPoint = new HE_StubbedEntryPoint(new \RuntimeException('should-not-be-called'));
+        $example    = new HttpEntryPointExample($entryPoint);
+        $response   = $example->handle(['HTTP_X_AGENT_IDENTITY' => 'agent-1'], '"a-string"');
+
+        $failures = [];
+        if (($response['status'] ?? null) !== 400) {
+            $failures[] = sprintf("HE3: status %s, expected 400.", var_export($response['status'] ?? null, true));
+        }
+        if (($response['body']['error'] ?? null) !== 'malformed_request_body') {
+            $failures[] = sprintf("HE3: body.error %s, expected 'malformed_request_body'.", var_export($response['body']['error'] ?? null, true));
+        }
+        return $failures;
+    }
+
+    private function caseHE4(): array
+    {
+        // HE4: empty JSON object decodes to []; AgentRequest's
+        // constructor trips InvalidTransportInput('empty_envelope_payload')
+        // → 400 with the InvalidTransportInput message as the error.
+        // The example uses $e->getMessage() for InvalidTransportInput
+        // (it has no reasonCode() accessor); message equals the reason
+        // code by construction.
+        $entryPoint = new HE_StubbedEntryPoint(new \RuntimeException('should-not-be-called'));
+        $example    = new HttpEntryPointExample($entryPoint);
+        $response   = $example->handle(['HTTP_X_AGENT_IDENTITY' => 'agent-1'], '{}');
+
+        $failures = [];
+        if (($response['status'] ?? null) !== 400) {
+            $failures[] = sprintf("HE4: status %s, expected 400.", var_export($response['status'] ?? null, true));
+        }
+        if (($response['body']['error'] ?? null) !== 'empty_envelope_payload') {
+            $failures[] = sprintf("HE4: body.error %s, expected 'empty_envelope_payload'.", var_export($response['body']['error'] ?? null, true));
+        }
+        return $failures;
+    }
+
+    private function caseHE5(): array
+    {
+        // HE5: EnvelopeRejected → 422 with the reason code as the body
+        // error. The example uses $e->reasonCode() for the four v1
+        // rejection types.
+        $entryPoint = new HE_StubbedEntryPoint(new EnvelopeRejected('missing_required_field'));
+        $example    = new HttpEntryPointExample($entryPoint);
+        $response   = $example->handle(['HTTP_X_AGENT_IDENTITY' => 'agent-1'], '{"any":"valid-payload"}');
+
+        $failures = [];
+        if (($response['status'] ?? null) !== 422) {
+            $failures[] = sprintf("HE5: status %s, expected 422.", var_export($response['status'] ?? null, true));
+        }
+        if (($response['body']['error'] ?? null) !== 'missing_required_field') {
+            $failures[] = sprintf("HE5: body.error %s, expected 'missing_required_field'.", var_export($response['body']['error'] ?? null, true));
+        }
+        return $failures;
+    }
+
+    private function caseHE6(): array
+    {
+        // HE6: IngressRejected → 403 with reasonCode().
+        $entryPoint = new HE_StubbedEntryPoint(new IngressRejected('tenant_binding_mismatch'));
+        $example    = new HttpEntryPointExample($entryPoint);
+        $response   = $example->handle(['HTTP_X_AGENT_IDENTITY' => 'agent-1'], '{"any":"valid-payload"}');
+
+        $failures = [];
+        if (($response['status'] ?? null) !== 403) {
+            $failures[] = sprintf("HE6: status %s, expected 403.", var_export($response['status'] ?? null, true));
+        }
+        if (($response['body']['error'] ?? null) !== 'tenant_binding_mismatch') {
+            $failures[] = sprintf("HE6: body.error %s, expected 'tenant_binding_mismatch'.", var_export($response['body']['error'] ?? null, true));
+        }
+        return $failures;
+    }
+
+    private function caseHE7(): array
+    {
+        // HE7: HandoffRejected → 422 with reasonCode(). Use the same
+        // 'integrity_binding_invalid' reason code HI1/HI2/HI3 pin.
+        $entryPoint = new HE_StubbedEntryPoint(new HandoffRejected('integrity_binding_invalid'));
+        $example    = new HttpEntryPointExample($entryPoint);
+        $response   = $example->handle(['HTTP_X_AGENT_IDENTITY' => 'agent-1'], '{"any":"valid-payload"}');
+
+        $failures = [];
+        if (($response['status'] ?? null) !== 422) {
+            $failures[] = sprintf("HE7: status %s, expected 422.", var_export($response['status'] ?? null, true));
+        }
+        if (($response['body']['error'] ?? null) !== 'integrity_binding_invalid') {
+            $failures[] = sprintf("HE7: body.error %s, expected 'integrity_binding_invalid'.", var_export($response['body']['error'] ?? null, true));
+        }
+        return $failures;
+    }
+
+    private function caseHE8(): array
+    {
+        // HE8: LandingRejected → 422 with reasonCode(). Use the
+        // 'malformed_landing_request' reason code LE2 pins.
+        $entryPoint = new HE_StubbedEntryPoint(new LandingRejected('malformed_landing_request'));
+        $example    = new HttpEntryPointExample($entryPoint);
+        $response   = $example->handle(['HTTP_X_AGENT_IDENTITY' => 'agent-1'], '{"any":"valid-payload"}');
+
+        $failures = [];
+        if (($response['status'] ?? null) !== 422) {
+            $failures[] = sprintf("HE8: status %s, expected 422.", var_export($response['status'] ?? null, true));
+        }
+        if (($response['body']['error'] ?? null) !== 'malformed_landing_request') {
+            $failures[] = sprintf("HE8: body.error %s, expected 'malformed_landing_request'.", var_export($response['body']['error'] ?? null, true));
+        }
+        return $failures;
+    }
+
+    private function caseHE9(): array
+    {
+        // HE9: stubbed happy-path LandedReceipt → 202 with the success
+        // body shape. LandedReceipt's landedAt is DateTimeImmutable;
+        // the example formats it via DateTimeInterface::ATOM. The
+        // expected wire string is computed from the same DateTimeImmutable
+        // so the assertion is robust to PHP's timezone-formatting choices.
+        $tenant   = new TenantScope('acme');
+        $landedAt = new DateTimeImmutable('2026-05-11T00:00:00Z');
+        $receipt  = new LandedReceipt($tenant, 'env-1', $landedAt);
+
+        $entryPoint = new HE_StubbedEntryPoint($receipt);
+        $example    = new HttpEntryPointExample($entryPoint);
+        $response   = $example->handle(['HTTP_X_AGENT_IDENTITY' => 'agent-1'], '{"any":"valid-payload"}');
+
+        $failures = [];
+        if (($response['status'] ?? null) !== 202) {
+            $failures[] = sprintf("HE9: status %s, expected 202.", var_export($response['status'] ?? null, true));
+        }
+        if (($response['body']['tenant'] ?? null) !== 'acme') {
+            $failures[] = sprintf("HE9: body.tenant %s, expected 'acme'.", var_export($response['body']['tenant'] ?? null, true));
+        }
+        if (($response['body']['envelope_id'] ?? null) !== 'env-1') {
+            $failures[] = sprintf("HE9: body.envelope_id %s, expected 'env-1'.", var_export($response['body']['envelope_id'] ?? null, true));
+        }
+        $expectedLandedAt = $landedAt->format(\DateTimeInterface::ATOM);
+        if (($response['body']['landed_at'] ?? null) !== $expectedLandedAt) {
+            $failures[] = sprintf(
+                "HE9: body.landed_at %s, expected '%s'.",
+                var_export($response['body']['landed_at'] ?? null, true),
+                $expectedLandedAt,
+            );
+        }
+        return $failures;
+    }
+
+    private function caseHEINT(): array
+    {
+        // HE-INT: real end-to-end through DevPipelineFactory and
+        // PipelineEntryPoint. The example wires against the real entry
+        // point; the canonical happy-path raw payload (from
+        // epRawPayload, the same fixture EP2 and CT1 use) is
+        // JSON-encoded as the wire body. Asserts 202 + the three-record
+        // ingress/handoff/landing-accepted audit shape and one landing
+        // entry — the same observable invariants EP2 pins via the
+        // pipeline directly.
+        $tenant   = new TenantScope('acme');
+        $binding  = $this->bindingFor('agent-1', 'acme');
+        $handles  = (new DevPipelineFactory())->buildWithRecorders(
+            [$binding],
+            ['acme' => str_repeat('k', 32)],
+        );
+        $pipelineEntryPoint = new PipelineEntryPoint($handles->pipeline);
+        $example            = new HttpEntryPointExample($pipelineEntryPoint);
+
+        $payload = $this->epRawPayload('acme', 'env-he-int');
+        $rawBody = json_encode($payload, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+        if ($rawBody === false) {
+            return ['HE-INT: json_encode failed unexpectedly.'];
+        }
+        $response = $example->handle(['HTTP_X_AGENT_IDENTITY' => 'agent-1'], $rawBody);
+
+        $failures = [];
+        if (($response['status'] ?? null) !== 202) {
+            $failures[] = sprintf("HE-INT: status %s, expected 202.", var_export($response['status'] ?? null, true));
+        }
+        if (($response['body']['tenant'] ?? null) !== 'acme') {
+            $failures[] = sprintf("HE-INT: body.tenant %s, expected 'acme'.", var_export($response['body']['tenant'] ?? null, true));
+        }
+        if (($response['body']['envelope_id'] ?? null) !== 'env-he-int') {
+            $failures[] = sprintf("HE-INT: body.envelope_id %s, expected 'env-he-int'.", var_export($response['body']['envelope_id'] ?? null, true));
+        }
+        $landedAt = $response['body']['landed_at'] ?? null;
+        if (!is_string($landedAt) || $landedAt === '') {
+            $failures[] = sprintf("HE-INT: body.landed_at %s, expected non-empty string.", var_export($landedAt, true));
+        }
+
+        $records = $handles->auditWriter->recordsForTenant($tenant);
+        if (count($records) !== 3) {
+            $failures[] = sprintf('HE-INT: expected 3 audit records, got %d.', count($records));
+        } else {
+            $expectedBoundaries = [
+                BoundaryAuditVocabulary::BOUNDARY_INGRESS_ENVELOPE,
+                BoundaryAuditVocabulary::BOUNDARY_INTERNAL_HANDOFF,
+                BoundaryAuditVocabulary::BOUNDARY_LANDING,
+            ];
+            foreach ($expectedBoundaries as $i => $expected) {
+                $r = $records[$i];
+                if ($r->boundary !== $expected) {
+                    $failures[] = sprintf("HE-INT: record #%d boundary '%s', expected '%s'.", $i + 1, $r->boundary, $expected);
+                }
+                if ($r->outcome !== BoundaryAuditVocabulary::OUTCOME_ACCEPTED) {
+                    $failures[] = sprintf("HE-INT: record #%d outcome '%s', expected accepted.", $i + 1, $r->outcome);
+                }
+            }
+        }
+
+        $landings = $handles->lander->landingsForTenant($tenant);
+        if (count($landings) !== 1) {
+            $failures[] = sprintf('HE-INT: expected 1 landing entry, got %d.', count($landings));
+        } elseif ($landings[0]->receipt->envelopeId !== 'env-he-int') {
+            $failures[] = sprintf("HE-INT: landing envelopeId '%s', expected 'env-he-int'.", $landings[0]->receipt->envelopeId);
+        }
+        return $failures;
+    }
+
+    // ===== CliEntryPointExample checks (Step 94) =====
+    //
+    // CL1-CL10 pin /v1/TransportExamples/CliEntryPointExample's
+    // exception-to-exit-code mapping documented at Step 94:
+    //   missing $argv[1]         → 64 missing_agent_identity
+    //   empty stdin              → 64 missing_envelope_payload
+    //   non-array json_decode    → 65 malformed_request_body
+    //   InvalidTransportInput    → 64 (e->getMessage)
+    //   EnvelopeRejected         → 65 (e->reasonCode)
+    //   IngressRejected          → 77 (e->reasonCode)
+    //   HandoffRejected          → 65 (e->reasonCode)
+    //   LandingRejected          → 65 (e->reasonCode)
+    //   accepted LandedReceipt   → 0  stdout 'landed: <tenant>/<envelope_id> @ <iso>'
+    // The CL-series reuses HE_StubbedEntryPoint (Step 92); the contract
+    // it implements is the same AgentEntryPoint. CL-INT mirrors HE-INT:
+    // real PipelineEntryPoint via DevPipelineFactory::buildWithRecorders;
+    // three audit records + one landing entry on the happy path.
+
+    private function caseCL1(): array
+    {
+        // CL1: missing $argv[1] → 64 missing_agent_identity. The stub's
+        // throwable proves accept() was never called.
+        $entryPoint = new HE_StubbedEntryPoint(new \RuntimeException('should-not-be-called'));
+        $example    = new CliEntryPointExample($entryPoint);
+        $response   = $example->handle(['script'], '{"any":"value"}');
+
+        $failures = [];
+        if (($response['exit_code'] ?? null) !== 64) {
+            $failures[] = sprintf("CL1: exit_code %s, expected 64.", var_export($response['exit_code'] ?? null, true));
+        }
+        if (($response['stderr'] ?? null) !== 'missing_agent_identity') {
+            $failures[] = sprintf("CL1: stderr %s, expected 'missing_agent_identity'.", var_export($response['stderr'] ?? null, true));
+        }
+        if (($response['stdout'] ?? null) !== '') {
+            $failures[] = sprintf("CL1: stdout %s, expected ''.", var_export($response['stdout'] ?? null, true));
+        }
+        return $failures;
+    }
+
+    private function caseCL2(): array
+    {
+        // CL2: empty stdin → 64 missing_envelope_payload.
+        $entryPoint = new HE_StubbedEntryPoint(new \RuntimeException('should-not-be-called'));
+        $example    = new CliEntryPointExample($entryPoint);
+        $response   = $example->handle(['script', 'agent-1'], '');
+
+        $failures = [];
+        if (($response['exit_code'] ?? null) !== 64) {
+            $failures[] = sprintf("CL2: exit_code %s, expected 64.", var_export($response['exit_code'] ?? null, true));
+        }
+        if (($response['stderr'] ?? null) !== 'missing_envelope_payload') {
+            $failures[] = sprintf("CL2: stderr %s, expected 'missing_envelope_payload'.", var_export($response['stderr'] ?? null, true));
+        }
+        return $failures;
+    }
+
+    private function caseCL3(): array
+    {
+        // CL3: non-JSON stdin → 65 malformed_request_body.
+        $entryPoint = new HE_StubbedEntryPoint(new \RuntimeException('should-not-be-called'));
+        $example    = new CliEntryPointExample($entryPoint);
+        $response   = $example->handle(['script', 'agent-1'], 'not-json{');
+
+        $failures = [];
+        if (($response['exit_code'] ?? null) !== 65) {
+            $failures[] = sprintf("CL3: exit_code %s, expected 65.", var_export($response['exit_code'] ?? null, true));
+        }
+        if (($response['stderr'] ?? null) !== 'malformed_request_body') {
+            $failures[] = sprintf("CL3: stderr %s, expected 'malformed_request_body'.", var_export($response['stderr'] ?? null, true));
+        }
+        return $failures;
+    }
+
+    private function caseCL4(): array
+    {
+        // CL4: JSON decoding to non-array (a bare string) → 65
+        // malformed_request_body. Mirrors HE3.
+        $entryPoint = new HE_StubbedEntryPoint(new \RuntimeException('should-not-be-called'));
+        $example    = new CliEntryPointExample($entryPoint);
+        $response   = $example->handle(['script', 'agent-1'], '"a-string"');
+
+        $failures = [];
+        if (($response['exit_code'] ?? null) !== 65) {
+            $failures[] = sprintf("CL4: exit_code %s, expected 65.", var_export($response['exit_code'] ?? null, true));
+        }
+        if (($response['stderr'] ?? null) !== 'malformed_request_body') {
+            $failures[] = sprintf("CL4: stderr %s, expected 'malformed_request_body'.", var_export($response['stderr'] ?? null, true));
+        }
+        return $failures;
+    }
+
+    private function caseCL5(): array
+    {
+        // CL5: empty JSON object → AgentRequest InvalidTransportInput
+        // 'empty_envelope_payload' → 64. The example uses $e->getMessage()
+        // for InvalidTransportInput (which has no reasonCode() accessor;
+        // its message IS the reason code).
+        $entryPoint = new HE_StubbedEntryPoint(new \RuntimeException('should-not-be-called'));
+        $example    = new CliEntryPointExample($entryPoint);
+        $response   = $example->handle(['script', 'agent-1'], '{}');
+
+        $failures = [];
+        if (($response['exit_code'] ?? null) !== 64) {
+            $failures[] = sprintf("CL5: exit_code %s, expected 64.", var_export($response['exit_code'] ?? null, true));
+        }
+        if (($response['stderr'] ?? null) !== 'empty_envelope_payload') {
+            $failures[] = sprintf("CL5: stderr %s, expected 'empty_envelope_payload'.", var_export($response['stderr'] ?? null, true));
+        }
+        return $failures;
+    }
+
+    private function caseCL6(): array
+    {
+        // CL6: EnvelopeRejected → 65 with reasonCode().
+        $entryPoint = new HE_StubbedEntryPoint(new EnvelopeRejected('missing_required_field'));
+        $example    = new CliEntryPointExample($entryPoint);
+        $response   = $example->handle(['script', 'agent-1'], '{"any":"valid-payload"}');
+
+        $failures = [];
+        if (($response['exit_code'] ?? null) !== 65) {
+            $failures[] = sprintf("CL6: exit_code %s, expected 65.", var_export($response['exit_code'] ?? null, true));
+        }
+        if (($response['stderr'] ?? null) !== 'missing_required_field') {
+            $failures[] = sprintf("CL6: stderr %s, expected 'missing_required_field'.", var_export($response['stderr'] ?? null, true));
+        }
+        return $failures;
+    }
+
+    private function caseCL7(): array
+    {
+        // CL7: IngressRejected → 77 (EX_NOPERM) with reasonCode().
+        $entryPoint = new HE_StubbedEntryPoint(new IngressRejected('tenant_binding_mismatch'));
+        $example    = new CliEntryPointExample($entryPoint);
+        $response   = $example->handle(['script', 'agent-1'], '{"any":"valid-payload"}');
+
+        $failures = [];
+        if (($response['exit_code'] ?? null) !== 77) {
+            $failures[] = sprintf("CL7: exit_code %s, expected 77.", var_export($response['exit_code'] ?? null, true));
+        }
+        if (($response['stderr'] ?? null) !== 'tenant_binding_mismatch') {
+            $failures[] = sprintf("CL7: stderr %s, expected 'tenant_binding_mismatch'.", var_export($response['stderr'] ?? null, true));
+        }
+        return $failures;
+    }
+
+    private function caseCL8(): array
+    {
+        // CL8: HandoffRejected → 65 with reasonCode(). Use the
+        // 'integrity_binding_invalid' code HI1/HI2/HI3 pin.
+        $entryPoint = new HE_StubbedEntryPoint(new HandoffRejected('integrity_binding_invalid'));
+        $example    = new CliEntryPointExample($entryPoint);
+        $response   = $example->handle(['script', 'agent-1'], '{"any":"valid-payload"}');
+
+        $failures = [];
+        if (($response['exit_code'] ?? null) !== 65) {
+            $failures[] = sprintf("CL8: exit_code %s, expected 65.", var_export($response['exit_code'] ?? null, true));
+        }
+        if (($response['stderr'] ?? null) !== 'integrity_binding_invalid') {
+            $failures[] = sprintf("CL8: stderr %s, expected 'integrity_binding_invalid'.", var_export($response['stderr'] ?? null, true));
+        }
+        return $failures;
+    }
+
+    private function caseCL9(): array
+    {
+        // CL9: LandingRejected → 65 with reasonCode().
+        $entryPoint = new HE_StubbedEntryPoint(new LandingRejected('malformed_landing_request'));
+        $example    = new CliEntryPointExample($entryPoint);
+        $response   = $example->handle(['script', 'agent-1'], '{"any":"valid-payload"}');
+
+        $failures = [];
+        if (($response['exit_code'] ?? null) !== 65) {
+            $failures[] = sprintf("CL9: exit_code %s, expected 65.", var_export($response['exit_code'] ?? null, true));
+        }
+        if (($response['stderr'] ?? null) !== 'malformed_landing_request') {
+            $failures[] = sprintf("CL9: stderr %s, expected 'malformed_landing_request'.", var_export($response['stderr'] ?? null, true));
+        }
+        return $failures;
+    }
+
+    private function caseCL10(): array
+    {
+        // CL10: stubbed happy-path LandedReceipt → 0 with the success
+        // line on stdout. The expected stdout is computed from the same
+        // DateTimeImmutable so the assertion is robust to PHP's
+        // timezone-formatting choices.
+        $tenant   = new TenantScope('acme');
+        $landedAt = new DateTimeImmutable('2026-05-11T00:00:00Z');
+        $receipt  = new LandedReceipt($tenant, 'env-1', $landedAt);
+
+        $entryPoint = new HE_StubbedEntryPoint($receipt);
+        $example    = new CliEntryPointExample($entryPoint);
+        $response   = $example->handle(['script', 'agent-1'], '{"any":"valid-payload"}');
+
+        $failures = [];
+        if (($response['exit_code'] ?? null) !== 0) {
+            $failures[] = sprintf("CL10: exit_code %s, expected 0.", var_export($response['exit_code'] ?? null, true));
+        }
+        $expectedStdout = sprintf(
+            'landed: %s/%s @ %s',
+            'acme',
+            'env-1',
+            $landedAt->format(\DateTimeInterface::ATOM),
+        );
+        if (($response['stdout'] ?? null) !== $expectedStdout) {
+            $failures[] = sprintf(
+                "CL10: stdout %s, expected '%s'.",
+                var_export($response['stdout'] ?? null, true),
+                $expectedStdout,
+            );
+        }
+        if (($response['stderr'] ?? null) !== '') {
+            $failures[] = sprintf("CL10: stderr %s, expected ''.", var_export($response['stderr'] ?? null, true));
+        }
+        return $failures;
+    }
+
+    private function caseCLINT(): array
+    {
+        // CL-INT: real end-to-end through DevPipelineFactory and the
+        // real PipelineEntryPoint composed under CliEntryPointExample.
+        // Asserts exit_code 0, stdout matches 'landed: acme/env-cl-int @ <iso>',
+        // and the canonical 3-record audit + 1-landing observable
+        // invariants (same as HE-INT and EP2).
+        $tenant   = new TenantScope('acme');
+        $binding  = $this->bindingFor('agent-1', 'acme');
+        $handles  = (new DevPipelineFactory())->buildWithRecorders(
+            [$binding],
+            ['acme' => str_repeat('k', 32)],
+        );
+        $pipelineEntryPoint = new PipelineEntryPoint($handles->pipeline);
+        $example            = new CliEntryPointExample($pipelineEntryPoint);
+
+        $payload = $this->epRawPayload('acme', 'env-cl-int');
+        $stdin   = json_encode($payload, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+        if ($stdin === false) {
+            return ['CL-INT: json_encode failed unexpectedly.'];
+        }
+        $response = $example->handle(['script', 'agent-1'], $stdin);
+
+        $failures = [];
+        if (($response['exit_code'] ?? null) !== 0) {
+            $failures[] = sprintf("CL-INT: exit_code %s, expected 0.", var_export($response['exit_code'] ?? null, true));
+        }
+        $stdout = $response['stdout'] ?? '';
+        if (!is_string($stdout) || !str_starts_with($stdout, 'landed: acme/env-cl-int @ ')) {
+            $failures[] = sprintf("CL-INT: stdout %s, expected prefix 'landed: acme/env-cl-int @ '.", var_export($stdout, true));
+        }
+        if (($response['stderr'] ?? null) !== '') {
+            $failures[] = sprintf("CL-INT: stderr %s, expected ''.", var_export($response['stderr'] ?? null, true));
+        }
+
+        $records = $handles->auditWriter->recordsForTenant($tenant);
+        if (count($records) !== 3) {
+            $failures[] = sprintf('CL-INT: expected 3 audit records, got %d.', count($records));
+        } else {
+            $expectedBoundaries = [
+                BoundaryAuditVocabulary::BOUNDARY_INGRESS_ENVELOPE,
+                BoundaryAuditVocabulary::BOUNDARY_INTERNAL_HANDOFF,
+                BoundaryAuditVocabulary::BOUNDARY_LANDING,
+            ];
+            foreach ($expectedBoundaries as $i => $expected) {
+                $r = $records[$i];
+                if ($r->boundary !== $expected) {
+                    $failures[] = sprintf("CL-INT: record #%d boundary '%s', expected '%s'.", $i + 1, $r->boundary, $expected);
+                }
+                if ($r->outcome !== BoundaryAuditVocabulary::OUTCOME_ACCEPTED) {
+                    $failures[] = sprintf("CL-INT: record #%d outcome '%s', expected accepted.", $i + 1, $r->outcome);
+                }
+            }
+        }
+
+        $landings = $handles->lander->landingsForTenant($tenant);
+        if (count($landings) !== 1) {
+            $failures[] = sprintf('CL-INT: expected 1 landing entry, got %d.', count($landings));
+        } elseif ($landings[0]->receipt->envelopeId !== 'env-cl-int') {
+            $failures[] = sprintf("CL-INT: landing envelopeId '%s', expected 'env-cl-int'.", $landings[0]->receipt->envelopeId);
+        }
+        return $failures;
+    }
+
+    // ===== QueueConsumerExample checks (Step 96) =====
+    //
+    // QU1-QU6 pin /v1/TransportExamples/QueueConsumerExample's
+    // exception-to-verdict mapping documented at Step 96:
+    //   InvalidTransportInput → 'discard' (e->getMessage)
+    //   EnvelopeRejected      → 'discard' (e->reasonCode)
+    //   IngressRejected       → 'discard' (e->reasonCode)
+    //   HandoffRejected       → 'discard' (e->reasonCode)
+    //   LandingRejected       → 'retry'   (e->reasonCode)
+    //   accepted LandedReceipt → 'ack' with receiptSnapshot
+    // The QU-series reuses HE_StubbedEntryPoint (Step 92); QU-INT
+    // mirrors HE-INT / CL-INT shape. Note: QueueConsumerExample is
+    // constructed BEFORE QueueMessage in each case so the PSR-4
+    // autoloader has loaded the file (which contains all three classes)
+    // before QueueMessage's name is first resolved.
+
+    private function caseQU1(): array
+    {
+        // QU1: empty payload → AgentRequest InvalidTransportInput
+        // 'empty_envelope_payload' → 'discard'. The stub's throwable
+        // proves accept() was never called.
+        $entryPoint = new HE_StubbedEntryPoint(new \RuntimeException('should-not-be-called'));
+        $consumer   = new QueueConsumerExample($entryPoint);
+        $message    = new QueueMessage('msg-1', 'agent-1', []);
+        $verdict    = $consumer->consume($message);
+
+        $failures = [];
+        if ($verdict->disposition !== 'discard') {
+            $failures[] = sprintf("QU1: disposition '%s', expected 'discard'.", $verdict->disposition);
+        }
+        if ($verdict->reason !== 'empty_envelope_payload') {
+            $failures[] = sprintf("QU1: reason '%s', expected 'empty_envelope_payload'.", $verdict->reason);
+        }
+        if ($verdict->receiptSnapshot !== null) {
+            $failures[] = 'QU1: receiptSnapshot expected null on discard.';
+        }
+        return $failures;
+    }
+
+    private function caseQU2(): array
+    {
+        // QU2: EnvelopeRejected → 'discard' with reasonCode().
+        $entryPoint = new HE_StubbedEntryPoint(new EnvelopeRejected('missing_required_field'));
+        $consumer   = new QueueConsumerExample($entryPoint);
+        $message    = new QueueMessage('msg-2', 'agent-1', ['any' => 'valid-payload']);
+        $verdict    = $consumer->consume($message);
+
+        $failures = [];
+        if ($verdict->disposition !== 'discard') {
+            $failures[] = sprintf("QU2: disposition '%s', expected 'discard'.", $verdict->disposition);
+        }
+        if ($verdict->reason !== 'missing_required_field') {
+            $failures[] = sprintf("QU2: reason '%s', expected 'missing_required_field'.", $verdict->reason);
+        }
+        if ($verdict->receiptSnapshot !== null) {
+            $failures[] = 'QU2: receiptSnapshot expected null on discard.';
+        }
+        return $failures;
+    }
+
+    private function caseQU3(): array
+    {
+        // QU3: IngressRejected → 'discard' with reasonCode().
+        $entryPoint = new HE_StubbedEntryPoint(new IngressRejected('tenant_binding_mismatch'));
+        $consumer   = new QueueConsumerExample($entryPoint);
+        $message    = new QueueMessage('msg-3', 'agent-1', ['any' => 'valid-payload']);
+        $verdict    = $consumer->consume($message);
+
+        $failures = [];
+        if ($verdict->disposition !== 'discard') {
+            $failures[] = sprintf("QU3: disposition '%s', expected 'discard'.", $verdict->disposition);
+        }
+        if ($verdict->reason !== 'tenant_binding_mismatch') {
+            $failures[] = sprintf("QU3: reason '%s', expected 'tenant_binding_mismatch'.", $verdict->reason);
+        }
+        if ($verdict->receiptSnapshot !== null) {
+            $failures[] = 'QU3: receiptSnapshot expected null on discard.';
+        }
+        return $failures;
+    }
+
+    private function caseQU4(): array
+    {
+        // QU4: HandoffRejected → 'discard' with reasonCode(). Use the
+        // 'integrity_binding_invalid' code HI1/HI2/HI3 pin.
+        $entryPoint = new HE_StubbedEntryPoint(new HandoffRejected('integrity_binding_invalid'));
+        $consumer   = new QueueConsumerExample($entryPoint);
+        $message    = new QueueMessage('msg-4', 'agent-1', ['any' => 'valid-payload']);
+        $verdict    = $consumer->consume($message);
+
+        $failures = [];
+        if ($verdict->disposition !== 'discard') {
+            $failures[] = sprintf("QU4: disposition '%s', expected 'discard'.", $verdict->disposition);
+        }
+        if ($verdict->reason !== 'integrity_binding_invalid') {
+            $failures[] = sprintf("QU4: reason '%s', expected 'integrity_binding_invalid'.", $verdict->reason);
+        }
+        if ($verdict->receiptSnapshot !== null) {
+            $failures[] = 'QU4: receiptSnapshot expected null on discard.';
+        }
+        return $failures;
+    }
+
+    private function caseQU5(): array
+    {
+        // QU5: LandingRejected → 'retry' (substrate-side; may succeed
+        // later) with reasonCode().
+        $entryPoint = new HE_StubbedEntryPoint(new LandingRejected('malformed_landing_request'));
+        $consumer   = new QueueConsumerExample($entryPoint);
+        $message    = new QueueMessage('msg-5', 'agent-1', ['any' => 'valid-payload']);
+        $verdict    = $consumer->consume($message);
+
+        $failures = [];
+        if ($verdict->disposition !== 'retry') {
+            $failures[] = sprintf("QU5: disposition '%s', expected 'retry'.", $verdict->disposition);
+        }
+        if ($verdict->reason !== 'malformed_landing_request') {
+            $failures[] = sprintf("QU5: reason '%s', expected 'malformed_landing_request'.", $verdict->reason);
+        }
+        if ($verdict->receiptSnapshot !== null) {
+            $failures[] = 'QU5: receiptSnapshot expected null on retry.';
+        }
+        return $failures;
+    }
+
+    private function caseQU6(): array
+    {
+        // QU6: stubbed happy-path LandedReceipt → 'ack' with the
+        // receiptSnapshot's landed_at formatted via ATOM. The expected
+        // snapshot is computed from the same DateTimeImmutable so the
+        // assertion is robust to PHP's timezone-formatting choices.
+        $tenant   = new TenantScope('acme');
+        $landedAt = new DateTimeImmutable('2026-05-11T00:00:00Z');
+        $receipt  = new LandedReceipt($tenant, 'env-1', $landedAt);
+
+        $entryPoint = new HE_StubbedEntryPoint($receipt);
+        $consumer   = new QueueConsumerExample($entryPoint);
+        $message    = new QueueMessage('msg-6', 'agent-1', ['any' => 'valid-payload']);
+        $verdict    = $consumer->consume($message);
+
+        $failures = [];
+        if ($verdict->disposition !== 'ack') {
+            $failures[] = sprintf("QU6: disposition '%s', expected 'ack'.", $verdict->disposition);
+        }
+        if ($verdict->reason !== '') {
+            $failures[] = sprintf("QU6: reason '%s', expected ''.", $verdict->reason);
+        }
+        $expectedSnapshot = [
+            'tenant'      => 'acme',
+            'envelope_id' => 'env-1',
+            'landed_at'   => $landedAt->format(\DateTimeInterface::ATOM),
+        ];
+        if ($verdict->receiptSnapshot !== $expectedSnapshot) {
+            $failures[] = sprintf(
+                "QU6: receiptSnapshot %s, expected %s.",
+                json_encode($verdict->receiptSnapshot),
+                json_encode($expectedSnapshot),
+            );
+        }
+        return $failures;
+    }
+
+    private function caseQUINT(): array
+    {
+        // QU-INT: real end-to-end through DevPipelineFactory and the
+        // real PipelineEntryPoint composed under QueueConsumerExample.
+        // Asserts 'ack' verdict, receiptSnapshot's tenant/envelope_id
+        // match the input, and the canonical 3-record audit + 1-landing
+        // observable invariants (same as HE-INT / CL-INT and EP2).
+        $tenant   = new TenantScope('acme');
+        $binding  = $this->bindingFor('agent-1', 'acme');
+        $handles  = (new DevPipelineFactory())->buildWithRecorders(
+            [$binding],
+            ['acme' => str_repeat('k', 32)],
+        );
+        $pipelineEntryPoint = new PipelineEntryPoint($handles->pipeline);
+        $consumer           = new QueueConsumerExample($pipelineEntryPoint);
+
+        $payload = $this->epRawPayload('acme', 'env-qu-int');
+        $message = new QueueMessage('msg-qu-int', 'agent-1', $payload);
+        $verdict = $consumer->consume($message);
+
+        $failures = [];
+        if ($verdict->disposition !== 'ack') {
+            $failures[] = sprintf("QU-INT: disposition '%s', expected 'ack'.", $verdict->disposition);
+        }
+        if ($verdict->reason !== '') {
+            $failures[] = sprintf("QU-INT: reason '%s', expected ''.", $verdict->reason);
+        }
+        if (!is_array($verdict->receiptSnapshot)) {
+            $failures[] = 'QU-INT: receiptSnapshot expected array, got null.';
+        } else {
+            if (($verdict->receiptSnapshot['tenant'] ?? null) !== 'acme') {
+                $failures[] = sprintf("QU-INT: receiptSnapshot.tenant %s, expected 'acme'.", var_export($verdict->receiptSnapshot['tenant'] ?? null, true));
+            }
+            if (($verdict->receiptSnapshot['envelope_id'] ?? null) !== 'env-qu-int') {
+                $failures[] = sprintf("QU-INT: receiptSnapshot.envelope_id %s, expected 'env-qu-int'.", var_export($verdict->receiptSnapshot['envelope_id'] ?? null, true));
+            }
+            $landedAt = $verdict->receiptSnapshot['landed_at'] ?? null;
+            if (!is_string($landedAt) || $landedAt === '') {
+                $failures[] = sprintf("QU-INT: receiptSnapshot.landed_at %s, expected non-empty string.", var_export($landedAt, true));
+            }
+        }
+
+        $records = $handles->auditWriter->recordsForTenant($tenant);
+        if (count($records) !== 3) {
+            $failures[] = sprintf('QU-INT: expected 3 audit records, got %d.', count($records));
+        } else {
+            $expectedBoundaries = [
+                BoundaryAuditVocabulary::BOUNDARY_INGRESS_ENVELOPE,
+                BoundaryAuditVocabulary::BOUNDARY_INTERNAL_HANDOFF,
+                BoundaryAuditVocabulary::BOUNDARY_LANDING,
+            ];
+            foreach ($expectedBoundaries as $i => $expected) {
+                $r = $records[$i];
+                if ($r->boundary !== $expected) {
+                    $failures[] = sprintf("QU-INT: record #%d boundary '%s', expected '%s'.", $i + 1, $r->boundary, $expected);
+                }
+                if ($r->outcome !== BoundaryAuditVocabulary::OUTCOME_ACCEPTED) {
+                    $failures[] = sprintf("QU-INT: record #%d outcome '%s', expected accepted.", $i + 1, $r->outcome);
+                }
+            }
+        }
+
+        $landings = $handles->lander->landingsForTenant($tenant);
+        if (count($landings) !== 1) {
+            $failures[] = sprintf('QU-INT: expected 1 landing entry, got %d.', count($landings));
+        } elseif ($landings[0]->receipt->envelopeId !== 'env-qu-int') {
+            $failures[] = sprintf("QU-INT: landing envelopeId '%s', expected 'env-qu-int'.", $landings[0]->receipt->envelopeId);
+        }
+        return $failures;
+    }
+
+    // ===== Entry-point checks (Step 82) =====
+    //
+    // EP1–EP7 cover PipelineEntryPoint::accept end-to-end against
+    // DevPipelineFactory::buildWithRecorders (EP1–EP6) and through
+    // ProductionComposition::build (EP7, V1_VERIFY_PG_DSN-gated).
+    // EnvelopeRejected and IngressRejected propagation are pinned;
+    // reflection on PipelineEntryPoint's public surface confirms the
+    // catches-nothing contract from Step 71.
+
+    /**
+     * Canonical raw envelope payload for EP cases. Mirrors
+     * validEnvelope's field choices but as the raw array shape
+     * EnvelopeFactory::create consumes.
+     *
+     * @return array<string, mixed>
+     */
+    private function epRawPayload(string $tenantClaim, string $envelopeId = 'env-ep'): array
+    {
+        return [
+            'contract_version'    => Envelope::CONTRACT_VERSION_V1,
+            'envelope_id'         => $envelopeId,
+            'tenant_claim'        => $tenantClaim,
+            'principal_class'     => Envelope::PRINCIPAL_CLASS_AGENT,
+            'source_type'         => 'ad',
+            'produced_at'         => (new DateTimeImmutable())->format(\DateTimeInterface::ATOM),
+            'observation_payload' => ['record_id' => 'r1'],
+        ];
+    }
+
+    private function caseEP1(): array
+    {
+        // EP1: PipelineEntryPoint constructs over a buildWithRecorders
+        // pipeline without throwing. The entry point's only collaborator
+        // is the readonly V1Pipeline.
+        $failures = [];
+        $binding  = $this->bindingFor('agent-1', 'acme');
+        try {
+            $handles    = (new DevPipelineFactory())->buildWithRecorders(
+                [$binding],
+                ['acme' => str_repeat('k', 32)],
+            );
+            $entryPoint = new PipelineEntryPoint($handles->pipeline);
+            if (!($entryPoint instanceof PipelineEntryPoint)) {
+                $failures[] = 'EP1: PipelineEntryPoint construction did not yield expected instance.';
+            }
+        } catch (Throwable $e) {
+            $failures[] = sprintf('EP1: unexpected throw at construction: %s (%s).', get_class($e), $e->getMessage());
+        }
+        return $failures;
+    }
+
+    private function caseEP2(): array
+    {
+        // EP2: happy path through PipelineEntryPoint::accept. Three
+        // audit records (accepted at each boundary, clean-acceptance
+        // reason), one landing entry, receipt's tenant equals the
+        // binding's tenant.
+        $failures = [];
+        $tenant   = new TenantScope('acme');
+        $binding  = $this->bindingFor('agent-1', 'acme');
+        $handles  = (new DevPipelineFactory())->buildWithRecorders(
+            [$binding],
+            ['acme' => str_repeat('k', 32)],
+        );
+        $entryPoint = new PipelineEntryPoint($handles->pipeline);
+        $request    = new AgentRequest('agent-1', $this->epRawPayload('acme', 'env-ep2'));
+
+        try {
+            $receipt = $entryPoint->accept($request);
+        } catch (Throwable $e) {
+            return [sprintf('EP2(accept): unexpected throw: %s (%s).', get_class($e), $e->getMessage())];
+        }
+        if (!($receipt instanceof LandedReceipt)) {
+            return [sprintf('EP2: receipt class %s, expected LandedReceipt.', get_class($receipt))];
+        }
+        if (!$receipt->tenant->equals($tenant)) {
+            $failures[] = sprintf("EP2: receipt tenant '%s', expected 'acme'.", $receipt->tenant->value);
+        }
+
+        $records = $handles->auditWriter->recordsForTenant($tenant);
+        if (count($records) !== 3) {
+            $failures[] = sprintf('EP2: expected 3 audit records, got %d.', count($records));
+        } else {
+            $expectedBoundaries = [
+                BoundaryAuditVocabulary::BOUNDARY_INGRESS_ENVELOPE,
+                BoundaryAuditVocabulary::BOUNDARY_INTERNAL_HANDOFF,
+                BoundaryAuditVocabulary::BOUNDARY_LANDING,
+            ];
+            foreach ($expectedBoundaries as $i => $expected) {
+                $r = $records[$i];
+                if ($r->boundary !== $expected) {
+                    $failures[] = sprintf("EP2: record #%d boundary '%s', expected '%s'.", $i + 1, $r->boundary, $expected);
+                }
+                if ($r->outcome !== BoundaryAuditVocabulary::OUTCOME_ACCEPTED) {
+                    $failures[] = sprintf("EP2: record #%d outcome '%s', expected accepted.", $i + 1, $r->outcome);
+                }
+                if ($r->reasonCode !== BoundaryAuditVocabulary::REASON_CLEAN_ACCEPTANCE) {
+                    $failures[] = sprintf("EP2: record #%d reason '%s', expected clean acceptance.", $i + 1, $r->reasonCode);
+                }
+            }
+        }
+
+        $landings = $handles->lander->landingsForTenant($tenant);
+        if (count($landings) !== 1) {
+            $failures[] = sprintf('EP2: expected 1 landing entry, got %d.', count($landings));
+        } elseif ($landings[0]->receipt->envelopeId !== 'env-ep2') {
+            $failures[] = sprintf("EP2: landing receipt envelopeId '%s', expected 'env-ep2'.", $landings[0]->receipt->envelopeId);
+        }
+        return $failures;
+    }
+
+    private function caseEP3(): array
+    {
+        // EP3: EnvelopeRejected propagates untouched through accept().
+        // Removing 'envelope_id' from the raw payload trips
+        // EnvelopeFactory's 'missing_required_field' pre-check before
+        // any v1 boundary runs, so the audit writer stays empty.
+        $failures = [];
+        $tenant   = new TenantScope('acme');
+        $binding  = $this->bindingFor('agent-1', 'acme');
+        $handles  = (new DevPipelineFactory())->buildWithRecorders(
+            [$binding],
+            ['acme' => str_repeat('k', 32)],
+        );
+        $entryPoint = new PipelineEntryPoint($handles->pipeline);
+        $payload    = $this->epRawPayload('acme');
+        unset($payload['envelope_id']);
+        $request    = new AgentRequest('agent-1', $payload);
+
+        try {
+            $entryPoint->accept($request);
+            $failures[] = 'EP3: expected EnvelopeRejected, got no exception.';
+        } catch (EnvelopeRejected $e) {
+            if ($e->reasonCode() !== 'missing_required_field') {
+                $failures[] = sprintf("EP3: EnvelopeRejected reason '%s', expected 'missing_required_field'.", $e->reasonCode());
+            }
+        }
+
+        $records = $handles->auditWriter->recordsForTenant($tenant);
+        if ($records !== []) {
+            $failures[] = sprintf('EP3: expected 0 audit records (envelope rejected pre-boundary), got %d.', count($records));
+        }
+        return $failures;
+    }
+
+    private function caseEP4(): array
+    {
+        // EP4: IngressRejected('tenant_binding_mismatch') propagates
+        // untouched through accept(). The audit record lands in the
+        // BINDING'S tenant scope ('acme'), not the CLAIMED scope
+        // ('beta'), per IngressVerifier step 4. No landing entry.
+        $failures = [];
+        $tenant   = new TenantScope('acme');
+        $binding  = $this->bindingFor('agent-1', 'acme');
+        $handles  = (new DevPipelineFactory())->buildWithRecorders(
+            [$binding],
+            ['acme' => str_repeat('k', 32)],
+        );
+        $entryPoint = new PipelineEntryPoint($handles->pipeline);
+        $request    = new AgentRequest('agent-1', $this->epRawPayload('beta', 'env-ep4'));
+
+        try {
+            $entryPoint->accept($request);
+            $failures[] = 'EP4: expected IngressRejected, got no exception.';
+        } catch (IngressRejected $e) {
+            if ($e->reasonCode() !== IngressRejected::REASON_TENANT_BINDING_MISMATCH) {
+                $failures[] = sprintf(
+                    "EP4: IngressRejected reason '%s', expected '%s'.",
+                    $e->reasonCode(), IngressRejected::REASON_TENANT_BINDING_MISMATCH,
+                );
+            }
+        }
+
+        $records = $handles->auditWriter->recordsForTenant($tenant);
+        if (count($records) !== 1) {
+            $failures[] = sprintf('EP4: expected 1 audit record on acme, got %d.', count($records));
+        } else {
+            $r = $records[0];
+            if ($r->boundary !== BoundaryAuditVocabulary::BOUNDARY_INGRESS_ENVELOPE) {
+                $failures[] = sprintf("EP4: record boundary '%s', expected ingress.", $r->boundary);
+            }
+            if ($r->outcome !== BoundaryAuditVocabulary::OUTCOME_REJECTED) {
+                $failures[] = sprintf("EP4: record outcome '%s', expected rejected.", $r->outcome);
+            }
+            if ($r->reasonCode !== IngressRejected::REASON_TENANT_BINDING_MISMATCH) {
+                $failures[] = sprintf("EP4: record reason '%s', expected 'tenant_binding_mismatch'.", $r->reasonCode);
+            }
+        }
+
+        $landings = $handles->lander->landingsForTenant($tenant);
+        if ($landings !== []) {
+            $failures[] = sprintf('EP4: expected 0 landing entries (ingress rejected), got %d.', count($landings));
+        }
+        return $failures;
+    }
+
+    private function caseEP5(): array
+    {
+        // EP5: AgentRequest's fail-closed validation runs BEFORE the
+        // entry point ever sees it — an empty agent identity trips
+        // InvalidTransportInput('empty_agent_identity') at AgentRequest's
+        // own construction, never reaching accept().
+        return $this->expectThrow(
+            fn() => new AgentRequest('', ['envelope_id' => 'x']),
+            InvalidTransportInput::class,
+            'empty_agent_identity',
+            'EP5',
+        );
+    }
+
+    private function caseEP6(): array
+    {
+        // EP6: reflection over PipelineEntryPoint's public surface
+        // confirms the catches-nothing contract from Step 71: final,
+        // implements AgentEntryPoint, single public method 'accept'
+        // beyond the constructor, no forbidden magic methods, no
+        // forbidden interface implementations.
+        $failures = [];
+        $rc = new ReflectionClass(PipelineEntryPoint::class);
+
+        if (!$rc->isFinal()) {
+            $failures[] = sprintf('EP6: %s is not final.', PipelineEntryPoint::class);
+        }
+        if (!$rc->implementsInterface(AgentEntryPoint::class)) {
+            $failures[] = sprintf('EP6: %s does not implement %s.', PipelineEntryPoint::class, AgentEntryPoint::class);
+        }
+
+        $publicMethods = [];
+        foreach ($rc->getMethods(\ReflectionMethod::IS_PUBLIC) as $m) {
+            if ($m->getDeclaringClass()->getName() === PipelineEntryPoint::class) {
+                $publicMethods[] = $m->getName();
+            }
+        }
+        sort($publicMethods);
+        $expected = ['__construct', 'accept'];
+        if ($publicMethods !== $expected) {
+            $failures[] = sprintf(
+                'EP6: public methods %s, expected %s.',
+                json_encode($publicMethods), json_encode($expected),
+            );
+        }
+
+        foreach (['__toString', 'jsonSerialize'] as $forbidden) {
+            if ($rc->hasMethod($forbidden)) {
+                $failures[] = sprintf('EP6: %s declares forbidden method %s().', PipelineEntryPoint::class, $forbidden);
+            }
+        }
+        foreach (['ArrayAccess', 'Countable', 'IteratorAggregate'] as $forbiddenIface) {
+            if ($rc->implementsInterface($forbiddenIface)) {
+                $failures[] = sprintf('EP6: %s implements forbidden interface %s.', PipelineEntryPoint::class, $forbiddenIface);
+            }
+        }
+        return $failures;
+    }
+
+    private function caseEP7(): array
+    {
+        // EP7: end-to-end integration through ProductionComposition,
+        // gated by V1_VERIFY_PG_DSN. Builds three Postgres PDOs, wires
+        // a ProductionPipelineConfig, builds the V1Pipeline via
+        // ProductionComposition::build, and invokes accept on a real
+        // PipelineEntryPoint. Cleanup drops the per-tenant schema in
+        // finally; cleanup failures warn on STDERR but do not mask the
+        // assertion outcome. ProductionComposition exposes no handles
+        // by design, so the receipt's tenant is the only observable
+        // invariant inspected here.
+        $dsn = getenv('V1_VERIFY_PG_DSN');
+        if (!is_string($dsn) || $dsn === '') {
+            fwrite(STDOUT, 'ep7_skipped: V1_VERIFY_PG_DSN not set' . PHP_EOL);
+            return [];
+        }
+
+        $forbiddenDbs = ['postgres', 'template0', 'template1'];
+        if (preg_match('/dbname=([^;\s]+)/', $dsn, $m) === 1) {
+            if (in_array(strtolower($m[1]), $forbiddenDbs, true)) {
+                fwrite(STDOUT, 'ep7_skipped: refusing to use system database' . PHP_EOL);
+                return [];
+            }
+        } else {
+            fwrite(STDOUT, 'ep7_skipped: refusing to use system database' . PHP_EOL);
+            return [];
+        }
+
+        $user = getenv('V1_VERIFY_PG_USER') ?: null;
+        $pass = getenv('V1_VERIFY_PG_PASSWORD') ?: null;
+
+        $runId       = $this->pgRunId();
+        $tenantValue = 'acme_' . $runId;
+        $tenantScope = new TenantScope($tenantValue);
+        $binding     = $this->bindingFor('agent-1', $tenantValue);
+
+        try {
+            $auditPdo      = new \PDO($dsn, $user, $pass);
+            $enrollmentPdo = new \PDO($dsn, $user, $pass);
+            $landingPdo    = new \PDO($dsn, $user, $pass);
+            $sentinelPdo   = new \PDO($dsn, $user, $pass);
+        } catch (\Throwable $e) {
+            fwrite(STDOUT, 'ep7_skipped: connection failed' . PHP_EOL);
+            return [];
+        }
+
+        $failures = [];
+        try {
+            $config     = new ProductionPipelineConfig(
+                $auditPdo, $enrollmentPdo, $landingPdo, $sentinelPdo,
+                [$binding],
+                [$tenantValue => str_repeat('k', 32)],
+            );
+            $pipeline   = (new ProductionComposition())->build($config);
+            $entryPoint = new PipelineEntryPoint($pipeline);
+            $request    = new AgentRequest('agent-1', $this->epRawPayload($tenantValue, 'env-ep7-' . $runId));
+
+            try {
+                $receipt = $entryPoint->accept($request);
+                if (!($receipt instanceof LandedReceipt)) {
+                    $failures[] = sprintf('EP7: receipt class %s, expected LandedReceipt.', get_class($receipt));
+                } elseif (!$receipt->tenant->equals($tenantScope)) {
+                    $failures[] = sprintf("EP7: receipt tenant '%s', expected '%s'.", $receipt->tenant->value, $tenantValue);
+                }
+            } catch (Throwable $e) {
+                $failures[] = sprintf('EP7(accept): unexpected throw: %s (%s).', get_class($e), $e->getMessage());
+            }
+        } finally {
+            try {
+                $auditPdo->exec('DROP SCHEMA IF EXISTS "v1_t_' . $tenantValue . '" CASCADE');
+            } catch (\PDOException $e) {
+                fwrite(STDERR, 'WARN: cleanup failed: ' . $e->getMessage() . PHP_EOL);
+            }
+            // Step 99: the sentinel substrate uses a single flat table
+            // shared across runs (no schema-per-tenant). EP7 is currently
+            // the only test exercising the live sentinel substrate, so
+            // dropping the table outright is the simplest test-isolation
+            // cleanup. A future Strategist-authorized step adding live-
+            // Postgres SA cases may move this to a per-suite teardown.
+            try {
+                $sentinelPdo->exec('DROP TABLE IF EXISTS "v1_sentinel_audit"');
+            } catch (\PDOException $e) {
+                fwrite(STDERR, 'WARN: sentinel cleanup failed: ' . $e->getMessage() . PHP_EOL);
+            }
+        }
+        return $failures;
+    }
+
+    // ===== Production composition checks (Step 76; PC8 added Step 99) =====
+    //
+    // ProductionPipelineConfig's constructor (after Step 99's fourth
+    // sentinel-PDO migration) validates in this order:
+    //   1) every PDO (audit, enrollment, landing, sentinel) has driver
+    //      'pgsql' else 'invalid_pdo_driver'
+    //   2) every enrollment binding is an EnrollmentBinding instance
+    //      else 'invalid_enrollment_bindings'
+    //   3) every integrity-keys entry is (non-empty string => string
+    //      ≥ 32 bytes) else 'invalid_integrity_keys'
+    // The PC-series asserts each rule independently plus the accepted
+    // path and ProductionComposition::build's return type. PC8 (Step 99)
+    // proves the fourth (sentinel) PDO is reachable by the validator's
+    // foreach iteration. The PDO
+    // doubles WrongDriverPdo / OkayPdo are scoped to this file and
+    // never service real queries.
+
+    private function casePC1(): array
+    {
+        // PC1: ProductionPipelineConfig rejects a non-pgsql PDO. PDO
+        // drivers are checked first, before bindings and keys; empty
+        // bindings and empty keys do NOT trigger an earlier failure.
+        $wrong = new WrongDriverPdo();
+        return $this->expectThrow(
+            fn() => new ProductionPipelineConfig($wrong, $wrong, $wrong, $wrong, [], []),
+            \InvalidArgumentException::class,
+            'invalid_pdo_driver',
+            'PC1',
+        );
+    }
+
+    private function casePC2(): array
+    {
+        // PC2: ProductionPipelineConfig rejects non-EnrollmentBinding
+        // entries. Bindings are validated after PDO drivers; a bare
+        // string in the bindings list trips 'invalid_enrollment_bindings'.
+        $pdo = new OkayPdo();
+        return $this->expectThrow(
+            fn() => new ProductionPipelineConfig(
+                $pdo, $pdo, $pdo, $pdo,
+                ['not-a-binding'],
+                ['acme' => str_repeat('k', 32)],
+            ),
+            \InvalidArgumentException::class,
+            'invalid_enrollment_bindings',
+            'PC2',
+        );
+    }
+
+    private function casePC3(): array
+    {
+        // PC3: ProductionPipelineConfig rejects key material under
+        // 32 bytes. The contract requires ≥ 32 bytes per HMAC key.
+        $pdo     = new OkayPdo();
+        $binding = $this->bindingFor('agent-1', 'acme');
+        return $this->expectThrow(
+            fn() => new ProductionPipelineConfig(
+                $pdo, $pdo, $pdo, $pdo,
+                [$binding],
+                ['acme' => str_repeat('k', 31)],
+            ),
+            \InvalidArgumentException::class,
+            'invalid_integrity_keys',
+            'PC3',
+        );
+    }
+
+    private function casePC4(): array
+    {
+        // PC4: ProductionPipelineConfig rejects an empty tenant key in
+        // the integrity map. Tenant keys must be non-empty strings.
+        $pdo     = new OkayPdo();
+        $binding = $this->bindingFor('agent-1', 'acme');
+        return $this->expectThrow(
+            fn() => new ProductionPipelineConfig(
+                $pdo, $pdo, $pdo, $pdo,
+                [$binding],
+                ['' => str_repeat('k', 32)],
+            ),
+            \InvalidArgumentException::class,
+            'invalid_integrity_keys',
+            'PC4',
+        );
+    }
+
+    private function casePC5(): array
+    {
+        // PC5: ProductionPipelineConfig rejects non-string key material.
+        // A bare integer value trips the is_string() check.
+        $pdo     = new OkayPdo();
+        $binding = $this->bindingFor('agent-1', 'acme');
+        return $this->expectThrow(
+            fn() => new ProductionPipelineConfig(
+                $pdo, $pdo, $pdo, $pdo,
+                [$binding],
+                ['acme' => 12345],
+            ),
+            \InvalidArgumentException::class,
+            'invalid_integrity_keys',
+            'PC5',
+        );
+    }
+
+    private function casePC6(): array
+    {
+        // PC6: ProductionPipelineConfig accepts a valid configuration
+        // and exposes the supplied values verbatim on its readonly
+        // properties. Identity-by-reference on PDOs and the binding
+        // list proves no copying or normalization at construction.
+        $failures = [];
+        $pdo      = new OkayPdo();
+        $binding  = $this->bindingFor('agent-1', 'acme');
+        $key      = str_repeat('k', 32);
+        try {
+            $config = new ProductionPipelineConfig(
+                $pdo, $pdo, $pdo, $pdo,
+                [$binding],
+                ['acme' => $key],
+            );
+        } catch (Throwable $e) {
+            return [sprintf("PC6(construct): unexpected throw: %s (%s).", get_class($e), $e->getMessage())];
+        }
+        if ($config->auditPdo !== $pdo) {
+            $failures[] = "PC6: \$auditPdo not identical to supplied PDO.";
+        }
+        if ($config->enrollmentPdo !== $pdo) {
+            $failures[] = "PC6: \$enrollmentPdo not identical to supplied PDO.";
+        }
+        if ($config->landingPdo !== $pdo) {
+            $failures[] = "PC6: \$landingPdo not identical to supplied PDO.";
+        }
+        if ($config->sentinelPdo !== $pdo) {
+            $failures[] = "PC6: \$sentinelPdo not identical to supplied PDO.";
+        }
+        if ($config->enrollmentBindings !== [$binding]) {
+            $failures[] = "PC6: \$enrollmentBindings does not match supplied list.";
+        }
+        if ($config->integrityKeysByTenant !== ['acme' => $key]) {
+            $failures[] = "PC6: \$integrityKeysByTenant does not match supplied map.";
+        }
+        return $failures;
+    }
+
+    private function casePC7(): array
+    {
+        // PC7: ProductionComposition::build returns a V1Pipeline.
+        //
+        // SPEC DEVIATION: the Step 76 spec said "reuse PC6's valid
+        // configuration." On inspection, build() does substrate I/O
+        // DURING CONSTRUCTION via PersistedEnrollmentBindingStore's
+        // seeding loop (storage->put per binding) — not only during
+        // process(). With non-empty bindings, build() requires a real
+        // Postgres connection, which contradicts the spec's hard
+        // constraint "no real Postgres dependency." PC7 therefore uses
+        // a minimal accepted config (empty bindings, empty keys) that
+        // still exercises the structural wiring (config → adapters →
+        // pipeline) without triggering the seeding loop. The full
+        // populated-config build is exercised end-to-end against real
+        // Postgres by PG12 (Step 50) under V1_VERIFY_PG_DSN.
+        $failures = [];
+        $pdo      = new OkayPdo();
+        try {
+            $config   = new ProductionPipelineConfig($pdo, $pdo, $pdo, $pdo, [], []);
+            $pipeline = (new ProductionComposition())->build($config);
+        } catch (Throwable $e) {
+            return [sprintf("PC7(build): unexpected throw: %s (%s).", get_class($e), $e->getMessage())];
+        }
+        if (!($pipeline instanceof V1Pipeline)) {
+            $failures[] = sprintf(
+                "PC7: build() returned %s; expected instance of %s.",
+                get_class($pipeline), V1Pipeline::class,
+            );
+            return $failures;
+        }
+        $rc = new ReflectionClass($pipeline);
+        if (!$rc->hasMethod('process')) {
+            $failures[] = "PC7: returned V1Pipeline lacks process() method.";
+        }
+        return $failures;
+    }
+
+    private function casePC8(): array
+    {
+        // PC8 (Step 99): the sentinel PDO is validated under the same
+        // 'invalid_pdo_driver' rule as the other three. Three valid
+        // OkayPdo instances + one WrongDriverPdo as the sentinel PDO
+        // → InvalidArgumentException('invalid_pdo_driver'). Proves the
+        // fourth PDO is reachable by the validator's foreach iteration.
+        $ok    = new OkayPdo();
+        $wrong = new WrongDriverPdo();
+        return $this->expectThrow(
+            fn() => new ProductionPipelineConfig($ok, $ok, $ok, $wrong, [], []),
+            \InvalidArgumentException::class,
+            'invalid_pdo_driver',
+            'PC8',
+        );
+    }
 }
 
 // ===== Test-only doubles, scoped to this harness file =====
@@ -5200,5 +9696,276 @@ final class TestCountingTenantPartitionedStorage implements TenantPartitionedSto
     public function keys(TenantScope $tenant): array
     {
         return $this->wrapped->keys($tenant);
+    }
+}
+
+/**
+ * In-test-only PDO subclass declaring a non-pgsql driver. Bypasses
+ * PDO's connection constructor; the only method exercised by
+ * ProductionPipelineConfig is getAttribute(PDO::ATTR_DRIVER_NAME).
+ * Used by PC1 to prove ProductionPipelineConfig fails closed when any
+ * supplied PDO reports a driver other than 'pgsql'.
+ *
+ * No I/O. Scoped to this harness file.
+ */
+final class WrongDriverPdo extends \PDO
+{
+    public function __construct()
+    {
+        // intentionally do NOT invoke parent::__construct(); no connection is opened.
+    }
+
+    public function getAttribute(int $attribute): mixed
+    {
+        if ($attribute === \PDO::ATTR_DRIVER_NAME) {
+            return 'sqlite';
+        }
+        return null;
+    }
+}
+
+/**
+ * In-test-only PDO subclass declaring driver 'pgsql'. Bypasses PDO's
+ * connection constructor; the only method exercised by
+ * ProductionPipelineConfig is getAttribute(PDO::ATTR_DRIVER_NAME).
+ * Sufficient to pass the driver check; cannot service real queries.
+ * Used by PC2–PC7 to construct configurations whose validation must
+ * proceed past the PDO-driver gate.
+ *
+ * No I/O. Scoped to this harness file.
+ */
+final class OkayPdo extends \PDO
+{
+    public function __construct()
+    {
+        // intentionally do NOT invoke parent::__construct(); no connection is opened.
+    }
+
+    public function getAttribute(int $attribute): mixed
+    {
+        if ($attribute === \PDO::ATTR_DRIVER_NAME) {
+            return 'pgsql';
+        }
+        return null;
+    }
+
+    // setAttribute is overridden as a no-op so the substrate adapter's
+    // construction (PostgresTenantPartitionedStorage sets ERRMODE) does
+    // not hit the uninitialized parent PDO. Real substrate I/O (put,
+    // get, keys via prepare/execute) is NOT serviceable by this double;
+    // PC7 avoids that path by using a minimal accepted config.
+    public function setAttribute(int $attribute, mixed $value): bool
+    {
+        return true;
+    }
+}
+
+/**
+ * In-test-only PDO subclass for the PD-series (Step 109). Reports
+ * driver 'pgsql' so ProductionPipelineConfig's driver check passes;
+ * setAttribute is a no-op so substrate construction (which sets
+ * ERRMODE) does not hit the uninitialized parent PDO. Every I/O
+ * method (prepare, exec, query) throws \PDOException — the existing
+ * substrate catch (PostgresTenantPartitionedStorage,
+ * PostgresSentinelAuditStorage) converts this to
+ * StorageFailed('storage_substrate_failure'), the same code path a
+ * real substrate failure would take.
+ *
+ * Bypasses PDO's connection constructor (mirrors OkayPdo /
+ * WrongDriverPdo from Step 76). No I/O. Scoped to this harness file.
+ */
+final class PD_FailingPdo extends \PDO
+{
+    public function __construct()
+    {
+        // intentionally do NOT invoke parent::__construct(); no connection is opened.
+    }
+
+    public function getAttribute(int $attribute): mixed
+    {
+        if ($attribute === \PDO::ATTR_DRIVER_NAME) {
+            return 'pgsql';
+        }
+        return null;
+    }
+
+    public function setAttribute(int $attribute, mixed $value): bool
+    {
+        return true;
+    }
+
+    public function prepare(string $query, array $options = []): \PDOStatement|false
+    {
+        throw new \PDOException('simulated_pdo_failure');
+    }
+
+    public function exec(string $statement): int|false
+    {
+        throw new \PDOException('simulated_pdo_failure');
+    }
+
+    public function query(string $query, ?int $fetchMode = null, mixed ...$fetchModeArgs): \PDOStatement|false
+    {
+        throw new \PDOException('simulated_pdo_failure');
+    }
+}
+
+/**
+ * In-test-only EnvelopeLander double. Throws a configured \Throwable
+ * verbatim on every land() call; nothing is ever landed. Used by the
+ * LE-series (Step 85) to deterministically inject substrate-failure
+ * and application-rejection exceptions without needing Postgres or
+ * any real substrate.
+ *
+ * No I/O. No readback surface. Scoped to this harness file.
+ */
+final class LE_FailingLander implements EnvelopeLander
+{
+    public function __construct(private readonly \Throwable $toThrow)
+    {
+    }
+
+    public function land(LandingRequest $request): LandedReceipt
+    {
+        throw $this->toThrow;
+    }
+}
+
+/**
+ * In-test-only AgentEntryPoint double. Stubs accept() to either return
+ * a pre-built LandedReceipt or throw a pre-built \Throwable, allowing
+ * HE1–HE9 to inject each documented exception type without spinning up
+ * a real pipeline. Used by the HE-series (Step 92) to pin
+ * HttpEntryPointExample's exception-to-status mapping.
+ *
+ * No I/O. Scoped to this harness file. NOT a production AgentEntryPoint.
+ */
+final class HE_StubbedEntryPoint implements AgentEntryPoint
+{
+    public function __construct(
+        private readonly LandedReceipt|\Throwable $result,
+    ) {
+    }
+
+    public function accept(AgentRequest $request): LandedReceipt
+    {
+        if ($this->result instanceof \Throwable) {
+            throw $this->result;
+        }
+        return $this->result;
+    }
+}
+
+/**
+ * In-test-only SentinelAuditStorage double. Records every accepted
+ * append() call in insertion order; readAll() returns the same list.
+ * Used by the SA-series (Step 98) to observe whether
+ * PersistedSentinelBoundaryAuditWriter forwards or rejects a given
+ * BoundaryAuditRecord without spinning up a real Postgres connection.
+ *
+ * The substrate does NOT replicate PostgresSentinelAuditStorage's
+ * own tenant-scoped rejection: the writer adapter rejects first, so
+ * the substrate-level guard is exercised indirectly through SA3's
+ * structural check and (in a future step) through live-Postgres
+ * SA cases.
+ *
+ * No I/O. Scoped to this harness file.
+ */
+final class SA_RecordingSentinelAuditStorage implements SentinelAuditStorage
+{
+    /** @var list<BoundaryAuditRecord> */
+    public array $appended = [];
+
+    public function append(BoundaryAuditRecord $record): void
+    {
+        $this->appended[] = $record;
+    }
+
+    public function readAll(): array
+    {
+        return $this->appended;
+    }
+}
+
+/**
+ * In-test-only TenantPartitionedStorage double for the FR-series
+ * (Step 107). Wraps a real backing store; put() counts calls and
+ * throws StorageFailed('storage_substrate_failure') on configured
+ * zero-indexed call numbers (failOnCall[$n] === true). get() and
+ * keys() are pass-throughs so post-failure state is inspectable.
+ *
+ * Counts ONLY put() calls; the writer/lander's pre-put keys() call
+ * is a pass-through and does not advance the counter. failOnCall
+ * index N therefore targets the (N+1)-th write/land logical call.
+ *
+ * No I/O. Scoped to this harness file. NOT a production substrate.
+ */
+final class FR_FailingTenantPartitionedStorage implements TenantPartitionedStorage
+{
+    /** @var array<int, bool> */
+    private array $failOnCall;
+    private int $callCount = 0;
+
+    public function __construct(
+        private readonly TenantPartitionedStorage $delegate,
+        array $failOnCall = [],
+    ) {
+        $this->failOnCall = $failOnCall;
+    }
+
+    public function put(TenantScope $tenant, string $key, string $value): void
+    {
+        $current = $this->callCount++;
+        if ($this->failOnCall[$current] ?? false) {
+            throw new StorageFailed('storage_substrate_failure');
+        }
+        $this->delegate->put($tenant, $key, $value);
+    }
+
+    public function get(TenantScope $tenant, string $key): string
+    {
+        return $this->delegate->get($tenant, $key);
+    }
+
+    public function keys(TenantScope $tenant): array
+    {
+        return $this->delegate->keys($tenant);
+    }
+}
+
+/**
+ * In-test-only SentinelAuditStorage double for the FR-series
+ * (Step 107). Wraps a real backing store; append() counts calls and
+ * throws StorageFailed('storage_substrate_failure') on configured
+ * zero-indexed call numbers (failOnCall[$n] === true). readAll() is
+ * a pass-through so post-failure state is inspectable.
+ *
+ * No I/O. Scoped to this harness file. NOT a production substrate.
+ */
+final class FR_FailingSentinelAuditStorage implements SentinelAuditStorage
+{
+    /** @var array<int, bool> */
+    private array $failOnCall;
+    private int $callCount = 0;
+
+    public function __construct(
+        private readonly SentinelAuditStorage $delegate,
+        array $failOnCall = [],
+    ) {
+        $this->failOnCall = $failOnCall;
+    }
+
+    public function append(BoundaryAuditRecord $record): void
+    {
+        $current = $this->callCount++;
+        if ($this->failOnCall[$current] ?? false) {
+            throw new StorageFailed('storage_substrate_failure');
+        }
+        $this->delegate->append($record);
+    }
+
+    public function readAll(): array
+    {
+        return $this->delegate->readAll();
     }
 }
