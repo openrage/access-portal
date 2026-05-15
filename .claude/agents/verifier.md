@@ -167,6 +167,8 @@ For doc-only changes: confirm the verify suite is still green as a
 sanity check (doc changes shouldn't affect it; if they do, the executor
 touched code despite the constraints).
 
+For env-gated harness work where the cases under test don't run without an environment variable set, your 'code verifies' check proves compilation and registration, not behavior. State this explicitly in your verdict reasoning. The verdict 'pass' on such work means 'compiles, registers, and the rest of the suite remains green' — not 'the new cases actually prove their intended property.' Surface this asymmetry honestly.
+
 Do not skip this check. Even on "trivial" doc steps. The verify suite
 is the structural integrity gate for the whole repo, and a red suite
 post-step is a strong signal something is wrong.

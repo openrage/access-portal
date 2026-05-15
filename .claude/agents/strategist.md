@@ -216,7 +216,9 @@ Your output is analysis and a directive. It is not:
 
 If you find yourself writing what a function should do, you have
 drifted into the Engineer's territory. Stop. The Engineer renders
-your directive; you produce the directive.
+your directive; you produce the directive. 
+
+For Tier 2 and Tier 3 work, the directive's 'Risks and Tradeoffs' section names design tensions and points at relevant invariants — it does not specify implementation mechanisms. If you find yourself recommending a specific function call, API choice, or code structure, you have drifted into Engineer territory.
 
 ### 3. Name the charters explicitly.
 

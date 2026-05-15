@@ -1,0 +1,56 @@
+{
+  "permissions": {
+    "allow": [
+      "Read(**)",
+      "Glob(**)",
+      "Grep(**)",
+      "Edit(v1/**)",
+      "Edit(ai-workflow/**)",
+      "Edit(docs/**)",
+      "Edit(.claude/**)",
+      "Edit(CLAUDE.md)",
+      "Write(ai-workflow/**)",
+      "Write(.claude/**)",
+      "Write(docs/**)",
+      "Bash(php v1/Verify/all.php)",
+      "Bash(php v1/Composition/smoke.php)",
+      "Bash(php v1/Composition/smoke_split.php)",
+      "Bash(php v1/Composition/smoke_full.php)",
+      "Bash(php v1/Composition/smoke_postgres.php)",
+      "Bash(php v1/Composition/smoke_sentinel.php)",
+      "Bash(php -l *)",
+      "Bash(cat *)",
+      "Bash(ls *)",
+      "Bash(grep *)",
+      "Bash(git status)",
+      "Bash(git diff *)",
+      "Bash(git log *)",
+      "Bash(git branch *)",
+      "Bash(mkdir -p *)"
+    ],
+    "ask": [
+      "Task(*)",
+      "Bash(git commit *)",
+      "Bash(git push *)",
+      "Bash(git checkout *)",
+      "Bash(git reset *)",
+      "Bash(git stash *)",
+      "Bash(git merge *)",
+      "Bash(git rebase *)"
+    ],
+    "deny": [
+      "Edit(src/**)",
+      "Edit(modules/**)",
+      "Edit(core/**)",
+      "Edit(templates/**)",
+      "Edit(public/**)",
+      "Edit(migrations/00*)",
+      "Edit(bin/**)",
+      "Edit(config/**)",
+      "Bash(rm -rf *)",
+      "Bash(sudo *)",
+      "Bash(git push --force *)",
+      "Bash(git push -f *)"
+    ]
+  }
+}

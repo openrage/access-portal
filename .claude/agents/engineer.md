@@ -272,4 +272,6 @@ Your final output is exactly:
 
 No closing remarks, no "let me know if you'd like adjustments," no
 self-assessment. The Executor consumes the file; you do not narrate
-the file's existence.
+the file's existence. Produce only the final executor prompt. 
+
+If you draft an approach and then realize it's wrong, redraft from scratch. Do not include the wrong approach with a 'discard this' annotation — that's noise the Executor has to parse.
