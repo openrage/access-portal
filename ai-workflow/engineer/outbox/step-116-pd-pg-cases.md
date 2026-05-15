@@ -1,253 +1,214 @@
-SESSION: Post-V1 Hardening — Step 116 — Add PD-PG live-Postgres failure-domain cases to BehavioralChecks.php and README
+SESSION: Post-V1 Hardening — Step 116 — Live-Postgres PD-PG behavioral cases
 
 CONTEXT
 
-- This is the first step of the post-v1 hardening workstream. V1 foundation is closed (docs/V1_COMPLETE.md, docs/ARCHITECTURE_CHECKPOINT.md §9). Hardening is a separate authorized workstream; this step does not reopen v1 foundation work.
+- V1 foundation is closed (docs/V1_COMPLETE.md; docs/ARCHITECTURE_CHECKPOINT.md Section 9). This is the first implementation step of the post-v1 hardening workstream. The explicit authorization for this work is in /v1/INVARIANTS.md at line 340 (§15 PD-series harness enforcement block) and line 422 (§end-to-end demonstrability block), both of which carry the deferral sentence: "Live-Postgres failure-injection…remains a future Strategist-authorized step." That deferral is hereby authorized by the Strategist directive at ai-workflow/strategist/outbox/step-116-pd-pg-cases.md.
 
-- The target deferred property is /v1/INVARIANTS.md §15: live-Postgres PD coverage. Lines 340 and 422 each carry an explicit deferral sentence ("Live-Postgres failure-injection … remains a future Strategist-authorized step"). The Strategist's directive IS that authorization.
+- The structural template is the FR → FR-PG promotion from Step 111. caseFRPG1–caseFRPG4 in BehavioralChecks.php are the exact pattern: private fresh-PDO helper (`frPgFreshPdo()`), env-gate via `V1_VERIFY_PG_DSN`, try/finally cleanup, early `return []` on null PDO (silent env-skip), real failure injection (dropped tables, `pg_terminate_backend()`). The new PD-PG cases must follow this pattern exactly. The FR-PG and PD-PG cases are registered in the dispatch list inside `run()` alongside their unconditional counterparts.
 
-- The structural template is Step 111 (FR → FR-PG promotion): PD1–PD5 (unconditional, in-file PDO doubles) are to PD-PG1–PD-PG4 (env-gated, live-Postgres) exactly as FR1–FR4 were to FR-PG1–FR-PG4. The private `frPgFreshPdo()` helper (BehavioralChecks.php lines 7322–7343) is the implementation template for the new parallel private `pdPgFreshPdo()` helper.
-
-- Each PD-PG case opens its own fresh PDO via `pdPgFreshPdo()` — NOT the shared `pgConnect()` cache — because PD-PG2 deliberately kills its session and a damaged shared connection would corrupt subsequent cases. Every cleanup `finally` block MUST open a second fresh PDO so cleanup runs even when the test PDO is dead. This is the same discipline as FR-PG2.
-
-- PD-PG cases MUST NOT use `OkayPdo` or `PD_FailingPdo`. Those in-file doubles throw `\Error` (not `\PDOException`) on `prepare`/`exec`/`query`, masking the failure-domain property. PD-PG bypasses the OkayPdo constraint entirely by using real Postgres connections.
-
-- The README addition is a new `PD-PG` bullet immediately after the existing `PD` bullet in the "Production composition" section, modeled on the `SA-PG` bullet pattern (a dedicated env-gated bullet directly after its unconditional counterpart). FR-PG has no dedicated README bullet; SA-PG is the correct editorial template.
+- The README pattern for inline sub-series descriptions: the `CO` entry (README line 76) integrates its CO-PG env-gated sub-series inline within the same bullet. The `FR` entry (README line 77) does NOT currently have an FR-PG sub-entry — the Strategist's directive cited a "FR-PG sub-entry" as the reference, but inspection confirms it is absent. The CO inline-extension pattern is therefore the correct model for the PD-PG README sub-entry. The executor must extend the existing `PD` bullet in place to add the PD-PG sub-series description, matching the CO entry's style (naming the env-gated cases inline, referencing the env-gate and skip discipline).
 
 - Pilot is untouched. Files in /src/, /modules/, /core/, /templates/, /public/, /migrations/ (excluding /migrations/saas/), /bin/, /config/ MUST NOT be touched, imported from, or referenced.
 
-THIS STEP: add four env-gated behavioral cases — `casePDPG1()` through `casePDPG4()` — to /v1/Verify/BehavioralChecks.php, a private `pdPgFreshPdo()` helper, dispatch-array registrations for all four cases, and a `PD-PG` bullet to the "Production composition" section of /v1/Verify/README.md. Two files only; code + doc (harness PHP + README markdown). The verify suite must remain green both with and without `V1_VERIFY_PG_DSN` set — env-skip (returning `[]`) is green.
+- Step 113 (documentation refresh of /v1/INVARIANTS.md and /v1/Verify/README.md acknowledging the PD-PG series) was halted at pre-flight because the PD-PG cases were absent. The decision document is at ai-workflow/executor/outbox/decision-step-113-pd-pg-cases-absent.md. Step 113 is downstream of this step and is NOT in scope here.
+
+THIS STEP: add five env-gated `PD-PG`-prefixed behavioral case methods (`casePDPG1` through `casePDPG5`) to `/v1/Verify/BehavioralChecks.php` — proving four-PDO failure-domain isolation at the real-Postgres level — and register them in the `run()` dispatch list immediately after `casePD5`. Add a PD-PG sub-series description inline within the existing `PD` bullet in `/v1/Verify/README.md`, matching the CO entry's inline sub-series style. Code + doc surgical (one code file, one doc file). No production source touched. No manifest change. `php v1/Verify/all.php` must remain green both with and without `V1_VERIFY_PG_DSN` set.
 
 DO EXACTLY THIS, AND STOP:
 
 1. Pre-flight (read-only). Capture verbatim:
 
-   a) `grep -cE '\bcasePDPG[0-9]\b' /var/www/access-portal-dev/v1/Verify/BehavioralChecks.php`
-      Must return `0`. If non-zero, STOP and surface.
+   a) `grep -cE '\bPD-?PG[0-9]\b' /var/www/access-portal-dev/v1/Verify/BehavioralChecks.php`
+      Must return 0. If non-zero, PD-PG cases already exist; STOP and surface — do not overwrite existing work.
 
-   b) `grep -cE '\bPD-?PG\b' /var/www/access-portal-dev/v1/Verify/BehavioralChecks.php`
-      Must return `0`. If non-zero, STOP and surface.
+   b) `grep -n 'casePD[0-9]' /var/www/access-portal-dev/v1/Verify/BehavioralChecks.php`
+      Must match exactly five entries (`casePD1`, `casePD2`, `casePD3`, `casePD4`, `casePD5`) in the dispatch list AND five corresponding method definitions. Capture the line numbers of both the dispatch list entries and the method definitions. If any is absent, STOP and surface.
 
-   c) `grep -c 'casePD5' /var/www/access-portal-dev/v1/Verify/BehavioralChecks.php`
-      Must return `>= 1`. If `0`, STOP and surface.
+   c) `grep -n 'caseFRPG[0-9]' /var/www/access-portal-dev/v1/Verify/BehavioralChecks.php`
+      Must match exactly four entries in the dispatch list (`caseFRPG1`–`caseFRPG4`) and four method definitions. Capture the line numbers. The last dispatch entry (`caseFRPG4`) must immediately precede `casePD1` in the dispatch list — confirm this adjacency. If `frPgFreshPdo` is absent, STOP and surface.
 
-   d) `grep -n "'casePD5'\|'caseLE1'" /var/www/access-portal-dev/v1/Verify/BehavioralChecks.php`
-      Capture both line numbers. Confirm `'casePD5'` appears in the dispatch array immediately before `'caseLE1'`. The four PD-PG registrations insert between them.
+   d) `grep -n 'private function frPgFreshPdo' /var/www/access-portal-dev/v1/Verify/BehavioralChecks.php`
+      Must return exactly one match. Capture the line number. This is the helper the PD-PG series will parallel with its own `pdPgFreshPdo()`.
 
-   e) `grep -c 'frPgFreshPdo' /var/www/access-portal-dev/v1/Verify/BehavioralChecks.php`
-      Must return `>= 1`. If `0`, STOP and surface.
+   e) `grep -n 'FR-PG' /var/www/access-portal-dev/v1/Verify/README.md`
+      Expected result: zero matches. If FR-PG IS present in the README, capture its exact location and treat the CO entry (line 76) as secondary reference; the FR-PG sub-entry structure is then the primary model. If FR-PG is absent (expected), use the CO entry as the reference pattern for the PD-PG inline sub-entry, as stated in CONTEXT above.
 
-   f) `grep -c 'PD-PG' /var/www/access-portal-dev/v1/Verify/README.md`
-      Must return `0`. If non-zero, STOP and surface.
+   f) `grep -n '^- .PD.' /var/www/access-portal-dev/v1/Verify/README.md`
+      Locate the existing PD bullet. Capture its full current text verbatim (it spans one line ending with "Production-composition-level counterpart to the layered-adapter-level FR-series (Step 107)."). The PD-PG description must be added inline as a continuation of this same bullet, not as a separate bullet.
 
-   g) `grep -n 'Production composition\|^- .PD.\|Environmental gates' /var/www/access-portal-dev/v1/Verify/README.md`
-      Capture line numbers. Confirm the "Production composition" section exists with a `PD` bullet, and that the `PD` bullet is the last bullet in that section before `## Environmental gates`. The new `PD-PG` bullet inserts after `PD` and before `## Environmental gates`.
+   g) `grep -cE '^- .PD-PG' /var/www/access-portal-dev/v1/Verify/README.md`
+      Must return 0. If non-zero, a standalone PD-PG bullet already exists; STOP and surface — determine whether it was placed correctly before proceeding.
 
-   h) Read the `casePD5()` method body (approximately lines 7861–7882 of BehavioralChecks.php) and the start of the Landing-edge comment that follows it. Capture the exact line number of the closing `}` of `casePD5()` and the `// ===== Landing-edge checks` comment line. The new section inserts between them.
+   h) `php /var/www/access-portal-dev/v1/Verify/all.php`
+      Capture exit code and last line. Must exit 0 and end with `v1 verify: ALL OK`. If not green, STOP and surface before any edit.
 
-   i) `grep -n 'private function makeLandingRequestFor\|PersistedEnvelopeLander\|->land(' /var/www/access-portal-dev/v1/Verify/BehavioralChecks.php | head -20`
-      Capture the exact signature of `makeLandingRequestFor()` and the argument shape passed to `->land()` in existing LAP cases. This confirms the landing API to use in `casePDPG2()`.
+   i) `grep -c 'v1/Verify/' /var/www/access-portal-dev/v1/Verify/PRODUCTION_MANIFEST.php`
+      Must return 0. Confirms that harness files are not enumerated in the manifest, so adding cases to BehavioralChecks.php has no manifest implication. If non-zero, STOP and surface.
 
-   j) `php /var/www/access-portal-dev/v1/Verify/all.php`
-      Must exit `0` and end with `v1 verify: ALL OK`. If not green, STOP and surface before making any change.
+2. Modification. Edit ONLY these two files: `/var/www/access-portal-dev/v1/Verify/BehavioralChecks.php` and `/var/www/access-portal-dev/v1/Verify/README.md`.
 
-2. Modification. Edit ONLY these two files: /v1/Verify/BehavioralChecks.php and /v1/Verify/README.md.
+   === BehavioralChecks.php — part A: register new cases in dispatch list ===
 
-   --- BehavioralChecks.php edits ---
+   In the `run()` dispatch array, immediately after the line containing `'casePD5'` (identified in pre-flight 1b), insert exactly five new entries in this order:
 
-   EDIT A — Dispatch-array insertion:
-   In the dispatch array (pre-flight step 1d confirmed positions), insert four entries immediately after `'casePD5'` and before `'caseLE1'`:
    ```
-               'casePDPG1',
-               'casePDPG2',
-               'casePDPG3',
-               'casePDPG4',
-   ```
-   Match the indentation and quoting of the adjacent `'casePD5'` and `'caseLE1'` entries exactly.
-
-   EDIT B — Method block insertion:
-   Immediately after the closing `}` of `casePD5()` (and any trailing blank line), and before the `// ===== Landing-edge checks` comment block, insert the following in order:
-
-   (i) Section-header comment block (match the style of `// ===== Live-Postgres Failure-Recovery checks (Step 111) =====`):
-   ```
-       // ===== Live-Postgres per-PDO failure-domain checks (Step 116) =====
-       //
-       // PD-PG-series proves the four-PDO production-composition failure-
-       // domain isolation property (PD1–PD5) holds against real Postgres,
-       // where failure-injection is operational: a session is killed via
-       // pg_terminate_backend(pg_backend_pid()), or a substrate table is
-       // dropped mid-sequence. In all cases the substrate's narrow
-       // catch (PDOException) converts the failure to
-       // StorageFailed('storage_substrate_failure') at the boundary
-       // owning the failing PDO; the other three PDOs are unaffected.
-       //
-       // PD-PG4 (sentinel slot) drives a full envelope through
-       // ProductionComposition so the SplitBoundaryAuditWriter →
-       // PostgresSentinelAuditStorage runtime routing is exercised under
-       // a real dead-connection failure. This mirrors PD4's design (the
-       // one case with observable runtime behavior).
-       //
-       // Gate discipline: each case uses pdPgFreshPdo() (not the shared
-       // pgConnect() cache) because PD-PG2 deliberately kills its
-       // session. Cleanup always opens a second fresh PDO so it runs
-       // even when the test PDO is dead. Env-skip returns []; the once-
-       // emitted skip line from pgConnect() covers all env-gated cases.
-       // Do NOT use OkayPdo or PD_FailingPdo — they throw \Error (not
-       // \PDOException) and mask the failure-domain property.
+   'casePDPG1',
+   'casePDPG2',
+   'casePDPG3',
+   'casePDPG4',
+   'casePDPG5',
    ```
 
-   (ii) `pdPgFreshPdo()` private helper — body is IDENTICAL to `frPgFreshPdo()` lines 7322–7343; only the method name changes:
+   These entries must sit between `'casePD5'` and whatever follows it (pre-flight 1b confirmed what follows `casePD5` — preserve that adjacency). Do NOT reorder any existing entries.
+
+   === BehavioralChecks.php — part B: add pdPgFreshPdo() helper ===
+
+   Immediately after the closing brace of `casePD5()` (identified in pre-flight 1b) and before the section comment that follows it (the `// ===== Landing-edge checks` block), insert a section comment block and the new helper function. The section comment block must read:
+
    ```php
-       private function pdPgFreshPdo(): ?\PDO
-       {
-           $dsn = getenv('V1_VERIFY_PG_DSN');
-           if (!is_string($dsn) || $dsn === '') {
-               return null;
-           }
-           $forbiddenDbs = ['postgres', 'template0', 'template1'];
-           if (preg_match('/dbname=([^;\s]+)/', $dsn, $m) === 1) {
-               if (in_array(strtolower($m[1]), $forbiddenDbs, true)) {
-                   return null;
-               }
-           } else {
-               return null;
-           }
-           $user = getenv('V1_VERIFY_PG_USER') ?: null;
-           $pass = getenv('V1_VERIFY_PG_PASSWORD') ?: null;
-           try {
-               return new \PDO($dsn, $user, $pass);
-           } catch (\Throwable) {
-               return null;
-           }
+   // ===== Per-PDO failure-domain checks — live-Postgres (Step 116) =====
+   //
+   // PD-PG-series proves that the four-PDO failure-domain isolation
+   // property demonstrated unconditionally by PD1–PD5 (via in-file PDO
+   // doubles) holds against real Postgres connection-failure mechanisms.
+   // Each case uses `pdPgFreshPdo()` — a parallel to `frPgFreshPdo()` —
+   // to open a dedicated PDO that is NOT the shared `pgConnect()` cache.
+   // A terminated or damaged test PDO must not pollute the shared PDO
+   // used by PG, SA-PG, CO-PG, and EP7 cases.
+   //
+   // Gate discipline: each case calls `pdPgFreshPdo()` at entry; if it
+   // returns null (env absent or system database), the case returns []
+   // immediately — silent env-skip, green. The once-emitted skip line
+   // from pgConnect() (printed earlier in the run) covers all env-gated
+   // series; PD-PG must not emit a second skip line.
+   //
+   // Failure mechanisms used:
+   //   - pg_terminate_backend(pg_backend_pid()): terminates the session;
+   //     the substrate's narrow catch (PDOException) converts the dead-
+   //     connection error to StorageFailed('storage_substrate_failure').
+   //   - DROP TABLE / DROP SCHEMA: destructive mid-sequence; surfaces as
+   //     StorageFailed on the next write; idempotent ensureSchema/
+   //     ensureTable re-creates on the subsequent write attempt.
+   //
+   // Each of the four PDO slots (audit, enrollment, landing, sentinel)
+   // is exercised with at least one real-connection failure mechanism.
+   // PD-PG5 exercises multi-PDO failure (audit + landing slots) to
+   // confirm the production composition's four-PDO partition property
+   // is not sensitive to which subset of PDOs fail.
+   //
+   // Cleanup: every case uses try/finally; cleanup always opens a FRESH
+   // PDO via pdPgFreshPdo() so cleanup runs even when the test PDO is
+   // dead.
+   ```
+
+   Immediately after the section comment, add the helper function:
+
+   ```php
+   private function pdPgFreshPdo(): ?\PDO
+   {
+       $dsn = getenv('V1_VERIFY_PG_DSN');
+       if (!is_string($dsn) || $dsn === '') {
+           return null;
        }
+       $forbiddenDbs = ['postgres', 'template0', 'template1'];
+       if (preg_match('/dbname=([^;\s]+)/', $dsn, $m) === 1) {
+           if (in_array(strtolower($m[1]), $forbiddenDbs, true)) {
+               return null;
+           }
+       } else {
+           return null;
+       }
+       $user = getenv('V1_VERIFY_PG_USER') ?: null;
+       $pass = getenv('V1_VERIFY_PG_PASSWORD') ?: null;
+       try {
+           return new \PDO($dsn, $user, $pass);
+       } catch (\Throwable) {
+           return null;
+       }
+   }
    ```
 
-   (iii) `casePDPG1()` — audit PDO session kill. Pattern: FR-PG2 (session kill + durability check via fresh PDO), applied to the audit boundary in isolation. The other three PDOs are opened as fresh real PDOs but the composition is not fully exercised — only the audit writer is driven directly against the audit substrate. Failure surfaces as `StorageFailed('storage_substrate_failure')`. Prior writes are durable, verified via a fourth fresh PDO.
+   This is a PRIVATE method, identical in structure and guard logic to `frPgFreshPdo()` (identified in pre-flight 1d). It is separate by design so that FR-PG and PD-PG cases each own their own fresh-PDO surface — renaming or extracting `frPgFreshPdo()` is explicitly prohibited.
 
-   The case MUST:
-   - Open one fresh audit PDO via `pdPgFreshPdo()`. Return `[]` immediately if null.
-   - Construct `PostgresTenantPartitionedStorage($auditPdo)` and `PersistedBoundaryAuditWriter($substrate)` directly (not through ProductionComposition, which is not needed to prove the audit boundary in isolation).
-   - Use a `$runId = $this->pgRunId()` and `$tenantValue = "pd-pg1-{$runId}"` to avoid cross-case contamination.
-   - Write two records using the `$mk` closure pattern from FR-PG1/FR-PG2 (named-argument BoundaryAuditRecord construction, tenant-scoped, OUTCOME_ACCEPTED, REASON_CLEAN_ACCEPTANCE).
-   - Kill the session: `try { $auditPdo->exec('SELECT pg_terminate_backend(pg_backend_pid())'); } catch (\PDOException) { }`.
-   - Attempt a third write; assert `StorageFailed('storage_substrate_failure')` is caught.
-   - Open a fresh durability-check PDO; verify the first two records are present.
-   - Use a `finally` block that opens a cleanup fresh PDO and runs `DROP SCHEMA IF EXISTS "v1_t_{$tenantValue}" CASCADE`.
+   === BehavioralChecks.php — part C: add the five case methods ===
 
-   Mirror `caseFRPG2()` structurally. Principal-identity tags: `"pd-pg1-a-{$runId}"`, `"pd-pg1-b-{$runId}"`, `"pd-pg1-c-{$runId}"`. Failure-message prefix: `PD-PG1`.
+   After `pdPgFreshPdo()`, add the five case methods in order. The methods use `ProductionComposition`, `ProductionPipelineConfig`, `PostgresTenantPartitionedStorage`, `PostgresSentinelAuditStorage`, `PersistedBoundaryAuditWriter`, `PersistedSentinelBoundaryAuditWriter`, `PersistedEnvelopeLander`, `PersistedEnrollmentBindingStore`, `V1Pipeline`, `BoundaryAuditVocabulary`, `BoundaryAuditRecord`, `TenantScope`, `TenantClaim`, `StorageFailed`, and `DateTimeImmutable` — all of which are already imported at the top of `BehavioralChecks.php`. Do NOT add any new `use` statements. Do NOT introduce any new exception class, interface, vocabulary constant, or adapter.
 
-   (iv) `casePDPG2()` — landing PDO session kill. Pattern: FR-PG2 applied to the landing boundary. Use `PersistedEnvelopeLander` with `PostgresTenantPartitionedStorage` directly (not through ProductionComposition). The `->land()` method takes a `LandingRequest` object — use `$this->makeLandingRequestFor($tenantValue, $id)` (the helper confirmed at pre-flight step 1i) for the two pre-kill landings. Kill the landing PDO session, attempt a third landing, assert `StorageFailed('storage_substrate_failure')`. Verify the first two landings are durable via `$lander->landingsForTenant(new TenantScope($tenantValue))` on a fresh PDO + fresh lander.
+   **casePDPG1() — audit PDO failure via pg_terminate_backend:**
+   Proves that terminating the audit-slot PDO mid-sequence surfaces `StorageFailed('storage_substrate_failure')` from the audit substrate without affecting composition or the other three PDO slots. Approach: build `ProductionComposition` with a fresh PDO as the audit PDO (and three other fresh PDOs for enrollment, landing, sentinel via separate `pdPgFreshPdo()` calls). Drive a valid envelope with one real `EnrollmentBinding` and a matching integrity key so the pipeline reaches the audit-write path on the tenant-scoped substrate. Terminate the audit PDO via `$auditPdo->exec('SELECT pg_terminate_backend(pg_backend_pid())')`. Drive a second envelope; assert `StorageFailed('storage_substrate_failure')` is raised. The first envelope's prior audit write must be durable (verify via a fresh PDO readback). Cleanup: drop the test tenant schema in a finally block via a fresh PDO.
 
-   The case MUST:
-   - Open one fresh landing PDO via `pdPgFreshPdo()`. Return `[]` immediately if null.
-   - Use `$runId = $this->pgRunId()`, `$tenantValue = "pd-pg2-{$runId}"`.
-   - Construct `PostgresTenantPartitionedStorage($landingPdo)` and `PersistedEnvelopeLander($landingSubstrate)` directly.
-   - Call `$lander->land($this->makeLandingRequestFor($tenantValue, "pd-pg2-a-{$runId}"))` and `$lander->land($this->makeLandingRequestFor($tenantValue, "pd-pg2-b-{$runId}"))`.
+   The case comment must explain: "PD-PG1 — audit PDO terminated mid-sequence. Proves that the audit substrate's narrow catch (PDOException) converts the dead-connection to StorageFailed without contaminating the enrollment, landing, or sentinel substrates. Uses pdPgFreshPdo() to keep the test audit PDO separate from the shared pgConnect() cache."
 
-     NOTE: If pre-flight step 1i shows `makeLandingRequestFor()` does NOT exist as a method in BehavioralChecks.php, or if it has a different signature than `(string $tenantValue, string $envelopeId)`, use whatever helper or inline construction is established in the existing LAP cases to create a `LandingRequest`. Match the pattern of the nearest LAP case exactly. Do not invent a new helper.
+   **casePDPG2() — enrollment PDO failure via pg_terminate_backend (with real bindings):**
+   Proves that the enrollment PDO failing at runtime (not just at construction time) surfaces cleanly as `StorageFailed` from the enrollment substrate. Design rationale: unlike PD2 (which used empty bindings because PDO doubles cannot handle real seeding-loop I/O), PD-PG2 uses a real Postgres PDO, so the seeding loop succeeds during `build()`. The case builds the composition with one real `EnrollmentBinding` (same `EnrollmentBinding` helper used elsewhere in the file) and a matching integrity key, then terminates the enrollment-slot PDO via `$enrollmentPdo->exec('SELECT pg_terminate_backend(pg_backend_pid())')`. Drive an envelope that is for an agent NOT in the enrollment store (so the enrollment lookup path is exercised and hits the terminated PDO during a lookup). Assert `StorageFailed('storage_substrate_failure')` from the enrollment substrate. The case comment must state: "PD-PG2 uses real bindings (unlike PD2's empty-bindings approach) because the real Postgres substrate allows seeding to succeed before failure is injected; this mode proves the enrollment PDO failure-domain isolation property at runtime, not only at construction time."
 
-   - Kill the landing PDO session: `try { $landingPdo->exec('SELECT pg_terminate_backend(pg_backend_pid())'); } catch (\PDOException) { }`.
-   - Attempt a third land; assert `StorageFailed('storage_substrate_failure')`.
-   - Open a fresh durability-check PDO; verify the first two landings are present via `$freshLander->landingsForTenant(new TenantScope($tenantValue))`.
-   - Use a `finally` block that opens a cleanup fresh PDO and runs `DROP SCHEMA IF EXISTS "v1_t_{$tenantValue}" CASCADE`.
-   - Failure-message prefix: `PD-PG2`.
+   Cleanup: drop test tenant schema in a finally block via a fresh PDO.
 
-   (v) `casePDPG3()` — sentinel PDO dropped-table. Pattern: FR-PG3 applied to the sentinel boundary at the production-composition level. Use `PostgresSentinelAuditStorage` and `PersistedSentinelBoundaryAuditWriter` directly.
+   **casePDPG3() — landing PDO failure via dropped schema:**
+   Proves that the landing-slot PDO's substrate surfaces `StorageFailed` when the landing schema is dropped mid-sequence, without affecting audit, enrollment, or sentinel. Approach: build `ProductionComposition` with one real `EnrollmentBinding` and a matching integrity key; drive a valid envelope to landing-success; then DROP the landing tenant schema via `$landingPdo->exec('DROP SCHEMA IF EXISTS "v1_t_<tenant>" CASCADE')`; drive a second envelope; assert `StorageFailed('storage_substrate_failure')` from the landing substrate. The case comment must explain the drop mechanism: "The landing substrate's ensureSchema (CREATE SCHEMA IF NOT EXISTS) is not invoked by the lander on every write; instead the schema is created at first write. Dropping it mid-sequence causes the next INSERT to fail because the schema no longer exists. The substrate's narrow catch (PDOException) converts this to StorageFailed."
 
-   The case MUST:
-   - Open one fresh sentinel PDO via `pdPgFreshPdo()`. Return `[]` immediately if null.
-   - Use `$runId = $this->pgRunId()`.
-   - Construct `PostgresSentinelAuditStorage($pdo)` and `PersistedSentinelBoundaryAuditWriter($substrate)` directly.
-   - Write two sentinel records (NO_TENANT_CONTEXT, OUTCOME_REJECTED, reasonCode `'unauthenticated_agent'`) using the `$mk` closure pattern from FR-PG3.
-   - Drop the table: `$pdo->exec('DROP TABLE "v1_sentinel_audit"')`.
-   - Attempt a third write; assert `StorageFailed('storage_substrate_failure')` OR that the third write succeeds (the substrate re-creates the table via CREATE TABLE IF NOT EXISTS). Mirror FR-PG3's `$thirdSucceeded` branch logic exactly.
-   - Read back via `$substrate->readAll()` and assert the expected count (1 if third succeeded, 0 if rejected).
-   - Use a `finally` block that opens a cleanup fresh PDO and runs `DROP TABLE IF EXISTS "v1_sentinel_audit"`.
-   - Failure-message prefix: `PD-PG3`.
+   Cleanup: DROP SCHEMA IF EXISTS for the test tenant in a finally block via a fresh PDO.
 
-   This is a near-verbatim copy of `caseFRPG3()` with method/prefix naming changed to PD-PG3.
+   **casePDPG4() — sentinel PDO failure via dropped table:**
+   Proves that the sentinel-slot PDO's substrate surfaces `StorageFailed` when `v1_sentinel_audit` is dropped mid-sequence, matching FR-PG3's shape at the production-composition level. Approach: build `ProductionComposition` with empty bindings and empty integrity keys (so the seeding loop is a no-op and composition succeeds cleanly). Drive an empty-agent envelope (no matching binding) so the rejection path routes the audit record to the sentinel substrate. Then DROP `v1_sentinel_audit` via `$sentinelPdo->exec('DROP TABLE "v1_sentinel_audit"')`. Drive a second empty-agent envelope; assert `StorageFailed('storage_substrate_failure')` from the sentinel substrate (the table is gone; the substrate's narrow catch converts the PDOException). The case comment must state: "PD-PG4 mirrors PD4's runtime path (sentinel-slot failure via envelope rejection) but uses a live Postgres PDO with a dropped table rather than a PDO double."
 
-   (vi) `casePDPG4()` — sentinel PDO session kill with full-envelope pipeline exercise. Pattern: PD4 (full envelope through ProductionComposition, sentinel failure surfaces) + FR-PG2 (session kill) on live Postgres. This is the primary end-to-end case.
+   Cleanup: `DROP TABLE IF EXISTS "v1_sentinel_audit"` in a finally block via a fresh PDO.
 
-   The case MUST:
-   - Open four fresh PDOs via `pdPgFreshPdo()` (one per slot: audit, enrollment, landing, sentinel). Return `['PD-PG4: could not open all four fresh PDOs for composition.']` if any is null.
-   - Build `ProductionComposition` via:
-     ```php
-     $config   = new ProductionPipelineConfig($auditPdo, $enrollPdo, $landingPdo, $sentinelPdo, [], []);
-     $pipeline = (new ProductionComposition())->build($config);
-     ```
-     Return a build-failure message if an exception is thrown.
-   - Kill the sentinel PDO session BEFORE driving the envelope:
-     ```php
-     try {
-         $sentinelPdo->exec('SELECT pg_terminate_backend(pg_backend_pid())');
-     } catch (\PDOException) {
-         // expected — server-initiated disconnect.
-     }
-     ```
-   - Drive a valid envelope with empty bindings (so IngressVerifier rejects with EnrollmentBindingNotFound, routing the rejection audit through SplitBoundaryAuditWriter → PersistedSentinelBoundaryAuditWriter → dead sentinel PDO):
-     ```php
-     $envelope = $this->validEnvelope('acme', 'env-pd-pg4');
-     $sawFailure = false;
-     try {
-         $pipeline->process('agent-pd-pg4', $envelope);
-     } catch (StorageFailed $e) {
-         $sawFailure = true;
-         if ($e->getMessage() !== 'storage_substrate_failure') {
-             $failures[] = sprintf(
-                 "PD-PG4(runtime): StorageFailed reason '%s', expected 'storage_substrate_failure'.",
-                 $e->getMessage(),
-             );
-         }
-     }
-     if (!$sawFailure) {
-         $failures[] = 'PD-PG4(runtime): expected StorageFailed from dead sentinel PDO; got no matching exception.';
-     }
-     ```
-   - No `finally` cleanup block is needed for PD-PG4 because no per-tenant schema or sentinel table is created (the sentinel PDO is killed before it can write, and the enrollment lookup fails before any tenant schema is created). If inspection of the actual execution path reveals cleanup is needed, add a `finally` with a fresh PDO drop of `"v1_sentinel_audit"`.
-   - Failure-message prefix: `PD-PG4`.
+   **casePDPG5() — multi-PDO failure (audit + landing slots):**
+   Proves that the four-PDO partition property holds when two PDO slots fail simultaneously. Approach: build `ProductionComposition` with one real `EnrollmentBinding` and a matching integrity key using four fresh PDOs; terminate both the audit-slot PDO and the landing-slot PDO via `pg_terminate_backend`. Drive an envelope; assert that a `StorageFailed('storage_substrate_failure')` is raised (the exact slot that fires first depends on pipeline order; asserting any `StorageFailed` with the correct reason code is sufficient). The enrollment and sentinel PDOs remain alive — the enrollment lookup succeeds (binding found), and if the sentinel PDO is reached, it must not raise. Assert that no PHP `Error` or `Throwable` other than `StorageFailed` escapes. The case comment must explain: "PD-PG5 mirrors PD5's multi-PDO-failure property at the Postgres level. Two slots (audit and landing) fail; the pipeline surfaces the first StorageFailed it encounters. Enrollment and sentinel remain operational."
 
-   --- README.md edit ---
+   Cleanup: drop test tenant schemas in a finally block via a fresh PDO.
 
-   In the "Production composition" section (pre-flight step 1g confirmed positions), immediately after the `PD` bullet and before the `## Environmental gates` heading, insert a new bullet. Match the blank-line convention of the existing `PC` → `PD` pair (no blank line between adjacent bullets in that section):
+   Method signature for all five cases: `private function casePDPG1(): array` through `private function casePDPG5(): array`, returning `$failures` (empty on pass, non-empty strings on assertion failure), exactly matching the pattern of caseFRPG1–caseFRPG4.
 
-   ```
-   - `PD-PG` — live-Postgres cases for the production-composition four-PDO partition proving that the failure-domain isolation property (PD1–PD5) holds under real Postgres connection failures: audit PDO session kill (`PD-PG1`), landing PDO session kill (`PD-PG2`), sentinel PDO dropped-table (`PD-PG3`), and sentinel PDO session kill with full-envelope pipeline exercise through `ProductionComposition` → `SplitBoundaryAuditWriter` → `PostgresSentinelAuditStorage` (`PD-PG4`). Each case uses a private fresh PDO (not the shared `pgConnect()` cache); cleanup always opens a second fresh PDO. Env-gated by `V1_VERIFY_PG_DSN`; see below.
-   ```
+   === README.md modification ===
+
+   Locate the existing `PD` bullet (confirmed at pre-flight 1f). It currently ends with: "Production-composition-level counterpart to the layered-adapter-level FR-series (Step 107)."
+
+   Extend the bullet inline — do NOT create a new bullet — by appending after the closing period the following text (matching the CO entry's inline-sub-series style):
+
+   " Unconditional `PD1`–`PD5`, via in-file PDO double. Env-gated `PD-PG1`–`PD-PG5` promote the same coverage to real Postgres: each of the four PDO slots (audit, enrollment, landing, sentinel) is exercised with a live connection-failure mechanism (`pg_terminate_backend()` or mid-sequence schema/table drop), and `PD-PG5` covers a simultaneous two-slot failure (audit + landing). Gated by `V1_VERIFY_PG_DSN`; env-skip is silent and green, matching the gate discipline of the PG, SA-PG, CO-PG, and FR-PG series."
+
+   Do NOT add a new bullet. Do NOT change any other bullet. Do NOT change the section headings, the Environmental gates section, or the Manifest-as-truth section.
 
    Do NOT:
-   - Edit any other bullet, section heading, or sentence in README.md.
-   - Edit the `## Environmental gates` section.
+   - Rename or extract `frPgFreshPdo()`. It stays exactly as it is.
+   - Touch caseFRPG1–caseFRPG4 or any other existing case.
+   - Add any new `use` statement, exception class, interface, vocabulary constant, or adapter to BehavioralChecks.php.
+   - Add a `PD-PG` listing to the Environmental gates section of README.md — the existing gate discipline paragraph covers all env-gated series; PD-PG conforms to it without needing its own sentence there.
+   - Emit a skip line from any PD-PG case — the once-emitted line from `pgConnect()` covers all env-gated cases for the run.
    - Add a CHANGELOG entry.
-   - Renumber or reorder any existing dispatch-array entries in BehavioralChecks.php.
-   - Touch PRODUCTION_MANIFEST.php — harness files are excluded and Check I does not examine them.
-   - Add any new `use` imports beyond what already exists at the top of BehavioralChecks.php. Every class referenced in the PD-PG cases (`PostgresTenantPartitionedStorage`, `PostgresSentinelAuditStorage`, `PersistedBoundaryAuditWriter`, `PersistedSentinelBoundaryAuditWriter`, `PersistedEnvelopeLander`, `ProductionComposition`, `ProductionPipelineConfig`, `TenantScope`, `BoundaryAuditRecord`, `BoundaryAuditVocabulary`, `StorageFailed`, `DateTimeImmutable`) is already imported. Confirm each with a grep before writing the case; if any is genuinely absent from the import block, add only the missing import and call it out in the summary.
-   - Use `OkayPdo` or `PD_FailingPdo` in any PD-PG case body.
-   - Modify `frPgFreshPdo()` — it is the template; `pdPgFreshPdo()` is a NEW separate private method with an identical body.
-   - Share state between cases via instance variables — each case is self-contained.
+   - Edit any section of README.md other than the PD bullet.
+   - Reorder the PD bullet relative to the PC bullet or any other bullet.
+   - Introduce new vocabulary (no new reason codes, no new exception types, no new subsystem names).
+   - Touch /v1/INVARIANTS.md — that is Step 113, which is downstream.
+   - Create a new helper file; all doubles and helpers live only inside BehavioralChecks.php.
 
 3. Hard constraints during the edit:
 
    - Do NOT modify any production v1 source file under /v1/Contract/, /v1/Ingress/, /v1/Audit/, /v1/Handoff/, /v1/Landing/, /v1/Pipeline/, /v1/Adapter/, /v1/Composition/, or /v1/EntryPoint/.
-   - Do NOT modify PRODUCTION_MANIFEST.php.
-   - Do NOT modify composer.json or the autoloader.
-   - Do NOT touch any pilot path (/src/, /modules/, /core/, /templates/, /public/, /migrations/ (excluding /migrations/saas/), /bin/, /config/).
-   - Do NOT create any new file. Exactly two files: /v1/Verify/BehavioralChecks.php and /v1/Verify/README.md.
-   - Do NOT modify any file outside /v1/Verify/.
-   - Do NOT use the shared `pgConnect()` cache in any PD-PG case — always call `pdPgFreshPdo()`.
-   - Env-skip contract: when `V1_VERIFY_PG_DSN` is absent, `pdPgFreshPdo()` returns null, each case returns `[]` immediately, and the verify suite exits 0. This must hold.
+   - Do NOT modify PRODUCTION_MANIFEST.php. BehavioralChecks.php is a harness file and is not manifest-enumerated (pre-flight 1i confirms this).
+   - Do NOT touch any pilot path: /src/, /modules/, /core/, /templates/, /public/, /migrations/ (excluding /migrations/saas/), /bin/, /config/.
+   - Do NOT create a new file. All code goes into the existing BehavioralChecks.php.
+   - Do NOT add any new import (`use` statement) to BehavioralChecks.php. Every class the PD-PG cases need is already imported.
+   - If at any point the edit requires adding a new `use` statement or a new helper file, STOP and surface — do not improvise.
+   - The env-skip path (null from `pdPgFreshPdo()`) must return `[]` immediately and silently, exactly as FR-PG cases do.
+   - The dispatch list order is load-bearing (cases run in order). PD-PG entries must be inserted immediately after `casePD5` and before whatever currently follows it — do not insert elsewhere.
 
 4. Verify after the edit:
 
-   - `php /var/www/access-portal-dev/v1/Verify/all.php` exits 0 and ends with `v1 verify: ALL OK`. Capture full output.
-   - `grep -cE '\bcasePDPG[0-9]\b' /var/www/access-portal-dev/v1/Verify/BehavioralChecks.php` returns `4` (four new case method definitions).
-   - `grep -c 'pdPgFreshPdo' /var/www/access-portal-dev/v1/Verify/BehavioralChecks.php` returns `>= 5` (one definition + one opening call per case + cleanup calls).
-   - `grep -n "'casePD5'\|'casePDPG1'\|'casePDPG2'\|'casePDPG3'\|'casePDPG4'\|'caseLE1'" /var/www/access-portal-dev/v1/Verify/BehavioralChecks.php` — confirm all six entries appear in this order in the dispatch array.
-   - `grep -c 'PD-PG' /var/www/access-portal-dev/v1/Verify/README.md` returns `>= 1`.
-   - `grep -A2 "^\- \`PD\`" /var/www/access-portal-dev/v1/Verify/README.md` — confirm the line immediately following the `PD` bullet is the new `PD-PG` bullet.
-   - Confirm /v1/Verify/README.md is valid UTF-8, has no trailing whitespace runs, and all existing sections are present and intact.
-   - Confirm frPgFreshPdo() is unchanged (line count and body match pre-flight state).
-   - If `all.php` is NOT green OR any dispatch registration is missing, STOP and surface immediately.
+   - `php /var/www/access-portal-dev/v1/Verify/all.php` exits 0 and ends with `v1 verify: ALL OK`.
+   - `grep -cE 'casePDPG[0-9]' /var/www/access-portal-dev/v1/Verify/BehavioralChecks.php` returns 10 (five dispatch entries + five method definitions).
+   - `grep -cE '\bPD-PG[0-9]\b' /var/www/access-portal-dev/v1/Verify/README.md` returns 2 (PD-PG1 and PD-PG5 cited in the extended PD bullet). If any PD-PG case number between 1 and 5 is absent from the bullet, STOP and surface.
+   - `php /var/www/access-portal-dev/v1/Composition/smoke.php` exits 0.
+   - `php /var/www/access-portal-dev/v1/Composition/smoke_split.php` exits 0.
+   - `php /var/www/access-portal-dev/v1/Composition/smoke_full.php` exits 0.
+   - `php /var/www/access-portal-dev/v1/Composition/smoke_postgres.php` exits 0 (run or env-skip).
+   - `php /var/www/access-portal-dev/v1/Composition/smoke_sentinel.php` exits 0 (run or env-skip) — if the file does not exist, skip this check and note it in the summary.
+   - Confirm BehavioralChecks.php is valid UTF-8 and has no trailing whitespace runs introduced by the edit.
+   - Confirm README.md is valid UTF-8 and has no trailing whitespace runs introduced by the edit.
+   - Confirm the README.md section order (Inventory → Suites → Checks → Behavioral series → Environmental gates → Manifest-as-truth → Interpreting failures → Doubles) is preserved.
+   - If `all.php` is NOT green OR any smoke regresses, STOP and surface immediately — do not attempt to fix production source.
 
 OUTPUT
 - The path to the summary file at ai-workflow/executor/summaries/step-116-pd-pg-cases.md
@@ -257,7 +218,7 @@ OUTPUT
 
 RULES
 - Pilot is untouched. Changed paths at the end: exactly /v1/Verify/BehavioralChecks.php and /v1/Verify/README.md.
-- Charter wins over convenience. The PD-PG cases prove the §15 deferred property under real Postgres. Session-kill and dropped-table are chosen for portability; privilege revocation is not used. The fail-closed posture (docs/security-charter.md §5) is the point — each case asserts StorageFailed surfaces cleanly and is isolated to one boundary.
-- Code + doc surgical. Two files, four new case methods, one new private helper, one new README bullet, four new dispatch entries. Nothing else.
-- Pattern fidelity: each casePDPG method mirrors the FR-PG case structure exactly (inline `finally` for cleanup, fresh PDO for test, second fresh PDO for cleanup, `return []` on null). `pdPgFreshPdo()` must mirror `frPgFreshPdo()` body exactly. The README bullet mirrors the SA-PG bullet pattern.
+- Charter wins over convenience. INVARIANTS.md §15 line 340 and line 422 carry the deferred-carve-out this step closes — the cases prove the property at the Postgres substrate level. No production source is touched to make the cases pass.
+- Code + doc surgical. One code file (BehavioralChecks.php), one doc file (README.md). No other files.
+- Pattern fidelity: casePDPG1–casePDPG5 must structurally mirror caseFRPG1–caseFRPG4. The `pdPgFreshPdo()` helper is an exact parallel of `frPgFreshPdo()` — same guard logic, separate function. Dispatch order matches the FR-PG/PD relationship (FRPG then PD then PD-PG in the run() list, with no gaps inserted between adjacent series).
 - Stop after the verification block. Wait for the Verifier.

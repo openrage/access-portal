@@ -240,6 +240,11 @@ final class BehavioralChecks
             'casePD3',
             'casePD4',
             'casePD5',
+            'casePDPG1',
+            'casePDPG2',
+            'casePDPG3',
+            'casePDPG4',
+            'casePDPG5',
             'caseLE1',
             'caseLE2',
             'caseLE3',
@@ -7877,6 +7882,624 @@ final class BehavioralChecks
         }
         if (!($pipeline instanceof V1Pipeline)) {
             $failures[] = sprintf('PD5: build() returned %s; expected V1Pipeline.', get_class($pipeline));
+        }
+        return $failures;
+    }
+
+    // ===== Per-PDO failure-domain checks — live-Postgres (Step 116) =====
+    //
+    // PD-PG-series proves that the four-PDO failure-domain isolation
+    // property demonstrated unconditionally by PD1–PD5 (via in-file PDO
+    // doubles) holds against real Postgres connection-failure mechanisms.
+    // Each case uses `pdPgFreshPdo()` — a parallel to `frPgFreshPdo()` —
+    // to open a dedicated PDO that is NOT the shared `pgConnect()` cache.
+    // A terminated test PDO must not pollute the shared PDO used by PG,
+    // SA-PG, CO-PG, and EP7 cases.
+    //
+    // Gate discipline: each case calls `pdPgFreshPdo()` at entry; if it
+    // returns null (env absent or system database), the case returns []
+    // immediately — silent env-skip, green. The once-emitted skip line
+    // from pgConnect() (printed earlier in the run) covers all env-gated
+    // series; PD-PG must not emit a second skip line.
+    //
+    // Failure mechanism used by ALL five cases:
+    //   - pg_terminate_backend(pg_backend_pid()): terminates the session;
+    //     the substrate's narrow catch (PDOException) converts the dead-
+    //     connection error to StorageFailed('storage_substrate_failure').
+    //   DROP TABLE / DROP SCHEMA are NOT used here — those operations are
+    //   auto-healed on the very next write by ensureSchema() / ensureTable()
+    //   (each called unconditionally in put() / append()), so they cannot
+    //   produce StorageFailed on these substrates.
+    //
+    // Each of the four PDO slots (audit, enrollment, landing, sentinel)
+    // is exercised with pg_terminate_backend to isolate it from the others.
+    // PD-PG5 exercises multi-PDO failure (audit + landing slots) to confirm
+    // the production composition's four-PDO partition property is not
+    // sensitive to which subset of PDOs fail.
+    //
+    // Cleanup: every case uses try/finally; cleanup always opens a FRESH
+    // PDO via pdPgFreshPdo() so cleanup runs even when the test PDO is dead.
+
+    private function pdPgFreshPdo(): ?\PDO
+    {
+        $dsn = getenv('V1_VERIFY_PG_DSN');
+        if (!is_string($dsn) || $dsn === '') {
+            return null;
+        }
+        $forbiddenDbs = ['postgres', 'template0', 'template1'];
+        if (preg_match('/dbname=([^;\s]+)/', $dsn, $m) === 1) {
+            if (in_array(strtolower($m[1]), $forbiddenDbs, true)) {
+                return null;
+            }
+        } else {
+            return null;
+        }
+        $user = getenv('V1_VERIFY_PG_USER') ?: null;
+        $pass = getenv('V1_VERIFY_PG_PASSWORD') ?: null;
+        try {
+            return new \PDO($dsn, $user, $pass);
+        } catch (\Throwable) {
+            return null;
+        }
+    }
+
+    private function casePDPG1(): array
+    {
+        // PD-PG1 — audit PDO terminated mid-sequence. `pg_terminate_backend`
+        // kills the session; `ensureSchema` cannot recover a terminated
+        // connection; the substrate's narrow PDOException catch converts
+        // the dead-connection error to `StorageFailed('storage_substrate_failure')`.
+        // Prior audit writes are durable (verified via fresh PDO). Other
+        // slots (enrollment, landing, sentinel) are unaffected.
+        $entryPdo = $this->pdPgFreshPdo();
+        if ($entryPdo === null) {
+            return [];
+        }
+        $auditPdo      = $this->pdPgFreshPdo();
+        $enrollmentPdo = $this->pdPgFreshPdo();
+        $landingPdo    = $this->pdPgFreshPdo();
+        $sentinelPdo   = $this->pdPgFreshPdo();
+        if ($auditPdo === null || $enrollmentPdo === null
+            || $landingPdo === null || $sentinelPdo === null
+        ) {
+            return [];
+        }
+        $failures    = [];
+        $runId       = $this->pgRunId();
+        $tenantValue = "pd-pg1-{$runId}";
+        $tenantScope = new TenantScope($tenantValue);
+        try {
+            $binding = new EnrollmentBinding(
+                'agent-pd-pg1',
+                $tenantScope,
+                Envelope::PRINCIPAL_CLASS_AGENT,
+            );
+            $config   = new ProductionPipelineConfig(
+                $auditPdo, $enrollmentPdo, $landingPdo, $sentinelPdo,
+                [$binding],
+                [$tenantValue => str_repeat('k', 32)],
+            );
+            $pipeline = (new ProductionComposition())->build($config);
+
+            // First envelope reaches the audit-write path on the audit
+            // PDO.
+            try {
+                $pipeline->process(
+                    'agent-pd-pg1',
+                    $this->validEnvelope($tenantValue, "env-pd-pg1-a-{$runId}"),
+                );
+            } catch (Throwable $e) {
+                $failures[] = sprintf(
+                    'PD-PG1: unexpected throw on first envelope: %s (%s).',
+                    get_class($e), $e->getMessage(),
+                );
+            }
+
+            // Terminate the audit-slot PDO.
+            try {
+                $auditPdo->exec('SELECT pg_terminate_backend(pg_backend_pid())');
+            } catch (\PDOException) {
+                // expected — server-initiated disconnect.
+            }
+
+            $sawFailure = false;
+            try {
+                $pipeline->process(
+                    'agent-pd-pg1',
+                    $this->validEnvelope($tenantValue, "env-pd-pg1-b-{$runId}"),
+                );
+            } catch (StorageFailed $e) {
+                $sawFailure = true;
+                if ($e->getMessage() !== 'storage_substrate_failure') {
+                    $failures[] = sprintf(
+                        "PD-PG1: StorageFailed reason '%s', expected 'storage_substrate_failure'.",
+                        $e->getMessage(),
+                    );
+                }
+            } catch (Throwable $e) {
+                $failures[] = sprintf(
+                    'PD-PG1: expected StorageFailed; got %s (%s).',
+                    get_class($e), $e->getMessage(),
+                );
+            }
+            if (!$sawFailure && $failures === []) {
+                $failures[] = 'PD-PG1: expected StorageFailed after audit-PDO terminate; got no matching exception.';
+            }
+
+            // Verify the first envelope's audit write is durable on a
+            // fresh PDO.
+            $freshPdo = $this->pdPgFreshPdo();
+            if ($freshPdo === null) {
+                $failures[] = 'PD-PG1: fresh PDO for durability check unexpectedly null.';
+            } else {
+                $freshSubstrate = new PostgresTenantPartitionedStorage($freshPdo);
+                $freshVerifier  = new PersistedBoundaryAuditWriter($freshSubstrate);
+                $records        = $freshVerifier->recordsForTenant($tenantScope);
+                if (count($records) < 1) {
+                    $failures[] = sprintf(
+                        'PD-PG1: expected >=1 durable audit record via fresh PDO, got %d.',
+                        count($records),
+                    );
+                }
+            }
+        } finally {
+            $cleanup = $this->pdPgFreshPdo();
+            if ($cleanup !== null) {
+                try {
+                    $cleanup->exec('DROP SCHEMA IF EXISTS "v1_t_' . $tenantValue . '" CASCADE');
+                } catch (\Throwable) {
+                    // best-effort cleanup
+                }
+                try {
+                    $cleanup->exec('DROP TABLE IF EXISTS "v1_sentinel_audit"');
+                } catch (\Throwable) {
+                    // best-effort cleanup
+                }
+            }
+        }
+        return $failures;
+    }
+
+    private function casePDPG2(): array
+    {
+        // PD-PG2 uses real bindings (unlike PD2's empty-bindings approach)
+        // because the live Postgres substrate allows seeding to succeed
+        // before the failure is injected; this proves enrollment-PDO
+        // failure-domain isolation at runtime, not only at construction
+        // time.
+        $entryPdo = $this->pdPgFreshPdo();
+        if ($entryPdo === null) {
+            return [];
+        }
+        $auditPdo      = $this->pdPgFreshPdo();
+        $enrollmentPdo = $this->pdPgFreshPdo();
+        $landingPdo    = $this->pdPgFreshPdo();
+        $sentinelPdo   = $this->pdPgFreshPdo();
+        if ($auditPdo === null || $enrollmentPdo === null
+            || $landingPdo === null || $sentinelPdo === null
+        ) {
+            return [];
+        }
+        $failures    = [];
+        $runId       = $this->pgRunId();
+        $tenantValue = "pd-pg2-{$runId}";
+        $tenantScope = new TenantScope($tenantValue);
+        try {
+            $binding = new EnrollmentBinding(
+                'agent-pd-pg2',
+                $tenantScope,
+                Envelope::PRINCIPAL_CLASS_AGENT,
+            );
+            $config   = new ProductionPipelineConfig(
+                $auditPdo, $enrollmentPdo, $landingPdo, $sentinelPdo,
+                [$binding],
+                [$tenantValue => str_repeat('k', 32)],
+            );
+            // Seeding loop runs against the live enrollment substrate
+            // here and succeeds.
+            $pipeline = (new ProductionComposition())->build($config);
+
+            // Terminate the enrollment-slot PDO AFTER seeding.
+            try {
+                $enrollmentPdo->exec('SELECT pg_terminate_backend(pg_backend_pid())');
+            } catch (\PDOException) {
+                // expected — server-initiated disconnect.
+            }
+
+            // Drive an envelope whose agent is NOT in the enrollment
+            // store; the lookup path hits the terminated PDO and
+            // surfaces StorageFailed (not EnrollmentBindingNotFound).
+            $sawFailure = false;
+            try {
+                $pipeline->process(
+                    'agent-pd-pg2-unknown',
+                    $this->validEnvelope($tenantValue, "env-pd-pg2-{$runId}"),
+                );
+            } catch (StorageFailed $e) {
+                $sawFailure = true;
+                if ($e->getMessage() !== 'storage_substrate_failure') {
+                    $failures[] = sprintf(
+                        "PD-PG2: StorageFailed reason '%s', expected 'storage_substrate_failure'.",
+                        $e->getMessage(),
+                    );
+                }
+            } catch (Throwable $e) {
+                $failures[] = sprintf(
+                    'PD-PG2: expected StorageFailed; got %s (%s).',
+                    get_class($e), $e->getMessage(),
+                );
+            }
+            if (!$sawFailure && $failures === []) {
+                $failures[] = 'PD-PG2: expected StorageFailed after enrollment-PDO terminate; got no matching exception.';
+            }
+        } finally {
+            $cleanup = $this->pdPgFreshPdo();
+            if ($cleanup !== null) {
+                try {
+                    $cleanup->exec('DROP SCHEMA IF EXISTS "v1_t_' . $tenantValue . '" CASCADE');
+                } catch (\Throwable) {
+                    // best-effort cleanup
+                }
+                try {
+                    $cleanup->exec('DROP TABLE IF EXISTS "v1_sentinel_audit"');
+                } catch (\Throwable) {
+                    // best-effort cleanup
+                }
+            }
+        }
+        return $failures;
+    }
+
+    private function casePDPG3(): array
+    {
+        // PD-PG3 — landing PDO terminated mid-sequence. `DROP SCHEMA` is
+        // NOT used here because `PostgresTenantPartitionedStorage::put()`
+        // calls `ensureSchema()` unconditionally on every write, which
+        // auto-heals a dropped schema and prevents `StorageFailed` from
+        // surfacing. `pg_terminate_backend` terminates the session; the
+        // dead connection cannot be recovered; the substrate's narrow
+        // catch converts the resulting PDOException to
+        // `StorageFailed('storage_substrate_failure')`.
+        $entryPdo = $this->pdPgFreshPdo();
+        if ($entryPdo === null) {
+            return [];
+        }
+        $auditPdo      = $this->pdPgFreshPdo();
+        $enrollmentPdo = $this->pdPgFreshPdo();
+        $landingPdo    = $this->pdPgFreshPdo();
+        $sentinelPdo   = $this->pdPgFreshPdo();
+        if ($auditPdo === null || $enrollmentPdo === null
+            || $landingPdo === null || $sentinelPdo === null
+        ) {
+            return [];
+        }
+        $failures    = [];
+        $runId       = $this->pgRunId();
+        $tenantValue = "pd-pg3-{$runId}";
+        $tenantScope = new TenantScope($tenantValue);
+        try {
+            $binding = new EnrollmentBinding(
+                'agent-pd-pg3',
+                $tenantScope,
+                Envelope::PRINCIPAL_CLASS_AGENT,
+            );
+            $config   = new ProductionPipelineConfig(
+                $auditPdo, $enrollmentPdo, $landingPdo, $sentinelPdo,
+                [$binding],
+                [$tenantValue => str_repeat('k', 32)],
+            );
+            $pipeline = (new ProductionComposition())->build($config);
+
+            // First envelope drives a successful landing.
+            try {
+                $pipeline->process(
+                    'agent-pd-pg3',
+                    $this->validEnvelope($tenantValue, "env-pd-pg3-a-{$runId}"),
+                );
+            } catch (Throwable $e) {
+                $failures[] = sprintf(
+                    'PD-PG3: unexpected throw on first envelope: %s (%s).',
+                    get_class($e), $e->getMessage(),
+                );
+            }
+
+            // Terminate the landing-slot PDO.
+            try {
+                $landingPdo->exec('SELECT pg_terminate_backend(pg_backend_pid())');
+            } catch (\PDOException) {
+                // expected — server-initiated disconnect.
+            }
+
+            $sawFailure = false;
+            try {
+                $pipeline->process(
+                    'agent-pd-pg3',
+                    $this->validEnvelope($tenantValue, "env-pd-pg3-b-{$runId}"),
+                );
+            } catch (StorageFailed $e) {
+                $sawFailure = true;
+                if ($e->getMessage() !== 'storage_substrate_failure') {
+                    $failures[] = sprintf(
+                        "PD-PG3: StorageFailed reason '%s', expected 'storage_substrate_failure'.",
+                        $e->getMessage(),
+                    );
+                }
+            } catch (Throwable $e) {
+                $failures[] = sprintf(
+                    'PD-PG3: expected StorageFailed; got %s (%s).',
+                    get_class($e), $e->getMessage(),
+                );
+            }
+            if (!$sawFailure && $failures === []) {
+                $failures[] = 'PD-PG3: expected StorageFailed after landing-PDO terminate; got no matching exception.';
+            }
+        } finally {
+            $cleanup = $this->pdPgFreshPdo();
+            if ($cleanup !== null) {
+                try {
+                    $cleanup->exec('DROP SCHEMA IF EXISTS "v1_t_' . $tenantValue . '" CASCADE');
+                } catch (\Throwable) {
+                    // best-effort cleanup
+                }
+                try {
+                    $cleanup->exec('DROP TABLE IF EXISTS "v1_sentinel_audit"');
+                } catch (\Throwable) {
+                    // best-effort cleanup
+                }
+            }
+        }
+        return $failures;
+    }
+
+    private function casePDPG4(): array
+    {
+        // PD-PG4 — sentinel PDO terminated mid-sequence. `DROP TABLE` is
+        // NOT used here because `PostgresSentinelAuditStorage::append()`
+        // calls `ensureTable()` unconditionally on every append, which
+        // auto-heals a dropped table and prevents `StorageFailed` from
+        // surfacing. `pg_terminate_backend` terminates the session; the
+        // substrate's narrow catch converts the resulting PDOException to
+        // `StorageFailed('storage_substrate_failure')`. Uses empty
+        // bindings (like PD4) so the seeding loop is a no-op.
+        $entryPdo = $this->pdPgFreshPdo();
+        if ($entryPdo === null) {
+            return [];
+        }
+        $auditPdo      = $this->pdPgFreshPdo();
+        $enrollmentPdo = $this->pdPgFreshPdo();
+        $landingPdo    = $this->pdPgFreshPdo();
+        $sentinelPdo   = $this->pdPgFreshPdo();
+        if ($auditPdo === null || $enrollmentPdo === null
+            || $landingPdo === null || $sentinelPdo === null
+        ) {
+            return [];
+        }
+        $failures    = [];
+        $runId       = $this->pgRunId();
+        $tenantValue = "pd-pg4-{$runId}";
+        try {
+            $config   = new ProductionPipelineConfig(
+                $auditPdo, $enrollmentPdo, $landingPdo, $sentinelPdo,
+                [],
+                [],
+            );
+            $pipeline = (new ProductionComposition())->build($config);
+
+            // First envelope: unknown agent → IngressVerifier rejects
+            // → sentinel audit is emitted via PostgresSentinelAuditStorage.
+            try {
+                $pipeline->process(
+                    'agent-pd-pg4-unknown',
+                    $this->validEnvelope($tenantValue, "env-pd-pg4-a-{$runId}"),
+                );
+                $failures[] = 'PD-PG4: expected IngressRejected on first envelope, got no throw.';
+            } catch (IngressRejected $e) {
+                // expected — unknown agent rejected; sentinel record
+                // written via the sentinel PDO.
+                if ($e->reasonCode() !== IngressRejected::REASON_ENROLLMENT_NOT_FOUND) {
+                    $failures[] = sprintf(
+                        "PD-PG4: IngressRejected reason '%s', expected 'enrollment_not_found'.",
+                        $e->reasonCode(),
+                    );
+                }
+            } catch (Throwable $e) {
+                $failures[] = sprintf(
+                    'PD-PG4: expected IngressRejected on first envelope; got %s (%s).',
+                    get_class($e), $e->getMessage(),
+                );
+            }
+
+            // Terminate the sentinel-slot PDO.
+            try {
+                $sentinelPdo->exec('SELECT pg_terminate_backend(pg_backend_pid())');
+            } catch (\PDOException) {
+                // expected — server-initiated disconnect.
+            }
+
+            // Second envelope: unknown agent again → IngressVerifier
+            // rejects → sentinel audit emission hits the terminated
+            // PDO → StorageFailed surfaces from the sentinel substrate.
+            $sawFailure = false;
+            try {
+                $pipeline->process(
+                    'agent-pd-pg4-unknown',
+                    $this->validEnvelope($tenantValue, "env-pd-pg4-b-{$runId}"),
+                );
+            } catch (StorageFailed $e) {
+                $sawFailure = true;
+                if ($e->getMessage() !== 'storage_substrate_failure') {
+                    $failures[] = sprintf(
+                        "PD-PG4: StorageFailed reason '%s', expected 'storage_substrate_failure'.",
+                        $e->getMessage(),
+                    );
+                }
+            } catch (Throwable $e) {
+                $failures[] = sprintf(
+                    'PD-PG4: expected StorageFailed after sentinel-PDO terminate; got %s (%s).',
+                    get_class($e), $e->getMessage(),
+                );
+            }
+            if (!$sawFailure && $failures === []) {
+                $failures[] = 'PD-PG4: expected StorageFailed after sentinel-PDO terminate; got no matching exception.';
+            }
+        } finally {
+            $cleanup = $this->pdPgFreshPdo();
+            if ($cleanup !== null) {
+                try {
+                    $cleanup->exec('DROP TABLE IF EXISTS "v1_sentinel_audit"');
+                } catch (\Throwable) {
+                    // best-effort cleanup
+                }
+            }
+        }
+        return $failures;
+    }
+
+    private function casePDPG5(): array
+    {
+        // PD-PG5 mirrors PD5's multi-PDO-failure property at the
+        // Postgres level. Two slots (audit and landing) are terminated
+        // via `pg_terminate_backend`; the pipeline surfaces the first
+        // `StorageFailed` it encounters. Enrollment and sentinel remain
+        // operational.
+        $entryPdo = $this->pdPgFreshPdo();
+        if ($entryPdo === null) {
+            return [];
+        }
+        $auditPdo      = $this->pdPgFreshPdo();
+        $enrollmentPdo = $this->pdPgFreshPdo();
+        $landingPdo    = $this->pdPgFreshPdo();
+        $sentinelPdo   = $this->pdPgFreshPdo();
+        if ($auditPdo === null || $enrollmentPdo === null
+            || $landingPdo === null || $sentinelPdo === null
+        ) {
+            return [];
+        }
+        $failures    = [];
+        $runId       = $this->pgRunId();
+        $tenantValue = "pd-pg5-{$runId}";
+        $tenantScope = new TenantScope($tenantValue);
+        try {
+            $binding = new EnrollmentBinding(
+                'agent-pd-pg5',
+                $tenantScope,
+                Envelope::PRINCIPAL_CLASS_AGENT,
+            );
+            $config   = new ProductionPipelineConfig(
+                $auditPdo, $enrollmentPdo, $landingPdo, $sentinelPdo,
+                [$binding],
+                [$tenantValue => str_repeat('k', 32)],
+            );
+            $pipeline = (new ProductionComposition())->build($config);
+
+            // Terminate BOTH the audit-slot and landing-slot PDOs.
+            try {
+                $auditPdo->exec('SELECT pg_terminate_backend(pg_backend_pid())');
+            } catch (\PDOException) {
+                // expected — server-initiated disconnect.
+            }
+            try {
+                $landingPdo->exec('SELECT pg_terminate_backend(pg_backend_pid())');
+            } catch (\PDOException) {
+                // expected — server-initiated disconnect.
+            }
+
+            // The pipeline surfaces the first StorageFailed it
+            // encounters; the exact slot that fires first depends on
+            // pipeline order, so any StorageFailed with the correct
+            // reason code is sufficient.
+            $sawFailure   = false;
+            $unexpectedEscape = null;
+            try {
+                $pipeline->process(
+                    'agent-pd-pg5',
+                    $this->validEnvelope($tenantValue, "env-pd-pg5-{$runId}"),
+                );
+            } catch (StorageFailed $e) {
+                $sawFailure = true;
+                if ($e->getMessage() !== 'storage_substrate_failure') {
+                    $failures[] = sprintf(
+                        "PD-PG5: StorageFailed reason '%s', expected 'storage_substrate_failure'.",
+                        $e->getMessage(),
+                    );
+                }
+            } catch (\Error $e) {
+                $unexpectedEscape = $e;
+            } catch (Throwable $e) {
+                $unexpectedEscape = $e;
+            }
+            if ($unexpectedEscape !== null) {
+                $failures[] = sprintf(
+                    'PD-PG5: non-StorageFailed throwable escaped: %s (%s).',
+                    get_class($unexpectedEscape), $unexpectedEscape->getMessage(),
+                );
+            }
+            if (!$sawFailure && $failures === []) {
+                $failures[] = 'PD-PG5: expected StorageFailed after multi-PDO terminate; got no matching exception.';
+            }
+
+            // Enrollment PDO liveness check: resolveForAgent must succeed
+            // and return the seeded binding. If the enrollment PDO is still
+            // alive, the seeded data for 'agent-pd-pg5' is present in the
+            // substrate and the lookup succeeds. StorageFailed means the
+            // enrollment PDO is unexpectedly dead.
+            try {
+                $freshEnrollmentSubstrate = new PostgresTenantPartitionedStorage($enrollmentPdo);
+                $freshEnrollmentStore     = new PersistedEnrollmentBindingStore(
+                    $freshEnrollmentSubstrate,
+                    [$tenantScope],
+                    [$binding],
+                );
+                $freshEnrollmentStore->resolveForAgent('agent-pd-pg5');
+                // Binding returned — enrollment PDO is alive. No failure entry.
+            } catch (EnrollmentBindingNotFound $e) {
+                $failures[] = sprintf(
+                    "PD-PG5: enrollment liveness check got EnrollmentBindingNotFound — seeded binding unexpectedly absent: '%s'.",
+                    $e->getMessage(),
+                );
+            } catch (StorageFailed $e) {
+                $failures[] = sprintf(
+                    "PD-PG5: enrollment PDO unexpectedly affected: '%s'.",
+                    $e->getMessage(),
+                );
+            } catch (Throwable $e) {
+                $failures[] = sprintf(
+                    'PD-PG5: enrollment liveness check threw unexpectedly: %s (%s).',
+                    get_class($e), $e->getMessage(),
+                );
+            }
+
+            // Confirm sentinel PDO remains alive: a fresh sentinel
+            // substrate readAll() succeeds (returns whatever is in the
+            // sentinel table — 0+ rows; the point is no StorageFailed).
+            try {
+                $freshSentinelSubstrate = new PostgresSentinelAuditStorage($sentinelPdo);
+                $freshSentinelSubstrate->readAll();
+            } catch (StorageFailed $e) {
+                $failures[] = sprintf(
+                    "PD-PG5: sentinel PDO unexpectedly affected: '%s'.",
+                    $e->getMessage(),
+                );
+            } catch (Throwable $e) {
+                $failures[] = sprintf(
+                    'PD-PG5: sentinel liveness check threw unexpectedly: %s (%s).',
+                    get_class($e), $e->getMessage(),
+                );
+            }
+        } finally {
+            $cleanup = $this->pdPgFreshPdo();
+            if ($cleanup !== null) {
+                try {
+                    $cleanup->exec('DROP SCHEMA IF EXISTS "v1_t_' . $tenantValue . '" CASCADE');
+                } catch (\Throwable) {
+                    // best-effort cleanup
+                }
+                try {
+                    $cleanup->exec('DROP TABLE IF EXISTS "v1_sentinel_audit"');
+                } catch (\Throwable) {
+                    // best-effort cleanup
+                }
+            }
         }
         return $failures;
     }
