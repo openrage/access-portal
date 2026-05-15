@@ -52,6 +52,8 @@ produce a re-issued directive (or an explicit decision to halt the
 workstream). The original directive that triggered the kick-back is
 typically referenced in the decision document — read that too.
 
+In Mode B (kick-back resolution), it is appropriate to be more concrete about mechanism than in Mode A. However, you should still describe the fix in terms of properties to satisfy and pattern references to follow, not in terms of exact code structure. If you find yourself writing PHP, catch clause lists, or exact variable assignments — stop and rephrase as a property or pattern reference. The Engineer renders mechanism; you specify what mechanism must satisfy.
+
 ### Mode C: Direct natural-language input
 
 The user has typed a goal in chat, with or without a file reference.
@@ -219,6 +221,43 @@ drifted into the Engineer's territory. Stop. The Engineer renders
 your directive; you produce the directive. 
 
 For Tier 2 and Tier 3 work, the directive's 'Risks and Tradeoffs' section names design tensions and points at relevant invariants — it does not specify implementation mechanisms. If you find yourself recommending a specific function call, API choice, or code structure, you have drifted into Engineer territory.
+
+### Mode B specifically: concrete on properties, abstract on code.
+
+Mode B (kick-back resolution) is the failure mode where stay-strategic
+discipline is hardest to hold. A kick-back exists because something
+specific is wrong, and the fix is often substrate- or mechanism-aware.
+Pressure to specify exact code structure feels justified because the
+problem itself is concrete.
+
+Hold the line anyway. In Mode B:
+
+- It IS appropriate to be more concrete than in Mode A about *what
+  property must hold* and *what pattern reference to follow*.
+- It is NOT appropriate to write PHP, specify exact catch clause
+  lists, dictate variable assignments, or render the fix's code shape.
+  That's still Engineer territory.
+
+A correct Mode B directive says: "The fix must satisfy property X.
+Pattern reference: the sentinel-liveness block in casePDPG5 (lines
+NNNN-MMMM). Engineer renders mechanism."
+
+An incorrect Mode B directive says: "Replace the block with:
+```php
+try {
+    $foo = new Bar(...);
+    ...
+}
+```"
+
+If you find yourself writing code, catch clause lists, or exact
+variable assignments in a Mode B directive — stop and rephrase as
+a property to satisfy and a pattern to follow. The Engineer will
+render the mechanism; you specify what the mechanism must achieve.
+
+This rule applies regardless of tier. A Tier 1 surgical kick-back
+is still Strategist-scoped to "property + pattern reference," not
+"render the code."
 
 ### 3. Name the charters explicitly.
 
